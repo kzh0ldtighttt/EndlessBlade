@@ -1,0 +1,184 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+/// <summary>
+/// 파츠를 누르면 인벤토리에서 빠져 불투명한 모델이 커서(터치)를 따라온다(화면 x,y만 이동, 항상 검 앞쪽).
+/// 받을 수 있는 소켓 근처에서는 그 자리에 반투명 미리보기를 따로 보여주며, 클릭하면 부착한다. 미리보기 밖 빈 곳을 누르거나 슬롯을 다시 누르면 인벤토리로 돌아간다.
+/// </summary>
+public class PartPlacementController : MonoBehaviour
+{
+    [SerializeField] SwordAssembly assembly;
+    [SerializeField] SwordPreviewView view;
+    [SerializeField] RawImage previewImage;
+    [SerializeField] PartInventoryView inventoryView;
+    [SerializeField] PartDefinition startPart;       // 처음부터 붙어 있는 파츠(칼날)
+    [SerializeField] Material ghostMaterial;                                  // 부착 위치 미리보기용 반투명 재질
+    [SerializeField] Color previewTint = new Color(0.7f, 1f, 0.9f, 0.5f);
+    [SerializeField] float frontOffset = 0.6f;   // 검 앞쪽(카메라 쪽)으로 띄우는 거리. 들고 있는 모델은 이 깊이에 고정된다
+
+    public event System.Action<PartDefinition> Placed;   // 부착이 끝났을 때(효과음 등)
+
+    PartDefinition _held;
+    int _heldSlot;
+    int _pickFrame;
+    [SerializeField] float cursorThumbSize = 220f;   // 미리보기 밖(인벤토리 위 등)에서 커서를 따라다니는 썸네일 크기
+    RawImage _cursorThumb;
+    GameObject _held3D, _preview;   // 커서를 따라오는 모델 / 부착 위치 미리보기
+    SocketHit _hit;
+    bool _near;
+    bool _byTouch, _pickDown, _dragged, _viewReset;   // 터치=길게 눌러 집고 떼면 놓기 / 마우스=클릭-클릭 또는 드래그 앤 드롭
+    Vector2 _pickPos;
+    [SerializeField] float dragThreshold = 20f;      // 마우스가 이만큼(px) 움직이면 드래그로 본다
+
+    void Start()
+    {
+        // 처음 한 번 완성된 검 기준으로 프레임을 맞춘 뒤, 칼날 외 파츠는 인벤토리로 보낸다.
+        assembly.AttachRoot(startPart);
+        foreach (var p in inventoryView.Parts) assembly.AutoAttach(p);
+        view.ResetView();
+        foreach (var p in inventoryView.Parts) assembly.Detach(p.slot);
+    }
+
+    public void OnSlotPressed(int index, bool byTouch)
+    {
+        if (_held != null) { Cancel(); return; }
+        var def = inventoryView.Inventory.Take(index);
+        if (def == null) return;
+        _held = def; _heldSlot = index; _pickFrame = Time.frameCount;
+        _byTouch = byTouch; _pickDown = true; _dragged = false; _viewReset = false;
+        _pickPos = Pointer.current != null ? Pointer.current.position.ReadValue() : Vector2.zero;
+        ShowCursorThumb(inventoryView.ThumbnailOf(def));
+        _held3D = SpawnCopy(def);
+        _preview = SpawnCopy(def);
+        PartVisuals.MakeGhost(_preview, ghostMaterial, previewTint * def.tint);
+        _held3D.SetActive(false); _preview.SetActive(false);
+    }
+
+    void Update()
+    {
+        if (_held == null) return;
+        var pointer = Pointer.current;
+        if (pointer == null) return;
+        Vector2 screen = pointer.position.ReadValue();
+        bool inside = TryWorld(screen, out var world);
+        if (inside && !_viewReset)
+        {
+            // 인벤토리를 벗어나 검 쪽으로 들어오는 순간, 회전/확대를 초기 상태로 되돌린다.
+            _viewReset = true; view.ResetRotation();
+            inside = TryWorld(screen, out world);
+        }
+        var n = view.PreviewCamera.transform.forward;
+        _near = inside && assembly.TryFind(_held, world, n, out _hit);
+        if (inside)
+        {
+            // 방향은 검과 같게, 위치는 커서의 화면 x,y만 따르고 깊이는 검 앞쪽 평면에 고정한다.
+            var pose = AttachMath.Place(new Pose(world, assembly.transform.rotation), _held.plug, _held.scale);
+            var front = view.Pivot.position - n * frontOffset;
+            pose.position -= n * Vector3.Dot(pose.position - front, n);
+            _held3D.transform.SetPositionAndRotation(pose.position, pose.rotation);
+        }
+        _held3D.SetActive(inside);
+        UpdateCursorThumb(inside, screen);
+        _preview.SetActive(_near);
+        if (_near)
+        {
+            var snap = AttachMath.Place(_hit.pose, _held.plug, _held.scale);
+            _preview.transform.SetPositionAndRotation(snap.position, snap.rotation);
+        }
+
+        if (_pickDown && !_byTouch && Vector2.Distance(screen, _pickPos) > dragThreshold) _dragged = true;
+        if (_pickDown && pointer.press.wasReleasedThisFrame && Time.frameCount != _pickFrame)
+        {
+            if (_byTouch || _dragged) { if (_near) Place(); else Cancel(); return; }   // 드래그 앤 드롭: 놓는 자리가 부착 가능하면 부착, 아니면 인벤토리로
+            _pickDown = false;                                                         // 짧은 클릭: 클릭-클릭 모드로 계속 든다
+        }
+        if (_byTouch || !pointer.press.wasPressedThisFrame || Time.frameCount == _pickFrame) return;
+        if (_near) Place();
+        else if (!inside && !EventSystem.current.IsPointerOverGameObject()) Cancel();
+    }
+
+    // 리그 루트 아래에 원본 재질 그대로(불투명) 복제한다. 검 Content와 별개라 검 회전의 영향을 받지 않는다.
+    GameObject SpawnCopy(PartDefinition def)
+    {
+        var go = Instantiate(def.prefab, assembly.transform.parent.parent);
+        go.transform.localScale = def.scale;
+        PartVisuals.SetLayer(go, assembly.gameObject.layer);
+        PartVisuals.NoShadows(go);
+        PartVisuals.ApplyGloss(go, def);
+        if (def.sparkle) go.AddComponent<GemGlint>().Init(def);
+        return go;
+    }
+
+    // 3D 미리보기 영역 밖에서는 3D 모델을 그릴 수 없으므로, 같은 모델의 3D 썸네일을 커서에 붙여 보여준다.
+    void ShowCursorThumb(Texture tex)
+    {
+        if (_cursorThumb == null)
+        {
+            var go = new GameObject("CursorThumb", typeof(RectTransform), typeof(RawImage));
+            go.transform.SetParent(previewImage.canvas.rootCanvas.transform, false);
+            _cursorThumb = go.GetComponent<RawImage>();
+            _cursorThumb.raycastTarget = false;
+            _cursorThumb.rectTransform.sizeDelta = Vector2.one * cursorThumbSize;
+        }
+        _cursorThumb.texture = tex;
+        _cursorThumb.transform.SetAsLastSibling();
+    }
+
+    void UpdateCursorThumb(bool insidePreview, Vector2 screen)
+    {
+        _cursorThumb.gameObject.SetActive(!insidePreview);
+        if (insidePreview) return;
+        var canvasRt = (RectTransform)previewImage.canvas.rootCanvas.transform;
+        RectTransformUtility.ScreenPointToWorldPointInRectangle(canvasRt, screen, previewImage.canvas.rootCanvas.worldCamera, out var wp);
+        _cursorThumb.rectTransform.position = wp;
+    }
+
+    /// <summary>임시 리셋: 들고 있던 파츠를 돌려놓고, 칼날 외 모든 파츠를 떼어 인벤토리 원래 칸으로 되돌린다.</summary>
+    public void ResetAll()
+    {
+        if (_held != null) Cancel();
+        var parts = inventoryView.Parts;
+        foreach (var p in parts)
+            foreach (var r in assembly.Detach(p.slot)) inventoryView.Inventory.Return(r, System.Array.IndexOf(parts, r));
+        view.ResetView();
+    }
+
+    void Place()
+    {
+        var placed = _held;
+        var removed = assembly.Attach(_held, _hit);
+        bool first = true;
+        foreach (var r in removed) { inventoryView.Inventory.Return(r, first ? _heldSlot : -1); first = false; }
+        Clear();
+        Placed?.Invoke(placed);
+    }
+
+    void Cancel()
+    {
+        inventoryView.Inventory.Return(_held, _heldSlot);
+        Clear();
+    }
+
+    void Clear()
+    {
+        Destroy(_held3D); Destroy(_preview);
+        if (_cursorThumb) _cursorThumb.gameObject.SetActive(false);
+        _held = null; _held3D = _preview = null; _pickDown = false;
+    }
+
+    // 화면 좌표 -> 검 평면(카메라에 수직, 검 중심을 지남) 위의 월드 좌표. 스테이지 영역 밖이면 false.
+    bool TryWorld(Vector2 screen, out Vector3 world)
+    {
+        world = default;
+        var uiCam = previewImage.canvas.rootCanvas.worldCamera;
+        if (!RectTransformUtility.RectangleContainsScreenPoint(previewImage.rectTransform, screen, uiCam)) return false;
+        var cam = view.PreviewCamera;
+        var ray = cam.ScreenPointToRay(screen);
+        var plane = new Plane(cam.transform.forward, view.Pivot.position);
+        if (!plane.Raycast(ray, out var d)) return false;
+        world = ray.GetPoint(d);
+        return true;
+    }
+}

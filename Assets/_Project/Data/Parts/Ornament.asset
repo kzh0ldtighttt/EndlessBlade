@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 869765569eac6b84c96265a33f632bfe, type: 3}
+  m_Name: Ornament
+  m_EditorClassIdentifier: Assembly-CSharp::PartDefinition
+  partId: Ornament
+  displayName: Ornament
+  slot: 3
+  prefab: {fileID: 8688467083786147558, guid: 5f16f6a932ddbd94fb1f26ab294b82e9, type: 3}
+  scale: {x: 0.09, y: 0.09, z: 0.09}
+  plug:
+    id: plug
+    position: {x: 0, y: 0, z: 0}
+    euler: {x: 0, y: 0, z: 0}
+    radius: 0.25
+    accepts: 0
+  sockets: []
+  attachSound: 1
+  sparkle: 1
+  sparkleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
+  metallic: 0.25
+  roughness: 0.08
+  baseStats:
+    attack: 0
+    weight: 0
+    balance: 0
+    sharpness: 0
+    durability: 0
+    attackSpeed: 0

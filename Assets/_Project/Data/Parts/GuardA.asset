@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 869765569eac6b84c96265a33f632bfe, type: 3}
+  m_Name: GuardA
+  m_EditorClassIdentifier: Assembly-CSharp::PartDefinition
+  partId: GuardA
+  displayName: GuardA
+  slot: 1
+  prefab: {fileID: 8688467083786147558, guid: baa13022d8d4dcb49bdbef16d1e883e8, type: 3}
+  scale: {x: 0.5, y: 0.5, z: 0.5}
+  plug:
+    id: plug
+    position: {x: 0, y: 0, z: 0}
+    euler: {x: 0, y: 0, z: 0}
+    radius: 0.25
+    accepts: 0
+  sockets:
+  - id: OrnamentSocket
+    position: {x: 0, y: -0.152, z: -0.05}
+    euler: {x: 0, y: 0, z: 0}
+    radius: 0.1
+    accepts: 3
+  tint: {r: 1, g: 0.78, b: 0.5, a: 1}
+  baseStats:
+    attack: 0
+    weight: 0
+    balance: 0
+    sharpness: 0
+    durability: 0
+    attackSpeed: 0

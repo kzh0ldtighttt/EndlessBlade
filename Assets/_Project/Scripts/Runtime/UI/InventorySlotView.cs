@@ -1,0 +1,45 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+/// <summary>
+/// 인벤토리 한 칸. 마우스는 누르는 즉시, 터치는 touchHoldSeconds 이상 누르고 있으면 Pressed를 올린다(짧은 터치는 선택 안 됨).
+/// 파츠는 3D 렌더 썸네일로 보여 준다.
+/// </summary>
+public class InventorySlotView : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+{
+    [SerializeField] RawImage thumb;
+    [SerializeField] float touchHoldSeconds = 0.4f;
+    public int Index { get; set; }
+    public event Action<int, bool> Pressed;   // (칸 번호, 터치 여부)
+
+    bool _pending;
+    float _held;
+
+    public void OnPointerDown(PointerEventData e)
+    {
+        bool touch = e is ExtendedPointerEventData x && x.pointerType == UIPointerType.Touch;
+        if (!touch) { Pressed?.Invoke(Index, false); return; }
+        _pending = true; _held = 0f;
+    }
+
+    public void OnPointerUp(PointerEventData e) => _pending = false;
+    public void OnPointerExit(PointerEventData e) => _pending = false;
+
+    void Update()
+    {
+        if (!_pending) return;
+        _held += Time.unscaledDeltaTime;
+        if (_held < touchHoldSeconds) return;
+        _pending = false;
+        Pressed?.Invoke(Index, true);
+    }
+
+    public void Show(Texture texture)
+    {
+        thumb.enabled = texture != null;
+        thumb.texture = texture;
+    }
+}

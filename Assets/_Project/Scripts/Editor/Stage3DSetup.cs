@@ -73,12 +73,13 @@ public static class Stage3DSetup
         return t;
     }
 
-    static Material Mat(string name, string shader)
+    // created=false면 기존 재질(직접 조정한 값)을 그대로 둔다.
+    static Material Mat(string name, string shader, out bool created)
     {
         var path = Art + "Materials/" + name + ".mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (m == null) { m = new Material(Shader.Find(shader)); AssetDatabase.CreateAsset(m, path); }
-        m.shader = Shader.Find(shader);
+        created = m == null;
+        if (created) { m = new Material(Shader.Find(shader)); AssetDatabase.CreateAsset(m, path); }
         return m;
     }
 
@@ -140,20 +141,20 @@ public static class Stage3DSetup
         var tNoise = AssetDatabase.LoadAssetAtPath<Texture2D>(pNoise);
 
         // 재질
-        var mWall = Mat("Stage_Wall", "Universal Render Pipeline/Lit");
-        mWall.SetTexture("_BaseMap", tWall); mWall.SetColor("_BaseColor", new Color(0.62f, 0.68f, 0.78f)); mWall.SetFloat("_Smoothness", 0.15f); mWall.SetFloat("_Metallic", 0f);
-        var mFloor = Mat("Stage_Floor", "Universal Render Pipeline/Lit");
-        mFloor.SetTexture("_BaseMap", tFloor); mFloor.SetTextureScale("_BaseMap", new Vector2(4, 3)); mFloor.SetColor("_BaseColor", new Color(1f, 1f, 1f));
-        mFloor.SetFloat("_Smoothness", 0.3f); mFloor.SetFloat("_Metallic", 0f);
-        var mRuneBack = Mat("Stage_RuneBack", "EndlessBlade/Stage/Glow");
-        mRuneBack.SetTexture("_MainTex", tRune); mRuneBack.SetColor("_Tint", new Color(0.7f, 0.8f, 0.95f, 0.16f)); mRuneBack.SetFloat("_Speed", 0.1f); mRuneBack.SetFloat("_Amp", 0.75f);
-        var mRuneFloor = Mat("Stage_RuneFloor", "EndlessBlade/Stage/Glow");
-        mRuneFloor.SetTexture("_MainTex", tRune); mRuneFloor.SetColor("_Tint", new Color(0.55f, 0.85f, 1f, 0.85f)); mRuneFloor.SetFloat("_Speed", 0.12f); mRuneFloor.SetFloat("_Amp", 0.9f);
+        var mWall = Mat("Stage_Wall", "Universal Render Pipeline/Lit", out bool nw);
+        if (nw) mWall.SetTexture("_BaseMap", tWall); mWall.SetColor("_BaseColor", new Color(0.62f, 0.68f, 0.78f)); mWall.SetFloat("_Smoothness", 0.15f); mWall.SetFloat("_Metallic", 0f);
+        var mFloor = Mat("Stage_Floor", "Universal Render Pipeline/Lit", out bool nf);
+        if (nf) { mFloor.SetColor("_BaseColor", new Color(0.072f, 0.081f, 0.125f)); mFloor.SetFloat("_Smoothness", 0.12f); mFloor.SetFloat("_Metallic", 0f); }
+        var mRuneBack = Mat("Stage_RuneBack", "EndlessBlade/Stage/Glow", out bool nrb);
+        if (nrb) { mRuneBack.SetTexture("_MainTex", tRune); mRuneBack.SetColor("_Tint", new Color(0.53f, 0.58f, 0.72f, 0.09f)); mRuneBack.SetFloat("_Speed", 0.1f); mRuneBack.SetFloat("_Amp", 0.75f); }
+        var mRuneFloor = Mat("Stage_RuneFloor", "EndlessBlade/Stage/Glow", out bool nrf);
+        if (nrf) { mRuneFloor.SetTexture("_MainTex", tRune); mRuneFloor.SetColor("_Tint", new Color(0.55f, 0.85f, 1f, 0.85f)); mRuneFloor.SetFloat("_Speed", 0.12f); mRuneFloor.SetFloat("_Amp", 0.9f); mRuneFloor.SetFloat("_SurfaceLift", 0.02f); }
         var fogMats = new Material[3];
         var fogCfg = new[] { (0.95f, new Vector2(0.020f, 0.004f), 1.6f), (0.75f, new Vector2(-0.012f, 0.006f), 2.3f), (0.55f, new Vector2(0.008f, -0.005f), 3.1f) };
         for (int i = 0; i < 3; i++)
         {
-            fogMats[i] = Mat("Stage_Fog" + i, "EndlessBlade/Stage/Fog");
+            fogMats[i] = Mat("Stage_Fog" + i, "EndlessBlade/Stage/Fog", out bool nfg);
+            if (!nfg) continue;
             fogMats[i].SetTexture("_MainTex", tNoise);
             fogMats[i].SetColor("_Tint", new Color(0.78f, 0.86f, 1f, fogCfg[i].Item1));
             fogMats[i].SetVector("_Tiling", new Vector4(fogCfg[i].Item3, fogCfg[i].Item3 * 0.6f, 0, 0));
@@ -177,8 +178,8 @@ public static class Stage3DSetup
             }
         }
 
-        // 3D 무대
-        var old = rig.Find("Stage"); if (old) { old.gameObject.SetActive(false); Object.DestroyImmediate(old.gameObject); }
+        // 3D 무대: 이미 있으면 직접 배치한 장식을 지키기 위해 새로 만들지 않고 참조만 갱신한다.
+        var existing = rig.Find("Stage");
         // 2.5D 구성: UI = 화면 고정 Canvas(Screen Space - Camera), 3D = 별도 카메라(base) 뒤에서 렌더, UI 카메라는 overlay로 위에 얹는다.
         var canvas = Object.FindAnyObjectByType<Canvas>();
         var mainCam = Camera.main;
@@ -196,16 +197,21 @@ public static class Stage3DSetup
         var bgImg = GameObject.Find("Background").GetComponent<UnityEngine.UI.Image>();
         bgImg.sprite = MakeBackgroundHole();
         var rigT = view.Pivot.parent; rigT.position = Vector3.zero;
-        var stage = new GameObject("Stage") { layer = layer };
+        var stage = existing ? existing.gameObject : new GameObject("Stage") { layer = layer };
         stage.transform.SetParent(rig, false);
-        var sr = stage.AddComponent<StageRig>();
-        stage.AddComponent<StageFogControl>();   // 안개 농도 슬라이더
+        var sr = stage.GetComponent<StageRig>(); if (!sr) sr = stage.AddComponent<StageRig>();
+        if (!stage.GetComponent<StageFogControl>()) stage.AddComponent<StageFogControl>();   // 안개 농도 슬라이더
         var so = new SerializedObject(sr);
         so.FindProperty("view").objectReferenceValue = view; so.FindProperty("band").objectReferenceValue = previewGo.GetComponent<RectTransform>();
         so.FindProperty("stageCam").objectReferenceValue = stageCam; so.FindProperty("uiCam").objectReferenceValue = mainCam;
         so.ApplyModifiedProperties();
         var vso = new SerializedObject(view); vso.FindProperty("previewCamera").objectReferenceValue = stageCam; vso.ApplyModifiedProperties();
-        var st = stage.transform;
+        if (!existing) BuildRoom(stage.transform, layer, mWall, mFloor, mRuneBack, mRuneFloor, fogMats, tWall);
+        SetupLightAndSave(scene);
+    }
+
+    static void BuildRoom(Transform st, int layer, Material mWall, Material mFloor, Material mRuneBack, Material mRuneFloor, Material[] fogMats, Texture2D tWall)
+    {
         var floorGroup = new GameObject("FloorGroup") { layer = layer }.transform;
         floorGroup.SetParent(st, false);
         const float FloorY = -0.95f, WallZ = 1.6f, CeilingY = 4.4f, HalfWidth = 6f, Depth = 14f;
@@ -220,16 +226,15 @@ public static class Stage3DSetup
             Quad(st, "Fog" + i, fogMats[i], new Vector3(0, fy[i], -0.6f), new Vector3(90, 0, 0), new Vector2(9f, 5.5f), layer, false);
 
         // 제안서의 디오라마 상자: 양옆 벽 + 천장으로 방을 닫고, 앞(카메라 쪽)만 유리처럼 열려 있다.
-        var mSide = Mat("Stage_Side", "Universal Render Pipeline/Lit");
-        mSide.SetTexture("_BaseMap", tWall); mSide.SetColor("_BaseColor", new Color(0.5f, 0.55f, 0.68f)); mSide.SetFloat("_Smoothness", 0.1f);
+        var mSide = Mat("Stage_Side", "Universal Render Pipeline/Lit", out bool ns);
+        if (ns) mSide.SetTexture("_BaseMap", tWall); mSide.SetColor("_BaseColor", new Color(0.5f, 0.55f, 0.68f)); mSide.SetFloat("_Smoothness", 0.1f);
         Quad(st, "Wall_L", mSide, new Vector3(-HalfWidth, WallCenterY, MidZ), new Vector3(0, -90, 0), new Vector2(Depth, WallHeight), layer);
         Quad(st, "Wall_R", mSide, new Vector3(HalfWidth, WallCenterY, MidZ), new Vector3(0, 90, 0), new Vector2(Depth, WallHeight), layer);
         Quad(st, "Ceiling", mSide, new Vector3(0, CeilingY, MidZ), new Vector3(-90, 0, 0), new Vector2(HalfWidth * 2f, Depth), layer);
 
         // 랜턴(따뜻한 주황 점광) 2개 + 왼쪽 보랏빛 광원
-        var mLamp = Mat("Stage_Lantern", "Universal Render Pipeline/Lit");
-        mLamp.EnableKeyword("_EMISSION"); mLamp.SetColor("_BaseColor", new Color(0.15f, 0.1f, 0.06f)); mLamp.SetColor("_EmissionColor", new Color(2.4f, 1.2f, 0.4f));
-        mLamp.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        var mLamp = Mat("Stage_Lantern", "Universal Render Pipeline/Lit", out bool nl);
+        if (nl) { mLamp.EnableKeyword("_EMISSION"); mLamp.SetColor("_BaseColor", new Color(0.15f, 0.1f, 0.06f)); mLamp.SetColor("_EmissionColor", new Color(2.4f, 1.2f, 0.4f)); mLamp.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
         foreach (var sx in new[] { -1f, 1f })
         {
             var lamp = GameObject.CreatePrimitive(PrimitiveType.Cube); lamp.name = "Lantern" + (sx < 0 ? "_L" : "_R"); lamp.layer = layer;
@@ -239,6 +244,10 @@ public static class Stage3DSetup
             Point(st, "LanternLight" + (sx < 0 ? "_L" : "_R"), new Vector3(sx * 1.15f, FloorY + 0.3f, 1.2f), new Color(1f, 0.62f, 0.28f), 1.7f, 4f, layer);
         }
         Point(st, "PurpleLight", new Vector3(-1.35f, 1.2f, 1.0f), new Color(0.62f, 0.32f, 1f), 1.0f, 3.5f, layer);
+    }
+
+    static void SetupLightAndSave(UnityEngine.SceneManagement.Scene scene)
+    {
 
         // 조명: 정면(카메라 쪽)에서 뒤 벽을 향해 — 검 그림자가 바닥과 벽에 실제로 맺힌다.
         Light light = null;   // 점광(랜턴/보라)이 아니라 씬의 방향성 조명만 대상으로 한다

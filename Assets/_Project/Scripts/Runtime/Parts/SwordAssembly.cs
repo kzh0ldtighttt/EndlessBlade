@@ -14,7 +14,11 @@ public struct SocketHit
 public class SwordAssembly : MonoBehaviour
 {
     class Entry { public PartDefinition def; public GameObject go; public PartSlot? host; }
-    readonly Dictionary<(PartSlot slot, int socket), Entry> _entries = new Dictionary<(PartSlot, int), Entry>();
+    // 키: 보석은 (슬롯, 붙은 파츠, 소켓 번호)로 소켓마다 따로, 나머지는 (슬롯, 슬롯, 0)으로 슬롯당 하나.
+    readonly Dictionary<(PartSlot slot, PartSlot host, int socket), Entry> _entries = new Dictionary<(PartSlot, PartSlot, int), Entry>();
+
+    static (PartSlot, PartSlot, int) KeyOf(PartDefinition def, PartSlot host, int socket) =>
+        def.slot == PartSlot.Ornament ? (def.slot, host, socket) : (def.slot, def.slot, 0);
     public event Action Changed;
 
     public bool IsAttached(PartSlot slot)
@@ -35,7 +39,7 @@ public class SwordAssembly : MonoBehaviour
     public List<PartDefinition> AttachRoot(PartDefinition def)
     {
         var removed = Detach(def.slot);
-        Spawn(def, new Pose(transform.position, transform.rotation), null, 0);
+        Spawn(def, new Pose(transform.position, transform.rotation), null, KeyOf(def, def.slot, 0));
         return removed;
     }
 
@@ -68,10 +72,10 @@ public class SwordAssembly : MonoBehaviour
     /// <summary>보석은 같은 소켓의 보석만 교체한다. 다른 파츠는 슬롯 단위로 교체한다.</summary>
     public List<PartDefinition> Attach(PartDefinition def, SocketHit hit)
     {
-        int socket = def.slot == PartSlot.Ornament ? hit.index : 0;
+        var key = KeyOf(def, hit.host, hit.index);
         var removed = new List<PartDefinition>();
-        DetachEntry((def.slot, socket), removed);
-        Spawn(def, AttachMath.Place(hit.pose, def.plug, def.scale), hit.host, socket);
+        DetachEntry(key, removed);
+        Spawn(def, AttachMath.Place(hit.pose, def.plug, def.scale), hit.host, key);
         return removed;
     }
 
@@ -85,7 +89,7 @@ public class SwordAssembly : MonoBehaviour
             for (int i = 0; i < sockets.Length; i++)
             {
                 if (sockets[i].accepts != def.slot) continue;
-                if (def.slot == PartSlot.Ornament && _entries.ContainsKey((def.slot, i))) continue;
+                if (def.slot == PartSlot.Ornament && _entries.ContainsKey(KeyOf(def, kv.Key.slot, i))) continue;
                 Attach(def, new SocketHit { host = kv.Key.slot, index = i, pose = SocketPose(kv.Value, i) });
                 return true;
             }
@@ -97,16 +101,16 @@ public class SwordAssembly : MonoBehaviour
     public List<PartDefinition> Detach(PartSlot slot)
     {
         var removed = new List<PartDefinition>();
-        foreach (var key in new List<(PartSlot slot, int socket)>(_entries.Keys))
+        foreach (var key in new List<(PartSlot slot, PartSlot host, int socket)>(_entries.Keys))
             if (key.slot == slot) DetachEntry(key, removed);
         return removed;
     }
 
-    void DetachEntry((PartSlot slot, int socket) key, List<PartDefinition> removed)
+    void DetachEntry((PartSlot slot, PartSlot host, int socket) key, List<PartDefinition> removed)
     {
         if (!_entries.TryGetValue(key, out var e)) return;
         removed.Add(e.def);
-        foreach (var kv in new List<KeyValuePair<(PartSlot slot, int socket), Entry>>(_entries))
+        foreach (var kv in new List<KeyValuePair<(PartSlot slot, PartSlot host, int socket), Entry>>(_entries))
             if (kv.Value.host == key.slot) DetachEntry(kv.Key, removed);
         e.go.SetActive(false);   // Renderer 검색에서 즉시 빠지도록
         Destroy(e.go);
@@ -120,7 +124,7 @@ public class SwordAssembly : MonoBehaviour
         return new Pose(e.go.transform.TransformPoint(s.position), e.go.transform.rotation * Quaternion.Euler(s.euler));
     }
 
-    void Spawn(PartDefinition def, Pose pose, PartSlot? host, int socket)
+    void Spawn(PartDefinition def, Pose pose, PartSlot? host, (PartSlot, PartSlot, int) key)
     {
         var go = Instantiate(def.prefab, transform);
         go.name = def.partId;
@@ -129,7 +133,7 @@ public class SwordAssembly : MonoBehaviour
         PartVisuals.SetLayer(go, gameObject.layer);
         PartVisuals.ApplyGloss(go, def);
         if (def.sparkle) go.AddComponent<GemGlint>().Init(def);
-        _entries[(def.slot, socket)] = new Entry { def = def, go = go, host = host };
+        _entries[key] = new Entry { def = def, go = go, host = host };
         Changed?.Invoke();
     }
 }

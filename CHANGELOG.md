@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.2.1 — 2026-12-09
+Codex 코드 리뷰 반영.
+
+### 수정
+- Setup Stage 3D / Setup Part System 재실행 시 기존 오브젝트·재질·참조를 지움 → 있으면 재사용
+- 집은 파츠가 다른 마우스/터치 입력을 따라가던 문제 → 집은 포인터만 추적
+- RESET 버튼 연결을 OnEnable/OnDisable로(스크립트 재로드 후 무반응 대비)
+- 부착 미리보기 재질, 썸네일 텍스처/스프라이트/RenderTexture 해제 누락
+- 보석 슬롯을 (붙은 파츠, 소켓 번호)로 구분, 저장 모델 보석 여러 개(OrnamentRecord)
+- Trim Sfx가 무음 파일에서 중단 → 건너뛰고 계속
+
+### 제거
+- 구형 Setup Sword Preview 메뉴(PreviewSetup.cs)
+
 ## 0.2.0 — 2026-12-09
 Codex로 해결한 문제 반영.
 

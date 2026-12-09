@@ -8,13 +8,22 @@ public class SwordRecord
     public string swordId;
     public string bladeInstanceId;
     public string bladePartId;
-    public string guardPartId, handlePartId, ornamentPartId;
-    public float ornamentPosX, ornamentPosY, ornamentPosZ, ornamentRotY;
+    public string guardPartId, handlePartId;
+    public List<OrnamentRecord> ornaments = new List<OrnamentRecord>();   // 소켓마다 하나
     public string swordName;
     public float mastery;
     public int reforgeLevel;       // 재단조 상태
     public float sharpness;        // 연마로 회복되는 현재 예리도
     public List<string> history = new List<string>();
+}
+
+/// <summary>보석 하나: 어느 파츠(슬롯)의 어느 소켓에 붙었는지.</summary>
+[Serializable]
+public class OrnamentRecord
+{
+    public string partId;
+    public PartSlot hostSlot;
+    public string socketId;
 }
 
 [Serializable]

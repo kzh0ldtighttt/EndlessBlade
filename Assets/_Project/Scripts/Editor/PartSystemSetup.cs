@@ -37,22 +37,30 @@ public static class PartSystemSetup
         var content = GameObject.Find("SwordPreviewRig/Pivot/Content");
         for (int i = content.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(content.transform.GetChild(i).gameObject);
         content.transform.localPosition = Vector3.zero;
-        foreach (var n in new[] { "PartSystem", "Inventory" }) { var o = GameObject.Find(n); if (o) Object.DestroyImmediate(o); }
 
         var assembly = content.GetComponent<SwordAssembly>() ?? content.AddComponent<SwordAssembly>();
         var view = Object.FindAnyObjectByType<SwordPreviewView>();
         var preview = GameObject.Find("Center_Preview").GetComponent<RawImage>();
 
-        var inv = new GameObject("Inventory", typeof(RectTransform));
-        inv.transform.SetParent(GameObject.Find("SafeArea").transform, false);
-        Stretch(inv.GetComponent<RectTransform>());
+        // 이미 있으면 재사용한다(RESET 버튼·효과음이 참조하는 컨트롤러를 잃지 않도록).
+        var inv = GameObject.Find("Inventory");
+        if (!inv)
+        {
+            inv = new GameObject("Inventory", typeof(RectTransform));
+            inv.transform.SetParent(GameObject.Find("SafeArea").transform, false);
+            Stretch(inv.GetComponent<RectTransform>());
+        }
         var slotViews = new InventorySlotView[4];
-        for (int i = 0; i < 4; i++) slotViews[i] = BuildSlot(inv.transform, i);
+        for (int i = 0; i < 4; i++)
+        {
+            var s = inv.transform.Find("Slot" + i);
+            slotViews[i] = s ? s.GetComponent<InventorySlotView>() : BuildSlot(inv.transform, i);
+        }
 
-        var sys = new GameObject("PartSystem");
-        var invView = inv.AddComponent<PartInventoryView>();
-        var thumbs = inv.AddComponent<PartThumbnailRenderer>();
-        var ctrl = sys.AddComponent<PartPlacementController>();
+        var sys = GameObject.Find("PartSystem"); if (!sys) sys = new GameObject("PartSystem");
+        var invView = GetOrAdd<PartInventoryView>(inv);
+        var thumbs = GetOrAdd<PartThumbnailRenderer>(inv);
+        var ctrl = GetOrAdd<PartPlacementController>(sys);
         Set(thumbs, "assembly", assembly);
         Set(invView, "parts", new[] { parts[1], parts[2], parts[3], parts[4] });
         Set(invView, "slots", slotViews);
@@ -158,6 +166,8 @@ public static class PartSystemSetup
         Set(sv, "thumb", raw);
         return sv;
     }
+
+    static T GetOrAdd<T>(GameObject go) where T : Component { var c = go.GetComponent<T>(); return c ? c : go.AddComponent<T>(); }
 
     static void Stretch(RectTransform r) { r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero; }
 

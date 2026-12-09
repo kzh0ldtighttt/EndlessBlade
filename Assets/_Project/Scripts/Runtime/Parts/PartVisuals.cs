@@ -57,6 +57,14 @@ public static class PartVisuals
         }
     }
 
+    /// <summary>MakeGhost가 만든 재질을 해제한다 (오브젝트 파괴 전에 호출).</summary>
+    public static void DestroyGhost(GameObject go)
+    {
+        if (!go) return;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            foreach (var m in r.sharedMaterials) if (m) Object.Destroy(m);
+    }
+
     static Texture FindBaseTexture(Material m)
     {
         if (m == null) return null;

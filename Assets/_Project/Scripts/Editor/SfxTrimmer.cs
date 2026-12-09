@@ -25,7 +25,10 @@ public static class SfxTrimmer
             var raw = Path.Combine(Backup, name);
             if (!File.Exists(raw)) File.Copy(path, raw);
             if (!Read(raw, out var s, out int rate)) { log.AppendLine(name + ": 지원하지 않는 형식"); continue; }
-            var o = Trim(s, rate, out string why);
+            float[] o; string why;
+            try { o = Trim(s, rate, out why); }
+            catch (System.Exception e) { log.AppendLine(name + ": 실패, 건너뜀 (" + e.Message + ")"); continue; }
+            if (o == null) { log.AppendLine(name + ": 무음, 건너뜀"); continue; }
             Write(path, o, rate);
             log.AppendLine(name + ": " + (s.Length / (float)rate).ToString("0.00") + "s -> " + (o.Length / (float)rate).ToString("0.00") + "s (" + why + ")");
         }
@@ -40,6 +43,8 @@ public static class SfxTrimmer
         for (int i = 0; i < n; i++) { double a = 0; for (int j = 0; j < w; j++) { float v = s[i * w + j]; a += v * v; } env[i] = Mathf.Sqrt((float)(a / w)); peak = Mathf.Max(peak, env[i]); }
         float thr = 0.08f * peak;
         int on = 0; while (on < n && env[on] < thr) on++;
+        why = "무음";
+        if (on >= n) return null;   // 소리가 없으면 자를 기준이 없다
         int start = Mathf.Max(0, on - 1);
         // 첫 타격의 정점(시작 후 120ms 안)
         int pk = on, lim = Mathf.Min(n, on + (int)(0.12f / Win));

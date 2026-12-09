@@ -12,6 +12,7 @@ public class PartThumbnailRenderer : MonoBehaviour
     [SerializeField] Color niche = new Color(0.30f, 0.36f, 0.52f, 0.9f);   // 칸 안쪽 은은한 빛
 
     readonly Dictionary<PartDefinition, RenderTexture> _cache = new Dictionary<PartDefinition, RenderTexture>();
+    Sprite _nicheSprite, _shadowSprite;   // 모든 썸네일이 함께 쓰고 OnDestroy에서 해제
 
     public RenderTexture Get(PartDefinition def)
     {
@@ -50,9 +51,9 @@ public class PartThumbnailRenderer : MonoBehaviour
         cam.transform.rotation = Quaternion.LookRotation(b.center - cam.transform.position);
         cam.nearClipPlane = 0.05f; cam.farClipPlane = dist + radius * 6f;
         // 뒤 배경(은은한 빛)과 바닥 접지 그림자
-        AddSprite(rig.transform, Radial(niche), cam.transform.position + cam.transform.forward * (dist + radius * 1.5f), cam.transform.rotation,
+        AddSprite(rig.transform, _nicheSprite ??= Radial(niche), cam.transform.position + cam.transform.forward * (dist + radius * 1.5f), cam.transform.rotation,
                   2f * (dist + radius * 1.5f) * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad) * 1.15f, -10, layer);
-        AddSprite(rig.transform, Radial(new Color(0, 0, 0, 0.75f)), new Vector3(b.center.x, b.min.y - 0.01f, b.center.z), Quaternion.Euler(90, 0, 0),
+        AddSprite(rig.transform, _shadowSprite ??= Radial(new Color(0, 0, 0, 0.75f)), new Vector3(b.center.x, b.min.y - 0.01f, b.center.z), Quaternion.Euler(90, 0, 0),
                   Mathf.Max(b.size.x, b.size.z) * 1.6f, -5, layer);
         var rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32) { name = "Thumb_" + def.partId };
         cam.targetTexture = rt;
@@ -87,5 +88,9 @@ public class PartThumbnailRenderer : MonoBehaviour
         return Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
     }
 
-    void OnDestroy() { foreach (var rt in _cache.Values) if (rt) rt.Release(); }
+    void OnDestroy()
+    {
+        foreach (var rt in _cache.Values) if (rt) { rt.Release(); Destroy(rt); }
+        foreach (var s in new[] { _nicheSprite, _shadowSprite }) if (s) { Destroy(s.texture); Destroy(s); }
+    }
 }

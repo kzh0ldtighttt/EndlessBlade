@@ -6,5 +6,6 @@ using UnityEngine.UI;
 public class ResetButton : MonoBehaviour
 {
     [SerializeField] PartPlacementController placement;
-    void Awake() { GetComponent<Button>().onClick.AddListener(placement.ResetAll); }
+    void OnEnable() { GetComponent<Button>().onClick.AddListener(placement.ResetAll); }
+    void OnDisable() { GetComponent<Button>().onClick.RemoveListener(placement.ResetAll); }
 }

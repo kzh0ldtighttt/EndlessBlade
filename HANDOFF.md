@@ -2,15 +2,17 @@
 
 > 이전 누적 기록(폐기된 2D 무대·RenderTexture 방식 포함)은 git 첫 커밋(acdb900)의 HANDOFF.md에 있다. 작업 요약은 CHANGELOG.md.
 
-## 현재 상태 (2026-12-09, v0.1.0)
+## 현재 상태 (2026-12-09, v0.2.0)
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: Assets/_Project/Scenes/SampleScene.unity
 - git: GitHub private **kzh0ldtighttt/EndlessBlade**. main = 초기 설정, **dev = 작업 브랜치**(작업은 dev에 커밋/푸시). GitHub 자격 증명은 kzh0ldtighttt 하나만 남김.
 
 ### 화면 구조 (2.5D)
 - UI(상단 바/인벤토리/버튼) = MainCanvas(Screen Space-Camera, Main Camera = Overlay 직교). 3D 방은 UI 평면 뒤 실제 오브젝트.
 - 카메라 스택: PreviewCamera(Base, 원근, 레이어 SwordPreview) + Main Camera(Overlay). RenderTexture 없음.
-- StageRig(SwordPreviewRig/Stage)가 매 프레임 카메라·벽·바닥·천장을 스테이지 영역(Center_Preview) 기준으로 배치. 렌즈 시프트 (0, -by/Hc) — 화면으로 확인한 값.
-- 장식(문양·횃불·조명·안개)과 **바닥 회전**은 처음 한 번만 기본 배치, 이후 Hierarchy에서 직접 수정 가능(StageRig.autoLayoutDecor=false). 기본값 복귀: StageRig 컴포넌트 메뉴 "장식 위치를 기본값으로 다시 배치".
+- StageRig(SwordPreviewRig/Stage)는 매 프레임 **카메라 구도와 스테이지 스케일(R배, 플레이 중)만** 맞춘다. 렌즈 시프트 (0, -by/Hc) — 화면으로 확인한 값.
+- 벽·천장·장식(문양·횃불·조명·안개)은 코드가 배치하지 않음 → Hierarchy에서 직접 수정. 기본 배치는 Stage3DSetup이 생성할 때만(방 폭 12, 깊이 14, 바닥 y -0.95, 천장 4.4, 뒷벽 z 1.6).
+- **FloorGroup**(Floor + Rune_Floor)은 검의 이동·줌 오프셋을 같은 프레임에 따라간다(StageRig.FollowFloor, SwordPreviewView가 호출).
+- 바닥 재질: 텍스처 없이 짙은 남색(0.072,0.081,0.125), Smoothness 0.12. 바닥 문양은 StageGlow `_SurfaceLift`(0.02)로 바닥 위로 살짝 띄워 겹침 방지. 뒷벽 문양은 더 옅게(알파 0.09).
 - 안개 농도: Stage의 StageFogControl.density (0~2, 기본 0.45).
 - 그림자: **일시 제거**(Directional Light shadows=None). 다시 켜려면 Soft.
 - 배경: ui_assembly_bg_hole.png(스테이지 영역만 구멍) — Sprite(Single)로 임포트돼야 함.
@@ -20,14 +22,18 @@
   initialPosition (0,0,-2.7), zoomOutLimitZ -1.5, zoomInLimitZ -7, zoomSmoothing 10, resetSmoothing 5.
 - 좌클릭/한 손가락 드래그 = 축 회전, 휠/핀치 = 부드러운 줌, 우클릭 드래그/두 손가락 이동 = 위치 이동(제한 없음).
 - 더블 클릭/더블 탭 = 회전·이동·줌을 부드럽게 기본값으로(드래그가 섞인 누름은 클릭으로 안 침). RESET 버튼은 즉시 초기화(파츠도 인벤토리로).
-- 기본 자세: 기울기 35°, 회전 -30°, 칼끝 아래. 인벤토리 썸네일도 같은 자세(OrbitState.DefaultTilt/DefaultSpin).
+- 기본 자세: 기울기 **30°**, 회전 -30°, 칼끝 아래. 인벤토리 썸네일도 같은 자세(OrbitState.DefaultTilt/DefaultSpin).
 
 ### 파츠 부착 (PartPlacementController)
 - PC: 클릭-클릭 + 드래그 앤 드롭. 모바일: 0.4초 길게 눌러 집고 따라 이동, 떼면 부착/복귀.
-- 집고 인벤토리를 벗어나면 **축 회전만** 부드럽게 복구(줌·이동 유지).
+- 집고 인벤토리를 벗어나면 현재 각도에서 **가까운 면(앞/뒤, Spin 0/180 배수)** 으로 부드럽게 돌림(OrbitState.FaceNearestSide, 줌·이동 유지).
+- 가드에 보석 소켓 2개(앞 OrnamentSocket z -0.05 / 뒤 OrnamentSocketBack z 0.05, 반경 0.1). 보석은 카메라를 향한 소켓에만 붙고, 같은 소켓의 보석만 교체(SwordAssembly 키 = (슬롯, 소켓 인덱스)).
+- 파츠: BladeA/GuardA/HandleA/Ornament(파랑)/**OrnamentRed**(빨강, Ornament.glb 재사용). 교체로 빠진 파츠는 원래 인벤토리 칸으로 복귀.
+- RESET 버튼은 검 재정렬 없이 초기화(ResetView(reframe:false)).
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.
 
 ## 다음 할 일
+0. Codex가 고친 v0.2.0 변경(바닥 따라오기, 가까운 면 회전, 보석 앞/뒤 소켓)은 Claude가 Unity에서 직접 확인하지 않음 → 플레이로 확인
 1. 실제 입력 검증(마우스·터치 실기기): 이동/더블 탭/드래그 후 오인식, 파츠 부착 전체 흐름
 2. 가드가 있을 때 핸들 위치(가드 중앙에 닿음) 시각 확인
 3. 벽/바닥 텍스처를 VARCO로 새로 생성(현재 방 이미지 크롭 임시본)
@@ -37,6 +43,7 @@
 
 ## 주의 (실수했던 것)
 - **Setup Stage 3D는 플레이 중 실행 금지**, 재실행하면 Stage를 새로 만들어 직접 배치한 장식이 사라진다.
+- 아래 문제들은 Claude가 해결 못 해 Codex로 해결함(v0.2.0): 검 이동/줌 시 바닥이 따라오지 않음, StageRig가 벽·장식을 매 프레임 덮어씀, 보석 소켓 1개뿐. 비슷한 문제는 기존 방식(코드가 매 프레임 배치) 대신 데이터/Hierarchy 쪽으로 푸는 것을 먼저 고려.
 - 렌즈 시프트 부호/크기를 추정으로 바꿨다가 여러 번 되돌림 → 값을 바꿀 땐 by/Hc 로그 + 캡처로 확인.
 - manage_camera 스크린샷은 카메라 스택을 못 잡음 → ScreenCapture.CaptureScreenshot 사용(임시 에디터 메뉴, 끝나면 삭제).
 - 임시 에디터 스크립트가 예외로 중단되면 씬에 인스턴스가 남는다(BladeA 복제본 사건) → try/finally로 정리.

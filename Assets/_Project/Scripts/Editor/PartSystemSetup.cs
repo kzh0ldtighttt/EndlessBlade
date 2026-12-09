@@ -35,10 +35,13 @@ public static class PartSystemSetup
         var ghost = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/GhostPreview.mat");
 
         var content = GameObject.Find("SwordPreviewRig/Pivot/Content");
-        for (int i = content.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(content.transform.GetChild(i).gameObject);
-        content.transform.localPosition = Vector3.zero;
+        if (!content.GetComponent<SwordAssembly>())   // 최초 설치일 때만 임시 검을 비운다
+        {
+            for (int i = content.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(content.transform.GetChild(i).gameObject);
+            content.transform.localPosition = Vector3.zero;
+        }
 
-        var assembly = content.GetComponent<SwordAssembly>() ?? content.AddComponent<SwordAssembly>();
+        var assembly = GetOrAdd<SwordAssembly>(content);
         var view = Object.FindAnyObjectByType<SwordPreviewView>();
         var preview = GameObject.Find("Center_Preview").GetComponent<RawImage>();
 

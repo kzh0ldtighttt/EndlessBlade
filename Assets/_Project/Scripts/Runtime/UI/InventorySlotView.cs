@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
@@ -13,15 +14,19 @@ public class InventorySlotView : MonoBehaviour, IPointerDownHandler, IPointerUpH
     [SerializeField] RawImage thumb;
     [SerializeField] float touchHoldSeconds = 0.4f;
     public int Index { get; set; }
-    public event Action<int, bool> Pressed;   // (칸 번호, 터치 여부)
+    public event Action<int, InputDevice, int> Pressed;   // (칸 번호, 누른 장치, 터치 ID — 마우스는 0)
 
     bool _pending;
     float _held;
+    InputDevice _device;
+    int _touchId;
 
     public void OnPointerDown(PointerEventData e)
     {
-        bool touch = e is ExtendedPointerEventData x && x.pointerType == UIPointerType.Touch;
-        if (!touch) { Pressed?.Invoke(Index, false); return; }
+        var x = e as ExtendedPointerEventData;
+        _device = x?.device; _touchId = x != null ? x.touchId : 0;
+        bool touch = x != null && x.pointerType == UIPointerType.Touch;
+        if (!touch) { Pressed?.Invoke(Index, _device, 0); return; }
         _pending = true; _held = 0f;
     }
 
@@ -34,7 +39,7 @@ public class InventorySlotView : MonoBehaviour, IPointerDownHandler, IPointerUpH
         _held += Time.unscaledDeltaTime;
         if (_held < touchHoldSeconds) return;
         _pending = false;
-        Pressed?.Invoke(Index, true);
+        Pressed?.Invoke(Index, _device, _touchId);
     }
 
     public void Show(Texture texture)

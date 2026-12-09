@@ -32,7 +32,9 @@ public class PartPlacementController : MonoBehaviour
     bool _byTouch, _pickDown, _dragged, _viewReset;   // 터치=길게 눌러 집고 떼면 놓기 / 마우스=클릭-클릭 또는 드래그 앤 드롭
     Vector2 _pickPos;
     Pointer _pointer;          // 집은 입력 장치. 놓을 때까지 이것만 따른다
-    TouchControl _touch;       // 터치면 집은 손가락(첫 손가락)
+    int _touchId;              // 터치면 집은 손가락의 ID (마우스는 0)
+    bool _touchDown;
+    Vector2 _lastPos;
     [SerializeField] float dragThreshold = 20f;      // 마우스가 이만큼(px) 움직이면 드래그로 본다
 
     void Start()
@@ -44,16 +46,18 @@ public class PartPlacementController : MonoBehaviour
         foreach (var p in inventoryView.Parts) assembly.Detach(p.slot);
     }
 
-    public void OnSlotPressed(int index, bool byTouch)
+    public void OnSlotPressed(int index, InputDevice device, int touchId)
     {
         if (_held != null) { Cancel(); return; }
         var def = inventoryView.Inventory.Take(index);
         if (def == null) return;
         _held = def; _heldSlot = index; _pickFrame = Time.frameCount;
+        _pointer = device as Pointer ?? Pointer.current;
+        _touchId = touchId; _touchDown = true;
+        bool byTouch = _pointer is Touchscreen;
         _byTouch = byTouch; _pickDown = true; _dragged = false; _viewReset = false;
-        _pointer = Pointer.current;
-        _touch = _pointer is Touchscreen ts ? ts.primaryTouch : null;
-        _pickPos = _pointer != null ? PointerPos() : Vector2.zero;
+        _pickPos = Vector2.zero;
+        if (_pointer != null) ReadPointer(out _pickPos, out _, out _);
         ShowCursorThumb(inventoryView.ThumbnailOf(def));
         _held3D = SpawnCopy(def);
         _preview = SpawnCopy(def);
@@ -65,8 +69,7 @@ public class PartPlacementController : MonoBehaviour
     {
         if (_held == null) return;
         if (_pointer == null || !_pointer.added) { Cancel(); return; }
-        var press = _touch != null ? _touch.press : _pointer.press;
-        Vector2 screen = PointerPos();
+        ReadPointer(out var screen, out bool pressedNow, out bool releasedNow);
         bool inside = TryWorld(screen, out var world);
         if (inside && !_viewReset)
         {
@@ -94,17 +97,31 @@ public class PartPlacementController : MonoBehaviour
         }
 
         if (_pickDown && !_byTouch && Vector2.Distance(screen, _pickPos) > dragThreshold) _dragged = true;
-        if (_pickDown && press.wasReleasedThisFrame && Time.frameCount != _pickFrame)
+        if (_pickDown && releasedNow && Time.frameCount != _pickFrame)
         {
             if (_byTouch || _dragged) { if (_near) Place(); else Cancel(); return; }   // 드래그 앤 드롭: 놓는 자리가 부착 가능하면 부착, 아니면 인벤토리로
             _pickDown = false;                                                         // 짧은 클릭: 클릭-클릭 모드로 계속 든다
         }
-        if (_byTouch || !press.wasPressedThisFrame || Time.frameCount == _pickFrame) return;
+        if (_byTouch || !pressedNow || Time.frameCount == _pickFrame) return;
         if (_near) Place();
         else if (!inside && !EventSystem.current.IsPointerOverGameObject()) Cancel();
     }
 
-    Vector2 PointerPos() => _touch != null ? _touch.position.ReadValue() : _pointer.position.ReadValue();
+    // 집은 포인터(터치면 집은 그 손가락)의 위치와 이번 프레임 눌림/뗌. 다른 손가락·장치는 무시한다.
+    void ReadPointer(out Vector2 pos, out bool pressed, out bool released)
+    {
+        if (_pointer is Touchscreen ts && _touchId != 0)
+        {
+            TouchControl t = null;
+            foreach (var c in ts.touches) if (c.touchId.ReadValue() == _touchId && c.press.isPressed) { t = c; break; }
+            if (t != null) _lastPos = t.position.ReadValue();
+            pos = _lastPos; pressed = false;
+            released = _touchDown && t == null; _touchDown = t != null;
+            return;
+        }
+        pos = _lastPos = _pointer.position.ReadValue();
+        pressed = _pointer.press.wasPressedThisFrame; released = _pointer.press.wasReleasedThisFrame;
+    }
 
     // 리그 루트 아래에 원본 재질 그대로(불투명) 복제한다. 검 Content와 별개라 검 회전의 영향을 받지 않는다.
     GameObject SpawnCopy(PartDefinition def)
@@ -171,7 +188,7 @@ public class PartPlacementController : MonoBehaviour
     {
         Destroy(_held3D); PartVisuals.DestroyGhost(_preview); Destroy(_preview);
         if (_cursorThumb) _cursorThumb.gameObject.SetActive(false);
-        _held = null; _held3D = _preview = null; _pickDown = false; _pointer = null; _touch = null;
+        _held = null; _held3D = _preview = null; _pickDown = false; _pointer = null;
     }
 
     // 화면 좌표 -> 검 평면(카메라에 수직, 검 중심을 지남) 위의 월드 좌표. 스테이지 영역 밖이면 false.

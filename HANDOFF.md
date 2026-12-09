@@ -2,7 +2,7 @@
 
 > 이전 누적 기록(폐기된 2D 무대·RenderTexture 방식 포함)은 git 첫 커밋(acdb900)의 HANDOFF.md에 있다. 작업 요약은 CHANGELOG.md.
 
-## 현재 상태 (2026-12-09, v0.2.1)
+## 현재 상태 (2026-12-09, v0.2.2)
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: Assets/_Project/Scenes/SampleScene.unity
 - git: GitHub private **kzh0ldtighttt/EndlessBlade**. main = 초기 설정, **dev = 작업 브랜치**(작업은 dev에 커밋/푸시). GitHub 자격 증명은 kzh0ldtighttt 하나만 남김.
 
@@ -29,7 +29,7 @@
 - 집고 인벤토리를 벗어나면 현재 각도에서 **가까운 면(앞/뒤, Spin 0/180 배수)** 으로 부드럽게 돌림(OrbitState.FaceNearestSide, 줌·이동 유지).
 - 가드에 보석 소켓 2개(앞 OrnamentSocket z -0.05 / 뒤 OrnamentSocketBack z 0.05, 반경 0.1). 보석은 카메라를 향한 소켓에만 붙고, 같은 소켓의 보석만 교체(SwordAssembly 키 = (슬롯, 소켓 인덱스)).
 - 보석 저장: SwordRecord.ornaments(OrnamentRecord: partId, hostSlot, socketId) 목록. 저장/불러오기 구현은 아직 없음.
-- 집은 파츠는 집을 때의 포인터(마우스 또는 첫 손가락)만 따라감.
+- 집은 파츠는 집은 장치와 손가락(touchId, InventorySlotView가 전달)만 따라감. 다른 손가락은 무시, 그 손가락을 떼면 부착/복귀.
 - 파츠: BladeA/GuardA/HandleA/Ornament(파랑)/**OrnamentRed**(빨강, Ornament.glb 재사용). 교체로 빠진 파츠는 원래 인벤토리 칸으로 복귀.
 - RESET 버튼은 검 재정렬 없이 초기화(ResetView(reframe:false)).
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.
@@ -44,7 +44,7 @@
 6. 기획 남은 것: Blade/Guard/Handle B, 능력치 계산, 재단조·연마, 저장, 훈련 정산
 
 ## 주의 (실수했던 것)
-- **Setup Stage 3D / Setup Part System은 플레이 중 실행 금지.** v0.2.1부터 재실행해도 기존 Stage·재질·Inventory·PartSystem을 재사용(참조 보존)하도록 바꿨지만, 실제로 재실행해 본 검증은 아직 없음.
+- **Setup Stage 3D / Setup Part System은 플레이 중 실행 금지.** v0.2.2부터 기존 Stage가 있으면 Setup Stage 3D는 참조만 다시 연결(텍스처·재질·카메라·조명·그림자 미변경), Setup Part System은 Inventory·PartSystem·슬롯 재사용 + Content는 최초 설치 때만 비움. 현재 씬에서 두 메뉴 재실행 → 씬 변경 없음 확인.
 - 아래 문제들은 Claude가 해결 못 해 Codex로 해결함(v0.2.0): 검 이동/줌 시 바닥이 따라오지 않음, StageRig가 벽·장식을 매 프레임 덮어씀, 보석 소켓 1개뿐. 비슷한 문제는 기존 방식(코드가 매 프레임 배치) 대신 데이터/Hierarchy 쪽으로 푸는 것을 먼저 고려.
 - 렌즈 시프트 부호/크기를 추정으로 바꿨다가 여러 번 되돌림 → 값을 바꿀 땐 by/Hc 로그 + 캡처로 확인.
 - manage_camera 스크린샷은 카메라 스택을 못 잡음 → ScreenCapture.CaptureScreenshot 사용(임시 에디터 메뉴, 끝나면 삭제).

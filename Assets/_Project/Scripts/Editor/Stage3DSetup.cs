@@ -125,6 +125,19 @@ public static class Stage3DSetup
 
     static void RunInner()
     {
+        // 이미 무대가 있으면 텍스처·재질·카메라·조명·그림자 등 아무 설정도 건드리지 않고 참조만 다시 연결한다.
+        var scene0 = EditorSceneManager.OpenScene("Assets/_Project/Scenes/SampleScene.unity");
+        var view0 = Object.FindAnyObjectByType<SwordPreviewView>();
+        var existing = view0.Pivot.parent.Find("Stage");
+        if (existing)
+        {
+            Connect(existing.gameObject, view0);
+            EditorSceneManager.MarkSceneDirty(scene0);
+            EditorSceneManager.SaveScene(scene0);
+            Debug.Log("stage3d: 기존 Stage 유지, 참조만 갱신");
+            return;
+        }
+
         // 텍스처: 벽(방 이미지의 벽 부분), 문양(원형 마법진), 안개 노이즈
         var room = LoadRaw("stage_room_raw.png");
         var wall = Crop(room, room.GetPixels32(), 0, 676, 864, 700);
@@ -142,7 +155,7 @@ public static class Stage3DSetup
 
         // 재질
         var mWall = Mat("Stage_Wall", "Universal Render Pipeline/Lit", out bool nw);
-        if (nw) mWall.SetTexture("_BaseMap", tWall); mWall.SetColor("_BaseColor", new Color(0.62f, 0.68f, 0.78f)); mWall.SetFloat("_Smoothness", 0.15f); mWall.SetFloat("_Metallic", 0f);
+        if (nw) { mWall.SetTexture("_BaseMap", tWall); mWall.SetColor("_BaseColor", new Color(0.62f, 0.68f, 0.78f)); mWall.SetFloat("_Smoothness", 0.15f); mWall.SetFloat("_Metallic", 0f); }
         var mFloor = Mat("Stage_Floor", "Universal Render Pipeline/Lit", out bool nf);
         if (nf) { mFloor.SetColor("_BaseColor", new Color(0.072f, 0.081f, 0.125f)); mFloor.SetFloat("_Smoothness", 0.12f); mFloor.SetFloat("_Metallic", 0f); }
         var mRuneBack = Mat("Stage_RuneBack", "EndlessBlade/Stage/Glow", out bool nrb);
@@ -178,8 +191,6 @@ public static class Stage3DSetup
             }
         }
 
-        // 3D 무대: 이미 있으면 직접 배치한 장식을 지키기 위해 새로 만들지 않고 참조만 갱신한다.
-        var existing = rig.Find("Stage");
         // 2.5D 구성: UI = 화면 고정 Canvas(Screen Space - Camera), 3D = 별도 카메라(base) 뒤에서 렌더, UI 카메라는 overlay로 위에 얹는다.
         var canvas = Object.FindAnyObjectByType<Canvas>();
         var mainCam = Camera.main;
@@ -197,17 +208,24 @@ public static class Stage3DSetup
         var bgImg = GameObject.Find("Background").GetComponent<UnityEngine.UI.Image>();
         bgImg.sprite = MakeBackgroundHole();
         var rigT = view.Pivot.parent; rigT.position = Vector3.zero;
-        var stage = existing ? existing.gameObject : new GameObject("Stage") { layer = layer };
+        var stage = new GameObject("Stage") { layer = layer };
         stage.transform.SetParent(rig, false);
+        Connect(stage, view);
+        BuildRoom(stage.transform, layer, mWall, mFloor, mRuneBack, mRuneFloor, fogMats, tWall);
+        SetupLightAndSave(scene);
+    }
+
+    // StageRig·안개 슬라이더가 없으면 붙이고, 카메라/뷰 참조를 연결한다.
+    static void Connect(GameObject stage, SwordPreviewView view)
+    {
         var sr = stage.GetComponent<StageRig>(); if (!sr) sr = stage.AddComponent<StageRig>();
-        if (!stage.GetComponent<StageFogControl>()) stage.AddComponent<StageFogControl>();   // 안개 농도 슬라이더
+        if (!stage.GetComponent<StageFogControl>()) stage.AddComponent<StageFogControl>();
+        var stageCam = view.PreviewCamera;
         var so = new SerializedObject(sr);
-        so.FindProperty("view").objectReferenceValue = view; so.FindProperty("band").objectReferenceValue = previewGo.GetComponent<RectTransform>();
-        so.FindProperty("stageCam").objectReferenceValue = stageCam; so.FindProperty("uiCam").objectReferenceValue = mainCam;
+        so.FindProperty("view").objectReferenceValue = view; so.FindProperty("band").objectReferenceValue = GameObject.Find("Center_Preview").GetComponent<RectTransform>();
+        so.FindProperty("stageCam").objectReferenceValue = stageCam; so.FindProperty("uiCam").objectReferenceValue = Camera.main;
         so.ApplyModifiedProperties();
         var vso = new SerializedObject(view); vso.FindProperty("previewCamera").objectReferenceValue = stageCam; vso.ApplyModifiedProperties();
-        if (!existing) BuildRoom(stage.transform, layer, mWall, mFloor, mRuneBack, mRuneFloor, fogMats, tWall);
-        SetupLightAndSave(scene);
     }
 
     static void BuildRoom(Transform st, int layer, Material mWall, Material mFloor, Material mRuneBack, Material mRuneFloor, Material[] fogMats, Texture2D tWall)

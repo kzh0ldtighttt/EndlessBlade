@@ -33,6 +33,6 @@ Material:
     - _Speed: 0.1
     - _Waves: 1
     m_Colors:
-    - _Tint: {r: 0.7, g: 0.8, b: 0.95, a: 0.16}
+    - _Tint: {r: 0.53, g: 0.58, b: 0.72, a: 0.09}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

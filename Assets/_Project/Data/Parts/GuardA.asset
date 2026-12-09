@@ -29,6 +29,11 @@ MonoBehaviour:
     euler: {x: 0, y: 0, z: 0}
     radius: 0.1
     accepts: 3
+  - id: OrnamentSocketBack
+    position: {x: 0, y: -0.152, z: 0.05}
+    euler: {x: 0, y: 180, z: 0}
+    radius: 0.1
+    accepts: 3
   tint: {r: 1, g: 0.78, b: 0.5, a: 1}
   baseStats:
     attack: 0

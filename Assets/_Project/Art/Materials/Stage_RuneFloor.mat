@@ -31,6 +31,7 @@ Material:
     m_Floats:
     - _Amp: 0.9
     - _Speed: 0.12
+    - _SurfaceLift: 0.02
     - _Waves: 1
     m_Colors:
     - _Tint: {r: 0.55, g: 0.85, b: 1, a: 0.85}

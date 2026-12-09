@@ -9,7 +9,7 @@ public static class PartSystemSetup
 {
     const string Models = "Assets/_Project/Art/Models/Sword/";
     const string DataDir = "Assets/_Project/Data/Parts/";
-    static readonly string[] Ids = { "BladeA", "GuardA", "HandleA", "Ornament" };
+    static readonly string[] Ids = { "BladeA", "GuardA", "HandleA", "Ornament", "OrnamentRed" };
 
     // 시안 슬롯 4칸 (864x1536 기준 픽셀)
     static readonly float[] SlotX0 = { 56, 253, 450, 647 };
@@ -54,7 +54,7 @@ public static class PartSystemSetup
         var thumbs = inv.AddComponent<PartThumbnailRenderer>();
         var ctrl = sys.AddComponent<PartPlacementController>();
         Set(thumbs, "assembly", assembly);
-        Set(invView, "parts", new[] { parts[1], parts[2], parts[3] });
+        Set(invView, "parts", new[] { parts[1], parts[2], parts[3], parts[4] });
         Set(invView, "slots", slotViews);
         Set(invView, "placement", ctrl);
         Set(invView, "thumbnails", thumbs);
@@ -71,7 +71,7 @@ public static class PartSystemSetup
         var def = AssetDatabase.LoadAssetAtPath<PartDefinition>(path);
         if (def == null) { def = ScriptableObject.CreateInstance<PartDefinition>(); AssetDatabase.CreateAsset(def, path); }
         def.partId = id; def.displayName = id;
-        def.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + id + ".glb");
+        def.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + (id == "OrnamentRed" ? "Ornament" : id) + ".glb");
         bool untouched = string.IsNullOrEmpty(def.plug?.id) && (def.sockets == null || def.sockets.Length == 0);
         if (untouched) ApplyDefaults(def, id);   // 툴로 편집한 값은 보존
         EditorUtility.SetDirty(def);
@@ -93,7 +93,11 @@ public static class PartSystemSetup
             case "GuardA":
                 def.slot = PartSlot.Guard; def.scale = Vector3.one * 0.5f;
                 def.plug = new AttachPoint { id = "plug" };
-                def.sockets = new[] { new AttachPoint { id = "OrnamentSocket", position = new Vector3(0, -0.152f, -0.05f), radius = 0.2f, accepts = PartSlot.Ornament } };
+                def.sockets = new[]
+                {
+                    new AttachPoint { id = "OrnamentSocket", position = new Vector3(0, -0.152f, -0.05f), radius = 0.1f, accepts = PartSlot.Ornament },
+                    new AttachPoint { id = "OrnamentSocketBack", position = new Vector3(0, -0.152f, 0.05f), euler = new Vector3(0, 180, 0), radius = 0.1f, accepts = PartSlot.Ornament },
+                };
                 break;
             case "HandleA":
                 def.slot = PartSlot.Handle; def.scale = Vector3.one * 0.35f;
@@ -101,9 +105,19 @@ public static class PartSystemSetup
                 def.sockets = new AttachPoint[0];
                 break;
             case "Ornament":
+            case "OrnamentRed":
                 def.slot = PartSlot.Ornament; def.scale = Vector3.one * 0.09f;
                 def.plug = new AttachPoint { id = "plug" };
                 def.sockets = new AttachPoint[0];
+                def.attachSound = PartSound.Gem;
+                def.sparkle = true;
+                def.metallic = 0.25f;
+                def.roughness = 0.08f;
+                if (id == "OrnamentRed")
+                {
+                    def.tint = new Color(1f, 0.06f, 0.09f);
+                    def.sparkleColor = new Color(1f, 0.025f, 0.04f);
+                }
                 break;
         }
     }

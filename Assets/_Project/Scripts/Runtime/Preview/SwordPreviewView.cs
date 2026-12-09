@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 검 3D 모델의 회전/줌 상태를 적용한다. 렌더 텍스처 없이 월드의 실제 오브젝트(StageRig가 카메라·방을 배치).
-/// 줌은 검만 카메라 쪽으로 다가온다. 입력은 PreviewInputHandler가 OrbitState를 통해 전달.
+/// 이동과 줌은 검과 바닥에 함께 적용한다. 입력은 PreviewInputHandler가 OrbitState를 통해 전달.
 /// </summary>
 public class SwordPreviewView : MonoBehaviour
 {
@@ -29,13 +29,20 @@ public class SwordPreviewView : MonoBehaviour
     float BaseDistance => Mathf.Max(0.1f, CameraToPivot + initialPosition.z);   // 초기 위치에서의 카메라~검 거리
     float _radius = 1f;
 
-    void OnEnable() { ResetView(); }
+    StageRig _stage;
+
+    void OnEnable()
+    {
+        _stage = pivot.parent.GetComponentInChildren<StageRig>();
+        ResetView();
+    }
 
     /// <summary>보기 초기화: 회전/줌을 처음 상태로 되돌리고, 검 중심을 회전 중심으로 맞춘다.</summary>
-    public void ResetView()
+    public void ResetView(bool reframe = true)
     {
         Orbit.Reset();
         Orbit.Pan = new Vector2(initialPosition.x, initialPosition.y);
+        if (!reframe) return;
         if (PreviewMath.LocalBounds(pivot, content, out var b))
         {
             content.localPosition -= b.center;   // 회전 중심을 검 중앙으로
@@ -51,9 +58,6 @@ public class SwordPreviewView : MonoBehaviour
         float perPx = 2f * dist * Mathf.Tan(previewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) / Screen.height;
         Orbit.PanBy(pixels * perPx);
     }
-
-    /// <summary>파츠를 집어 인벤토리를 벗어날 때: 축 회전만 원상 복구하고 줌은 유지한다.</summary>
-    public void ResetRotation() { Orbit.ResetRotationSmooth(); }
 
     /// <summary>더블 탭/더블 클릭: 회전, 이동, 줌을 부드럽게 기본 상태로 되돌린다.</summary>
     public void ResetViewSmooth() { Orbit.ResetAllSmooth(new Vector2(initialPosition.x, initialPosition.y)); }
@@ -73,7 +77,9 @@ public class SwordPreviewView : MonoBehaviour
         Orbit.SmoothStep(Time.unscaledDeltaTime, zoomSmoothing, resetSmoothing);
         // 시안: 칼끝이 아래로 향하고 고정 기울기. 먼저 검 축(Y)으로 회전하고 그 위에 기울기를 적용한다.
         pivot.localRotation = Quaternion.Euler(0f, 0f, mirrored ? 180f + Orbit.Tilt : 180f - Orbit.Tilt) * Quaternion.Euler(0f, Orbit.Spin, 0f);
-        // 줌: 검만 카메라 쪽(-z)으로 다가온다.
+        // 같은 프레임의 이동 및 줌 오프셋으로 바닥을 옮긴다.
         pivot.localPosition = new Vector3(Orbit.Pan.x, Orbit.Pan.y, initialPosition.z + BaseDistance * (1f / Orbit.Zoom - 1f));
+        if (_stage && _stage.isActiveAndEnabled)
+            _stage.FollowFloor(pivot.parent.TransformVector(pivot.localPosition - initialPosition));
     }
 }

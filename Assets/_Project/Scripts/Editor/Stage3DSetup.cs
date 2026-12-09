@@ -200,18 +200,21 @@ public static class Stage3DSetup
         stage.transform.SetParent(rig, false);
         var sr = stage.AddComponent<StageRig>();
         stage.AddComponent<StageFogControl>();   // 안개 농도 슬라이더
-        sr.RequestDecorLayout();   // 장식은 처음 한 번만 기본 배치, 이후엔 직접 수정 가능
         var so = new SerializedObject(sr);
         so.FindProperty("view").objectReferenceValue = view; so.FindProperty("band").objectReferenceValue = previewGo.GetComponent<RectTransform>();
         so.FindProperty("stageCam").objectReferenceValue = stageCam; so.FindProperty("uiCam").objectReferenceValue = mainCam;
         so.ApplyModifiedProperties();
         var vso = new SerializedObject(view); vso.FindProperty("previewCamera").objectReferenceValue = stageCam; vso.ApplyModifiedProperties();
         var st = stage.transform;
-        const float FloorY = -0.95f, WallZ = 1.7f;
-        Quad(st, "Wall", mWall, new Vector3(0, FloorY + 2.45f, WallZ), Vector3.zero, new Vector2(12f, 4.9f * 2f), layer);
-        Quad(st, "Floor", mFloor, new Vector3(0, FloorY, WallZ - 5f), new Vector3(90, 0, 0), new Vector2(12f, 10f), layer);
+        var floorGroup = new GameObject("FloorGroup") { layer = layer }.transform;
+        floorGroup.SetParent(st, false);
+        const float FloorY = -0.95f, WallZ = 1.6f, CeilingY = 4.4f, HalfWidth = 6f, Depth = 14f;
+        const float WallCenterY = (FloorY + CeilingY) * 0.5f, WallHeight = CeilingY - FloorY;
+        const float MidZ = WallZ - Depth * 0.5f;
+        Quad(st, "Wall", mWall, new Vector3(0, WallCenterY, WallZ), Vector3.zero, new Vector2(HalfWidth * 2f, WallHeight), layer);
+        Quad(floorGroup, "Floor", mFloor, new Vector3(0, FloorY, MidZ), new Vector3(90, 0, 0), new Vector2(HalfWidth * 2f, Depth), layer);
         Quad(st, "Rune_Back", mRuneBack, new Vector3(0, 0.35f, WallZ - 0.02f), Vector3.zero, new Vector2(3.1f, 3.1f), layer, false);
-        Quad(st, "Rune_Floor", mRuneFloor, new Vector3(0, FloorY + 0.01f, 0.1f), new Vector3(90, 0, 0), new Vector2(2.2f, 2.2f), layer, false);
+        Quad(floorGroup, "Rune_Floor", mRuneFloor, new Vector3(0, FloorY + 0.01f, 0.1f), new Vector3(90, 0, 0), new Vector2(2.2f, 2.2f), layer, false);
         float[] fy = { FloorY + 0.05f, FloorY + 0.25f, FloorY + 0.5f };
         for (int i = 0; i < 3; i++)
             Quad(st, "Fog" + i, fogMats[i], new Vector3(0, fy[i], -0.6f), new Vector3(90, 0, 0), new Vector2(9f, 5.5f), layer, false);
@@ -219,10 +222,9 @@ public static class Stage3DSetup
         // 제안서의 디오라마 상자: 양옆 벽 + 천장으로 방을 닫고, 앞(카메라 쪽)만 유리처럼 열려 있다.
         var mSide = Mat("Stage_Side", "Universal Render Pipeline/Lit");
         mSide.SetTexture("_BaseMap", tWall); mSide.SetColor("_BaseColor", new Color(0.5f, 0.55f, 0.68f)); mSide.SetFloat("_Smoothness", 0.1f);
-        const float SideX = 1.45f, CeilY = 1.7f;
-        Quad(st, "Wall_L", mSide, new Vector3(-SideX, FloorY + 2.45f, -3.65f), new Vector3(0, -90, 0), new Vector2(10.7f, 9.8f), layer);
-        Quad(st, "Wall_R", mSide, new Vector3(SideX, FloorY + 2.45f, -3.65f), new Vector3(0, 90, 0), new Vector2(10.7f, 9.8f), layer);
-        Quad(st, "Ceiling", mSide, new Vector3(0, CeilY, -3.65f), new Vector3(-90, 0, 0), new Vector2(SideX * 2f, 10.7f), layer);
+        Quad(st, "Wall_L", mSide, new Vector3(-HalfWidth, WallCenterY, MidZ), new Vector3(0, -90, 0), new Vector2(Depth, WallHeight), layer);
+        Quad(st, "Wall_R", mSide, new Vector3(HalfWidth, WallCenterY, MidZ), new Vector3(0, 90, 0), new Vector2(Depth, WallHeight), layer);
+        Quad(st, "Ceiling", mSide, new Vector3(0, CeilingY, MidZ), new Vector3(-90, 0, 0), new Vector2(HalfWidth * 2f, Depth), layer);
 
         // 랜턴(따뜻한 주황 점광) 2개 + 왼쪽 보랏빛 광원
         var mLamp = Mat("Stage_Lantern", "Universal Render Pipeline/Lit");

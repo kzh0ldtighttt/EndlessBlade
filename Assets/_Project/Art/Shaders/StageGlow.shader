@@ -7,6 +7,7 @@ Shader "EndlessBlade/Stage/Glow"
         _Speed ("Cycles per second", Float) = 0.1
         _Waves ("Waves per radius", Float) = 1
         _Amp ("Amplitude", Float) = 0.75
+        _SurfaceLift ("Vertical render offset", Float) = 0
     }
     SubShader
     {
@@ -23,11 +24,19 @@ Shader "EndlessBlade/Stage/Glow"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
-                float4 _MainTex_ST; half4 _Tint; float _Speed, _Waves, _Amp;
+                float4 _MainTex_ST; half4 _Tint; float _Speed, _Waves, _Amp, _SurfaceLift;
             CBUFFER_END
             struct A { float4 p : POSITION; float2 uv : TEXCOORD0; };
             struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
-            V vert(A i) { V o; o.pos = TransformObjectToHClip(i.p.xyz); o.uv = TRANSFORM_TEX(i.uv, _MainTex); return o; }
+            V vert(A i)
+            {
+                V o;
+                float3 positionWS = TransformObjectToWorld(i.p.xyz);
+                positionWS.y += _SurfaceLift;
+                o.pos = TransformWorldToHClip(positionWS);
+                o.uv = TRANSFORM_TEX(i.uv, _MainTex);
+                return o;
+            }
             half4 frag(V i) : SV_Target
             {
                 half4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv) * _Tint;

@@ -65,9 +65,9 @@ public class PartPlacementController : MonoBehaviour
         bool inside = TryWorld(screen, out var world);
         if (inside && !_viewReset)
         {
-            // 인벤토리를 벗어나 검 쪽으로 들어오는 순간, 회전/확대를 초기 상태로 되돌린다.
-            _viewReset = true; view.ResetRotation();
-            inside = TryWorld(screen, out world);
+            // 검 쪽으로 들어오면 현재 각도에서 가까운 면을 보여준다.
+            _viewReset = true;
+            view.Orbit.FaceNearestSide();
         }
         var n = view.PreviewCamera.transform.forward;
         _near = inside && assembly.TryFind(_held, world, n, out _hit);
@@ -142,15 +142,14 @@ public class PartPlacementController : MonoBehaviour
         var parts = inventoryView.Parts;
         foreach (var p in parts)
             foreach (var r in assembly.Detach(p.slot)) inventoryView.Inventory.Return(r, System.Array.IndexOf(parts, r));
-        view.ResetView();
+        view.ResetView(reframe: false);
     }
 
     void Place()
     {
         var placed = _held;
         var removed = assembly.Attach(_held, _hit);
-        bool first = true;
-        foreach (var r in removed) { inventoryView.Inventory.Return(r, first ? _heldSlot : -1); first = false; }
+        foreach (var r in removed) inventoryView.Inventory.Return(r, System.Array.IndexOf(inventoryView.Parts, r));
         Clear();
         Placed?.Invoke(placed);
     }

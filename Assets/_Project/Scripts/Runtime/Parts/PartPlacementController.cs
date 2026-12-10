@@ -18,6 +18,9 @@ public class PartPlacementController : MonoBehaviour
     [SerializeField] Material ghostMaterial;                                  // 부착 위치 미리보기용 반투명 재질
     [SerializeField] Color previewTint = new Color(0.7f, 1f, 0.9f, 0.5f);
     [SerializeField] float frontOffset = 0.6f;   // 검 앞쪽(카메라 쪽)으로 띄우는 거리. 들고 있는 모델은 이 깊이에 고정된다
+    [SerializeField] float ghostFadeTime = 0.15f;   // 부착 위치 미리보기가 나타나고 사라지는 시간(초)
+    [SerializeField] float slideTime = 0.12f;       // 소켓 앞에서 축을 따라 끼워지는 시간(초)
+    [SerializeField] float slideDistance = 0.25f;   // 끼워지기 시작하는 거리(검 로컬 단위). 가드·손잡이 = 칼날 축(-y)에서, 보석 = 소켓 면 앞에서
 
     public PartDefinition StartPart => startPart;
     public SocketHit LastPlacedHit { get; private set; }        // Placed 직전에 확정된 소켓
@@ -30,6 +33,8 @@ public class PartPlacementController : MonoBehaviour
     RawImage _cursorThumb;
     GameObject _held3D, _preview;   // 커서를 따라오는 모델 / 부착 위치 미리보기
     SocketHit _hit;
+    GhostFade _ghost;
+    readonly PartSlide _slide = new PartSlide();
     bool _near;
     bool _byTouch, _pickDown, _dragged, _viewReset;   // 터치=길게 눌러 집고 떼면 놓기 / 마우스=클릭-클릭 또는 드래그 앤 드롭
     Vector2 _pickPos;
@@ -50,6 +55,7 @@ public class PartPlacementController : MonoBehaviour
 
     public void OnSlotPressed(int index, InputDevice device, int touchId)
     {
+        if (_slide.Active) FinishPlace();
         if (_held != null) { Cancel(); return; }
         var def = inventoryView.Inventory.Take(index);
         if (def == null) return;
@@ -63,13 +69,17 @@ public class PartPlacementController : MonoBehaviour
         ShowCursorThumb(inventoryView.ThumbnailOf(def));
         _held3D = SpawnCopy(def);
         _preview = SpawnCopy(def);
-        PartVisuals.MakeGhost(_preview, ghostMaterial, previewTint * def.tint);
-        _held3D.SetActive(false); _preview.SetActive(false);
+        var tint = previewTint * def.tint;
+        PartVisuals.MakeGhost(_preview, ghostMaterial, tint);
+        _ghost = _preview.AddComponent<GhostFade>();
+        _ghost.Init(tint, ghostFadeTime);
+        _held3D.SetActive(false);
     }
 
     void Update()
     {
         if (_held == null) return;
+        if (_slide.Active) { TickSlide(); return; }
         if (_pointer == null || !_pointer.added) { Cancel(); return; }
         ReadPointer(out var screen, out bool pressedNow, out bool releasedNow);
         bool inside = TryWorld(screen, out var world);
@@ -91,8 +101,8 @@ public class PartPlacementController : MonoBehaviour
         }
         _held3D.SetActive(inside);
         UpdateCursorThumb(inside, screen);
-        _preview.SetActive(_near);
-        if (_near)
+        _ghost.Visible = _near;
+        if (_near)   // 사라지는 중엔 위치를 고정해 마지막 자리에서 흐려지게 한다
         {
             var snap = AttachMath.Place(_hit.pose, _held.plug, _held.scale);
             _preview.transform.SetPositionAndRotation(snap.position, snap.rotation);
@@ -164,6 +174,7 @@ public class PartPlacementController : MonoBehaviour
     /// <summary>임시 리셋: 들고 있던 파츠를 돌려놓고, 칼날 외 모든 파츠를 떼어 인벤토리 원래 칸으로 되돌린다.</summary>
     public void ResetAll()
     {
+        if (_slide.Active) FinishPlace();
         if (_held != null) Cancel();
         var parts = inventoryView.Parts;
         foreach (var p in parts)
@@ -171,8 +182,31 @@ public class PartPlacementController : MonoBehaviour
         view.ResetView(reframe: false);
     }
 
+    // 놓은 자리에서 소켓까지 미끄러지게 한 뒤(TickSlide) 실제로 부착한다.
     void Place()
     {
+        _ghost.Visible = false;
+        if (_cursorThumb) _cursorThumb.gameObject.SetActive(false);
+        _held3D.SetActive(true);
+        _slide.Start(slideTime);
+        TickSlide();   // 같은 프레임에 축 위 시작점으로 옮긴다
+    }
+
+    void TickSlide()
+    {
+        float remain = _slide.Step(Time.deltaTime);
+        var socket = assembly.TryGetSocketPose(_hit.host, _hit.index, out var p) ? p : _hit.pose;   // 검이 도는 중이어도 따라감
+        var pose = AttachMath.Place(socket, _held.plug, _held.scale);
+        // 가드·손잡이는 칼날 축(검 로컬 -y)에서 밀려 올라오고, 보석은 소켓 면 바깥(카메라 쪽)에서 눌려 들어간다.
+        var axis = _held.slot == PartSlot.Ornament ? socket.rotation * Vector3.back : assembly.transform.TransformVector(Vector3.down);
+        _held3D.transform.SetPositionAndRotation(pose.position + axis * (slideDistance * remain), pose.rotation);
+        if (!_slide.Active) FinishPlace();
+    }
+
+    void FinishPlace()
+    {
+        _slide.Stop();
+        if (assembly.TryGetSocketPose(_hit.host, _hit.index, out var p)) _hit.pose = p;
         var placed = _held;
         LastPlacedHit = _hit;
         var removed = assembly.Attach(_held, _hit);
@@ -191,7 +225,7 @@ public class PartPlacementController : MonoBehaviour
     {
         Destroy(_held3D); PartVisuals.DestroyGhost(_preview); Destroy(_preview);
         if (_cursorThumb) _cursorThumb.gameObject.SetActive(false);
-        _held = null; _held3D = _preview = null; _pickDown = false; _pointer = null;
+        _held = null; _held3D = _preview = null; _ghost = null; _pickDown = false; _pointer = null;
     }
 
     // 화면 좌표 -> 검 평면(카메라에 수직, 검 중심을 지남) 위의 월드 좌표. 스테이지 영역 밖이면 false.

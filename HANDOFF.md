@@ -46,6 +46,7 @@
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.
 
 ## 다음 할 일
+- **v0.9.0 부착 페이드·슬라이드**: 미끄러지는 중엔 입력 무시, 다른 슬롯을 누르거나 RESET하면 즉시 부착 완료 후 진행. 슬라이드는 월드 z(검 앞 frontOffset 깊이)에서 오던 첫 버전이 느리게 보여서, 놓는 순간 소켓 축 위 시작점으로 옮긴 뒤 검 로컬 -y로 끼우는 방식으로 바꿈(커서가 멀면 시작점으로 툭 튈 수 있음). 취소(빈 곳에 놓기)는 예전처럼 즉시 인벤토리로 복귀(슬라이드 없음). 자동 검증이 사용자의 실제 클릭과 섞여 정량 확인 못 함 → 사용자 눈으로 확인 필요. PartPlacementController 245줄(규칙 200줄 초과, 커서 썸네일 분리 후보).
 - **오늘 코드 리뷰 결과(2026-12-10, 6b782ee~e08ba51)**: 1·2번(Setup Attach FX가 AttachFx 칸을 v0.4로 덮어씀, `?? AddComponent` 가짜 null 버그) → 메뉴 파일 삭제로 처리(v0.8.2). 남은 주의점: ③ SwordAnchor의 미리보기 교체(_previewSwaps·Editable)는 재컴파일 시 사라짐(저장 전 코드 수정 주의) ④ BladeFit을 복제된 칼날 정의끼리 공유하면 저장 시 한쪽 값 소실(BladeEditorActions.cs:44, hosts 통째 덮어씀) ⑤ SwordAnchor가 있으면 SwordPreviewView.mirrored·Orbit.Tilt 무시.
 - **PC 강제 종료 3회(13:50·16:18·17:07, Kernel-Power 41, BugcheckCode 0 = 화면 멈춤 후 전원 버튼)**: GPU 드라이버·발열·파워 의심. 크래시 후 Unity가 만든 `Assets/_Recovery/0 (1).unity`(자동 백업에 커밋됨)·`0 (2).unity`(커밋 안 함) — 필요 없으면 사용자가 삭제. `refs/codex/turn-diffs/...` 깨진 참조 때문에 git fetch 실패(푸시는 됨).
 - **블레이드 에디터 v0.8.0**: 툴바 [칼날 칸][불러오기][저장] [가드 칸][가드 저장] [핸들 칸]. 가드·핸들 칸은 SwordAnchor.SetPreviewPart로 미리보기만 교체(저장 안 됨, 재컴파일 시 인벤토리 파츠로 복귀). 저장 구조: BladeFit = 칼날 소켓(가드·핸들 자리)만, 보석 자리 = 가드 PartDefinition.sockets(공용). SwordAssembly.SocketsOf는 칼날만 fit 사용. BladeB_Fit에 예전 구조로 저장된 GuardA 보석 항목이 남아 있음(무시됨).

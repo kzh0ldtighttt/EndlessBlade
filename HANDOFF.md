@@ -2,7 +2,7 @@
 
 > 이전 누적 기록(폐기된 2D 무대·RenderTexture 방식 포함)은 git 첫 커밋(acdb900)의 HANDOFF.md에 있다. 작업 요약은 CHANGELOG.md.
 
-## 현재 상태 (2026-12-10, v0.8.1)
+## 현재 상태 (2026-12-10, v0.8.2)
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: Assets/_Project/Scenes/SampleScene.unity
 - git: GitHub private **kzh0ldtighttt/EndlessBlade**. main = 초기 설정, **dev = 작업 브랜치**(작업은 dev에 커밋/푸시). GitHub 자격 증명은 kzh0ldtighttt 하나만 남김.
 
@@ -40,13 +40,13 @@
 - 타이틀 연출(Mandala·Fire·Trails)은 사용자 지시로 이번 범위에서 제외.
 - **부착 이펙트(v0.5.0, Hovl 교체)**: AttachFx 슬롯이 AttachBurst_Metal_Hovl(Hovl "Sparks flashing yellow" 복사본) / AttachBurst_Gem_Hovl("Sparks flashing white" 복사본, 보석 sparkleColor를 곱함)을 가리킨다. 크기 0.78, simulationSpeed 2(원본 2초 → 약 1초), 루프·자동재생 끔. 이전 이펙트(AttachBurst_Metal/Gem)는 남겨 둠 → 슬롯만 바꿔 끼우면 이전/이후 비교·복귀. Hovl 원본은 수정 안 함(머티리얼 34개 URP 변환만). 후보 비교·이전/이후 캡처는 Temp/fxcand(sheet_*, cmp_*). 주의: 캡처는 Unity 창이 앞에 있어야 저장됨(뒤에 있으면 Game 뷰가 안 그려져 무한 대기).
 - 백업 태그 `before-vfx`(10eedd0)에는 사용자가 먼저 가져온 VFX 에셋 4종이 함께 들어 있음 — 사용자 결정으로 그대로 둠.
-- **부착 이펙트(v0.4.2)**: 보라 링(부착 가능 표시)은 사용자 요청으로 삭제(촌스럽다). 장착 효과만 남음 — 결합점에서 카메라 쪽으로 띄워(AttachFx burstLift) 메쉬에 묻히지 않게 함. 텍스처·머티리얼·프리팹 전부 덮어쓰기는 메뉴 Rebuild Attach FX. 검증 캡처는 Temp/fxcap(before/after2).
-- **부착 이펙트(v0.4.0)**: PartSystem의 AttachFx. 미리보기 중인 소켓에 SocketGlow(보라, 루프), 장착 확정 시 AttachBurst_Metal(가드·손잡이, 금빛) / AttachBurst_Gem(보석, sparkleColor를 곱함)을 Placed 이벤트(효과음과 같은 이벤트)에서 1회 재생. 프리팹·머티리얼은 Art/FX — 색·밝기·개수·지속 시간은 프리팹 Particle System에서 조절. 메뉴 EndlessBlade/Setup Attach FX는 프리팹이 있으면 덮어쓰지 않음.
+- **부착 이펙트(v0.4.2)**: 보라 링(부착 가능 표시)은 사용자 요청으로 삭제(촌스럽다). 장착 효과만 남음 — 결합점에서 카메라 쪽으로 띄워(AttachFx burstLift) 메쉬에 묻히지 않게 함. (Rebuild Attach FX 메뉴는 v0.8.2에서 삭제) 검증 캡처는 Temp/fxcap(before/after2).
+- **부착 이펙트(v0.4.0)**: PartSystem의 AttachFx. 미리보기 중인 소켓에 SocketGlow(보라, 루프), 장착 확정 시 AttachBurst_Metal(가드·손잡이, 금빛) / AttachBurst_Gem(보석, sparkleColor를 곱함)을 Placed 이벤트(효과음과 같은 이벤트)에서 1회 재생. 프리팹·머티리얼은 Art/FX — 색·밝기·개수·지속 시간은 프리팹 Particle System에서 조절. (Setup Attach FX 메뉴는 v0.8.2에서 삭제, 에셋은 남음)
 - **블레이드 에디터(v0.7.0)**: Scene 뷰 툴바 오버레이 "블레이드 에디터"(id endlessblade-blade-editor, Scripts/Editor/BladeEditor). 별도 창 없음(구상도 2는 사용자가 폐기). 칸(slot=Blade PartDefinition만) → **불러오기** = PartPlacementController.startPart 교체 + SwordAnchor.Rebuild(true)로 미리보기 파츠 잠금 해제(인스펙터 Transform 수정 가능, DontSave라 저장 안 누르면 재컴파일·씬 재열기에 사라짐) → **저장** = 파츠 포즈를 AttachMath.Place 역계산으로 받는 파츠 기준 소켓 값으로 바꿔 BladeFit(Data/Parts/BladeFits/<칼날>_Fit.asset, 칼날 PartDefinition.fit에 연결)에 기록. SwordAssembly는 루트 칼날의 fit이 있으면 그 소켓(칼날·가드 보석 소켓 모두), 없으면 공용 sockets. 보석은 가드 기준(사용자는 핸들 종속도 고민 중). 기존 Blade Socket Editor 창은 유지(지우지 말 것). 왕복 검증(가드 이동·회전 → 저장 → 재조립): 위치 오차 0, 회전 0°, 보석 1e-6.
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.
 
 ## 다음 할 일
-- **오늘 코드 리뷰 결과(2026-12-10, 6b782ee~e08ba51)**: 1·2번(Setup Attach FX가 AttachFx 칸을 v0.4로 덮어씀, `?? AddComponent` 가짜 null 버그) → 메뉴 파일 삭제로 처리. 남은 주의점: ③ SwordAnchor의 미리보기 교체(_previewSwaps·Editable)는 재컴파일 시 사라짐(저장 전 코드 수정 주의) ④ BladeFit을 복제된 칼날 정의끼리 공유하면 저장 시 한쪽 값 소실(BladeEditorActions.cs:44, hosts 통째 덮어씀) ⑤ SwordAnchor가 있으면 SwordPreviewView.mirrored·Orbit.Tilt 무시.
+- **오늘 코드 리뷰 결과(2026-12-10, 6b782ee~e08ba51)**: 1·2번(Setup Attach FX가 AttachFx 칸을 v0.4로 덮어씀, `?? AddComponent` 가짜 null 버그) → 메뉴 파일 삭제로 처리(v0.8.2). 남은 주의점: ③ SwordAnchor의 미리보기 교체(_previewSwaps·Editable)는 재컴파일 시 사라짐(저장 전 코드 수정 주의) ④ BladeFit을 복제된 칼날 정의끼리 공유하면 저장 시 한쪽 값 소실(BladeEditorActions.cs:44, hosts 통째 덮어씀) ⑤ SwordAnchor가 있으면 SwordPreviewView.mirrored·Orbit.Tilt 무시.
 - **PC 강제 종료 3회(13:50·16:18·17:07, Kernel-Power 41, BugcheckCode 0 = 화면 멈춤 후 전원 버튼)**: GPU 드라이버·발열·파워 의심. 크래시 후 Unity가 만든 `Assets/_Recovery/0 (1).unity`(자동 백업에 커밋됨)·`0 (2).unity`(커밋 안 함) — 필요 없으면 사용자가 삭제. `refs/codex/turn-diffs/...` 깨진 참조 때문에 git fetch 실패(푸시는 됨).
 - **블레이드 에디터 v0.8.0**: 툴바 [칼날 칸][불러오기][저장] [가드 칸][가드 저장] [핸들 칸]. 가드·핸들 칸은 SwordAnchor.SetPreviewPart로 미리보기만 교체(저장 안 됨, 재컴파일 시 인벤토리 파츠로 복귀). 저장 구조: BladeFit = 칼날 소켓(가드·핸들 자리)만, 보석 자리 = 가드 PartDefinition.sockets(공용). SwordAssembly.SocketsOf는 칼날만 fit 사용. BladeB_Fit에 예전 구조로 저장된 GuardA 보석 항목이 남아 있음(무시됨).
 - 테스트 주의(실수): 씬 시작 칼날이 사용자가 바꾼 BladeB였는데 테스트 되돌리기가 사용자의 BladeB_Fit을 비움 → git(16:00 자동 백업)으로 복구. 테스트 전에 대상 에셋 원본을 스냅샷하고, 사용자 데이터는 건드리지 말 것.

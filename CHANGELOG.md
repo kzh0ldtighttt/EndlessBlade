@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.8.2 — 2026-12-10
+
+### 수정
+- 메뉴 EndlessBlade/Setup Attach FX·Rebuild Attach FX 삭제(AttachFxSetup.cs·FxTextureBaker.cs): 누르면 AttachFx 칸을 v0.4 이펙트로 덮어쓰고 씬을 저장하던 일회성 도구. v0.4 프리팹·재질·텍스처 에셋은 그대로 남음
+
 ## 0.8.1 — 2026-12-10
 
 ### 추가

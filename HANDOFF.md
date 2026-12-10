@@ -9,7 +9,7 @@
 ### 화면 구조 (2.5D)
 - UI(상단 바/인벤토리/버튼) = MainCanvas(Screen Space-Camera, Main Camera = Overlay 직교). 3D 방은 UI 평면 뒤 실제 오브젝트.
 - 카메라 스택: PreviewCamera(Base, 원근, 레이어 SwordPreview) + Main Camera(Overlay). RenderTexture 없음.
-- StageRig(SwordPreviewRig/Stage)는 매 프레임 **카메라 구도와 스테이지 스케일(R배, 플레이 중)만** 맞춘다. 렌즈 시프트 (0, -by/Hc) — 화면으로 확인한 값.
+- StageRig(SwordPreviewRig/Stage)는 매 프레임 **카메라 구도와 스테이지 스케일(baseScale × R)만** 맞춘다. 편집 모드에서도 R = SwordAnchor 미리보기 반경이라 편집 화면 = 플레이 화면(v0.3.0, 카메라·리그·칼날 화면 좌표 일치 확인). 렌즈 시프트 (0, -by/Hc) — 화면으로 확인한 값.
 - 벽·천장·장식(문양·횃불·조명·안개)은 코드가 배치하지 않음 → Hierarchy에서 직접 수정. 기본 배치는 Stage3DSetup이 생성할 때만(방 폭 12, 깊이 14, 바닥 y -0.95, 천장 4.4, 뒷벽 z 1.6).
 - **FloorGroup**(Floor + Rune_Floor)은 검의 이동·줌 오프셋을 같은 프레임에 따라간다(StageRig.FollowFloor, SwordPreviewView가 호출).
 - 바닥 재질: 텍스처 없이 짙은 남색(0.072,0.081,0.125), Smoothness 0.12. 바닥 문양은 StageGlow `_SurfaceLift`(0.02)로 바닥 위로 살짝 띄워 겹침 방지. 뒷벽 문양은 더 옅게(알파 0.09).
@@ -18,6 +18,7 @@
 - 배경: ui_assembly_bg_hole.png(스테이지 영역만 구멍) — Sprite(Single)로 임포트돼야 함.
 
 ### 검 조작 (Center_Preview의 SwordPreviewView / PreviewInputHandler)
+- **검 기본 위치·자세 = SwordPreviewRig/SwordAnchor의 Transform**(v0.3.0). 편집 모드에서 조립된 검 미리보기가 보이니 Scene에서 이동/회전 도구로 맞추면 된다(미리보기는 저장 안 됨, DontSave). 축 회전·줌은 이 자세 위에 적용. anchor를 비우면 아래 initialPosition·코드 기본 자세로 동작.
 - Pivot 위치는 코드가 매 프레임 정함(Transform 직접 수정 불가). 값은 SwordPreviewView 인스펙터:
   initialPosition (0,0,-2.7), zoomOutLimitZ -1.5, zoomInLimitZ -7, zoomSmoothing 10, resetSmoothing 5.
 - 좌클릭/한 손가락 드래그 = 축 회전, 휠/핀치 = 부드러운 줌, 우클릭 드래그/두 손가락 이동 = 위치 이동(제한 없음).
@@ -32,6 +33,7 @@
 - 집은 파츠는 집은 장치와 손가락(touchId, InventorySlotView가 전달)만 따라감. 다른 손가락은 무시, 그 손가락을 떼면 부착/복귀.
 - 파츠: BladeA/GuardA/HandleA/Ornament(파랑)/**OrnamentRed**(빨강, Ornament.glb 재사용). 교체로 빠진 파츠는 원래 인벤토리 칸으로 복귀.
 - RESET 버튼은 검 재정렬 없이 초기화(ResetView(reframe:false)).
+- **부착 이펙트(v0.4.0)**: PartSystem의 AttachFx. 미리보기 중인 소켓에 SocketGlow(보라, 루프), 장착 확정 시 AttachBurst_Metal(가드·손잡이, 금빛) / AttachBurst_Gem(보석, sparkleColor를 곱함)을 Placed 이벤트(효과음과 같은 이벤트)에서 1회 재생. 프리팹·머티리얼은 Art/FX — 색·밝기·개수·지속 시간은 프리팹 Particle System에서 조절. 메뉴 EndlessBlade/Setup Attach FX는 프리팹이 있으면 덮어쓰지 않음.
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.
 
 ## 다음 할 일

@@ -19,6 +19,10 @@ public class PartPlacementController : MonoBehaviour
     [SerializeField] Color previewTint = new Color(0.7f, 1f, 0.9f, 0.5f);
     [SerializeField] float frontOffset = 0.6f;   // 검 앞쪽(카메라 쪽)으로 띄우는 거리. 들고 있는 모델은 이 깊이에 고정된다
 
+    public PartDefinition StartPart => startPart;
+    public bool IsPreviewingSocket => _held != null && _near;   // 반투명 장착 미리보기가 보이는 중
+    public SocketHit PreviewHit => _hit;
+    public SocketHit LastPlacedHit { get; private set; }        // Placed 직전에 확정된 소켓
     public event System.Action<PartDefinition> Placed;   // 부착이 끝났을 때(효과음 등)
 
     PartDefinition _held;
@@ -172,6 +176,7 @@ public class PartPlacementController : MonoBehaviour
     void Place()
     {
         var placed = _held;
+        LastPlacedHit = _hit;
         var removed = assembly.Attach(_held, _hit);
         foreach (var r in removed) inventoryView.Inventory.Return(r, System.Array.IndexOf(inventoryView.Parts, r));
         Clear();

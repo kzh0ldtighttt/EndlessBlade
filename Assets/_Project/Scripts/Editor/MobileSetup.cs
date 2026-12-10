@@ -11,6 +11,8 @@ public static class MobileSetup
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.Android.renderOutsideSafeArea = true;
+        PlayerSettings.defaultWebScreenWidth = 540;   // itch.io 세로 시연
+        PlayerSettings.defaultWebScreenHeight = 960;
 
         var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/SampleScene.unity");
         if (GameObject.Find("MainCanvas") == null)
@@ -21,8 +23,7 @@ public static class MobileSetup
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080, 1920);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;   // 어떤 비율에서도 1080x1920 영역이 화면 안에 들어오게
 
             var bg = Child(canvasGo.transform, "Background", typeof(Image));
             Stretch(bg); bg.GetComponent<Image>().color = new Color(0.1f, 0.1f, 0.13f);

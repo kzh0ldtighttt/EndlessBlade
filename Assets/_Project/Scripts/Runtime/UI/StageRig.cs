@@ -14,14 +14,14 @@ public class StageRig : MonoBehaviour
     [SerializeField] float uiPlaneDistance = 10f;     // 캔버스 planeDistance와 같아야 함
     Transform _floorGroup;
     Vector3 _floorGroupOrigin;
-    Vector3 _stageScale;
+    [Tooltip("R=1일 때 무대 크기. 실제 크기는 이 값 × 검 반경(R)으로 편집 모드/플레이 모두 같게 적용")]
+    [SerializeField] Vector3 baseScale = Vector3.one;
     readonly Vector3[] _c = new Vector3[4];
 
     void OnEnable()
     {
         _floorGroup = transform.Find("FloorGroup");
         if (_floorGroup) _floorGroupOrigin = _floorGroup.localPosition;
-        _stageScale = transform.localScale;
     }
 
     void LateUpdate()
@@ -54,7 +54,7 @@ public class StageRig : MonoBehaviour
         dp = dc + zp;
         view.CameraToPivot = dp;
         view.Pivot.parent.SetPositionAndRotation(new Vector3(0, by, zp), Quaternion.identity);   // 리그(검 피벗+무대)를 UI 평면 뒤로
-        if (Application.isPlaying) transform.localScale = _stageScale * R;
+        transform.localScale = baseScale * R;
     }
 
     internal void FollowFloor(Vector3 worldOffset)

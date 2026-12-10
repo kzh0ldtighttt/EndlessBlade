@@ -17,16 +17,20 @@ public class SwordPreviewView : MonoBehaviour
     public OrbitState Orbit { get; } = new OrbitState();
     public Camera PreviewCamera => previewCamera;
     public Transform Pivot => pivot;
-    public float Radius => _radius;
+    // 편집 모드에는 조립된 검이 없으므로 기준점 미리보기의 반경을 써서 플레이와 같은 구도를 만든다.
+    public float Radius => !Application.isPlaying && anchor && anchor.Radius > 0f ? anchor.Radius : _radius;
     /// <summary>기본 줌에서 카메라 ~ 검 거리(StageRig가 설정). 줌 시 이 거리가 1/Zoom으로 줄어든다.</summary>
     public float CameraToPivot { get; set; }
     [Tooltip("Pivot의 기본 위치(리그 로컬). x,y는 이동 없음일 때, z는 기본 줌일 때의 값")]
     [SerializeField] Vector3 initialPosition = new Vector3(0f, 0f, -2.7f);
+    [Tooltip("씬에 둔 기준점. 있으면 위치·회전을 initialPosition/기본 자세 대신 쓴다")]
+    [SerializeField] SwordAnchor anchor;
+    Vector3 Home => anchor ? anchor.transform.localPosition : initialPosition;
     [Tooltip("최소 줌아웃(검이 가장 먼 상태)일 때 Pivot의 z")]
     [SerializeField] float zoomOutLimitZ = -1.5f;
     [Tooltip("최대 줌인(검이 카메라에 가장 가까운 상태)일 때 Pivot의 z")]
     [SerializeField] float zoomInLimitZ = -7f;
-    float BaseDistance => Mathf.Max(0.1f, CameraToPivot + initialPosition.z);   // 초기 위치에서의 카메라~검 거리
+    float BaseDistance => Mathf.Max(0.1f, CameraToPivot + Home.z);   // 초기 위치에서의 카메라~검 거리
     float _radius = 1f;
 
     StageRig _stage;
@@ -41,7 +45,7 @@ public class SwordPreviewView : MonoBehaviour
     public void ResetView(bool reframe = true)
     {
         Orbit.Reset();
-        Orbit.Pan = new Vector2(initialPosition.x, initialPosition.y);
+        Orbit.Pan = new Vector2(Home.x, Home.y);
         if (!reframe) return;
         if (PreviewMath.LocalBounds(pivot, content, out var b))
         {
@@ -60,7 +64,7 @@ public class SwordPreviewView : MonoBehaviour
     }
 
     /// <summary>더블 탭/더블 클릭: 회전, 이동, 줌을 부드럽게 기본 상태로 되돌린다.</summary>
-    public void ResetViewSmooth() { Orbit.ResetAllSmooth(new Vector2(initialPosition.x, initialPosition.y)); }
+    public void ResetViewSmooth() { Orbit.ResetAllSmooth(new Vector2(Home.x, Home.y)); }
 
     /// <summary>파츠 교체 후 호출: 반경만 키운다.</summary>
     public void ReframeIfClipped()
@@ -76,10 +80,14 @@ public class SwordPreviewView : MonoBehaviour
         Orbit.MaxZoom = BaseDistance / Mathf.Max(0.1f, CameraToPivot + zoomInLimitZ);
         Orbit.SmoothStep(Time.unscaledDeltaTime, zoomSmoothing, resetSmoothing);
         // 시안: 칼끝이 아래로 향하고 고정 기울기. 먼저 검 축(Y)으로 회전하고 그 위에 기울기를 적용한다.
-        pivot.localRotation = Quaternion.Euler(0f, 0f, mirrored ? 180f + Orbit.Tilt : 180f - Orbit.Tilt) * Quaternion.Euler(0f, Orbit.Spin, 0f);
+        // 기준점이 있으면 그 회전이 기본 자세(Spin = DefaultSpin일 때), 축 회전은 그 위에 검 축(Y)으로 더한다.
+        var baseRot = anchor ? anchor.transform.localRotation * Quaternion.Euler(0f, -OrbitState.DefaultSpin, 0f)
+                             : Quaternion.Euler(0f, 0f, mirrored ? 180f + Orbit.Tilt : 180f - Orbit.Tilt);
+        pivot.localRotation = baseRot * Quaternion.Euler(0f, Orbit.Spin, 0f);
         // 같은 프레임의 이동 및 줌 오프셋으로 바닥을 옮긴다.
-        pivot.localPosition = new Vector3(Orbit.Pan.x, Orbit.Pan.y, initialPosition.z + BaseDistance * (1f / Orbit.Zoom - 1f));
+        var home = Home;
+        pivot.localPosition = new Vector3(Orbit.Pan.x, Orbit.Pan.y, home.z + BaseDistance * (1f / Orbit.Zoom - 1f));
         if (_stage && _stage.isActiveAndEnabled)
-            _stage.FollowFloor(pivot.parent.TransformVector(pivot.localPosition - initialPosition));
+            _stage.FollowFloor(pivot.parent.TransformVector(pivot.localPosition - home));
     }
 }

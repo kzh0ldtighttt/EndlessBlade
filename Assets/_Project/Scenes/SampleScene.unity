@@ -590,7 +590,7 @@ Camera:
   far clip plane: 30
   field of view: 60
   orthographic: 1
-  orthographic size: 2.25
+  orthographic size: 2.0496004
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -703,7 +703,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.48
+    m_Strength: 0.85
     m_Bias: 0.04
     m_NormalBias: 0.04
     m_NearPlane: 0.2
@@ -1746,7 +1746,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.9109335, y: 0.9109335, z: 0.9109335}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1656101416}
@@ -1781,6 +1781,7 @@ MonoBehaviour:
   swordHalfInBand: 1.6
   fov: 30
   uiPlaneDistance: 10
+  baseScale: {x: 1, y: 1, z: 1}
 --- !u!114 &896478182
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1865,9 +1866,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1086954697}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.6946584, y: 0, z: 0, w: 0.7193398}
-  m_LocalPosition: {x: 0, y: -1.05, z: -5.4}
-  m_LocalScale: {x: 12, y: 14, z: 1}
+  m_LocalRotation: {x: 0.66262007, y: 0, z: 0, w: 0.7489557}
+  m_LocalPosition: {x: 0, y: -1.5, z: -7.2}
+  m_LocalScale: {x: 5, y: 14, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 285812580}
@@ -2037,6 +2038,7 @@ MonoBehaviour:
   resetSmoothing: 5
   mirrored: 0
   initialPosition: {x: 0, y: -0.09, z: -2.7}
+  anchor: {fileID: 2090128590}
   zoomOutLimitZ: -1.5
   zoomInLimitZ: -7
 --- !u!1 &1246997425
@@ -2066,7 +2068,7 @@ Transform:
   m_GameObject: {fileID: 1246997425}
   serializedVersion: 2
   m_LocalRotation: {x: 0.66262007, y: 0, z: 0, w: 0.7489557}
-  m_LocalPosition: {x: 0, y: -0.86, z: -2.2}
+  m_LocalPosition: {x: 0, y: -0.874, z: -1.959}
   m_LocalScale: {x: 2.6, y: 2.6, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2546,7 +2548,7 @@ MonoBehaviour:
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1080, y: 1920}
-  m_ScreenMatchMode: 0
+  m_ScreenMatchMode: 1
   m_MatchWidthOrHeight: 0
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
@@ -2804,13 +2806,14 @@ Transform:
   m_GameObject: {fileID: 1616515114}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.5400001, z: 0.93301296}
+  m_LocalPosition: {x: 0, y: 0.49190414, z: 0.8499117}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 327027440}
   - {fileID: 2045269181}
   - {fileID: 896478180}
+  - {fileID: 2090128591}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1656101415
@@ -3003,6 +3006,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1791709718}
   - component: {fileID: 1791709717}
+  - component: {fileID: 1791709719}
   m_Layer: 0
   m_Name: PartSystem
   m_TagString: Untagged
@@ -3047,6 +3051,24 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1791709719
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1791709716}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e9eb0158dfab2e42ba53d6fe5d879b2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::AttachFx
+  placement: {fileID: 1791709717}
+  assembly: {fileID: 187916588}
+  socketGlowPrefab: {fileID: 6622055195794245821, guid: 490361fad54c5e444a31c1bbaa4c9c49, type: 3}
+  metalBurstPrefab: {fileID: 2487764251740918568, guid: 4780bd6b8452dc6419042c90b15a253f, type: 3}
+  gemBurstPrefab: {fileID: 99469090620625269, guid: 61ea3c34614ac954f92b62e103466ec8, type: 3}
+  tintGemBySparkleColor: 1
 --- !u!1 &1902729889
 GameObject:
   m_ObjectHideFlags: 0
@@ -3255,7 +3277,7 @@ Transform:
   m_GameObject: {fileID: 2045269180}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -9.330127}
+  m_LocalPosition: {x: 0, y: 0, z: -8.499125}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3285,7 +3307,7 @@ Camera:
   m_BarrelClipping: 0.25
   m_Anamorphism: 0
   m_SensorSize: {x: 13.5, y: 24}
-  m_LensShift: {x: 0, y: -0.12000002}
+  m_LensShift: {x: 0, y: -0.12000001}
   m_NormalizedViewPortRect:
     serializedVersion: 2
     x: 0
@@ -3293,7 +3315,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.05
-  far clip plane: 33.595673
+  far clip plane: 30.603422
   field of view: 30.000002
   orthographic: 0
   orthographic size: 5
@@ -3357,6 +3379,52 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!1 &2090128589
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2090128591}
+  - component: {fileID: 2090128590}
+  m_Layer: 8
+  m_Name: SwordAnchor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2090128590
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2090128589}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d52d13c4394eac34aa311575c1c0857c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::SwordAnchor
+  placement: {fileID: 1791709717}
+  inventory: {fileID: 505545109}
+--- !u!4 &2090128591
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2090128589}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.25000003, y: -0.06698731, z: 0.9330127, w: 0.25000006}
+  m_LocalPosition: {x: 0, y: -0.09, z: -2.473}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1616515115}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2117779466
 GameObject:
   m_ObjectHideFlags: 0

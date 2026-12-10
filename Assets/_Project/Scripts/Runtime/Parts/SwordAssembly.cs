@@ -118,6 +118,15 @@ public class SwordAssembly : MonoBehaviour
         Changed?.Invoke();
     }
 
+    /// <summary>붙어 있는 파츠(host)의 index번 소켓의 현재 월드 포즈. 이펙트가 검 회전을 따라가는 데 쓴다.</summary>
+    public bool TryGetSocketPose(PartSlot host, int index, out Pose pose)
+    {
+        pose = default;
+        if (!_entries.TryGetValue((host, host, 0), out var e) || e.def.sockets == null || index < 0 || index >= e.def.sockets.Length) return false;
+        pose = SocketPose(e, index);
+        return true;
+    }
+
     Pose SocketPose(Entry e, int i)
     {
         var s = e.def.sockets[i];

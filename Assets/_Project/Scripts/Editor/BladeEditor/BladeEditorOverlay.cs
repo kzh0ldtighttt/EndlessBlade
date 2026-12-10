@@ -22,22 +22,25 @@ public class BladeEditorField : ObjectField
 
     public BladeEditorField()
     {
-        objectType = typeof(PartDefinition);
+        objectType = typeof(Object);   // 칼날 정의 또는 Sword/Blade 폴더의 glb 모델
         allowSceneObjects = false;
-        tooltip = "칼날(slot=Blade) PartDefinition만 넣을 수 있습니다.";
+        tooltip = "칼날 PartDefinition 또는 Art/Models/Sword/Blade의 glb 모델을 넣으세요 (정의가 없으면 자동 생성).";
         style.width = 170;
         var anchor = BladeEditorActions.FindAnchor();
         if (BladeEditorOverlay.Selected == null && anchor && anchor.Placement) BladeEditorOverlay.Selected = anchor.Placement.StartPart;
         SetValueWithoutNotify(BladeEditorOverlay.Selected);
         this.RegisterValueChangedCallback(e =>
         {
-            if (e.newValue is PartDefinition p && p.slot != PartSlot.Blade)
+            if (e.newValue == null) { BladeEditorOverlay.Selected = null; return; }
+            var blade = BladeEditorActions.ResolveBlade(e.newValue);
+            if (blade == null)
             {
-                Debug.LogWarning($"[블레이드 에디터] {p.name}은(는) 칼날이 아닙니다.");
+                Debug.LogWarning($"[블레이드 에디터] {e.newValue.name}은(는) 칼날이 아닙니다 (칼날 정의 또는 Sword/Blade 폴더의 모델만).");
                 SetValueWithoutNotify(e.previousValue);
                 return;
             }
-            BladeEditorOverlay.Selected = e.newValue as PartDefinition;
+            BladeEditorOverlay.Selected = blade;
+            SetValueWithoutNotify(blade);
         });
     }
 }

@@ -46,6 +46,7 @@
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.
 
 ## 다음 할 일
+- 모델 폴더(v0.7.1): Art/Models/Sword/{Blade,Guard,Handle,Pommel,Ornament,Reference}, 소품은 Art/Models/Props. 칸에 Sword/Blade 폴더 glb를 넣으면 정의 자동 생성(BladeB.asset 생성됨, 소켓은 BladeA 복사라 위치는 블레이드 에디터로 맞춰야 함). 가드B·핸들B·폼멜·OrnamentB는 정의 없음(인벤토리에 없음).
 - 블레이드 에디터: 사용자가 실제로 불러오기→수정→저장 흐름 확인. 남은 정리: 테스트로 생긴 빈 `Data/Parts/BladeFits/BladeA_Fit.asset`(연결 해제됨, hosts 비움) 삭제 — MCP 안전검사로 자동 삭제가 막혀 남음. 보석을 핸들에 종속할지 결정. 칼날별 fit이 생기면 Blade Socket Editor 수정은 그 칼날에 반영 안 됨(fit 우선).
 0. Codex가 고친 v0.2.0 변경(바닥 따라오기, 가까운 면 회전, 보석 앞/뒤 소켓)은 Claude가 Unity에서 직접 확인하지 않음 → 플레이로 확인
 1. 실제 입력 검증(마우스·터치 실기기): 이동/더블 탭/드래그 후 오인식, 파츠 부착 전체 흐름

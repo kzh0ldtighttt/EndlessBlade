@@ -10,7 +10,31 @@ using UnityEngine;
 public static class BladeEditorActions
 {
     const string Folder = "Assets/_Project/Data/Parts/BladeFits";
+    const string PartsFolder = "Assets/_Project/Data/Parts";
+    const string BladeModels = "/Art/Models/Sword/Blade/";
     static readonly List<SwordAssembly.Attachment> _buf = new List<SwordAssembly.Attachment>();
+
+    /// <summary>칸에 넣은 것을 칼날 정의로 바꾼다. 칼날 정의는 그대로, Sword/Blade 폴더의 모델은 연결된 정의를 찾고 없으면 만든다(크기·소켓은 기존 칼날 값 복사).</summary>
+    public static PartDefinition ResolveBlade(Object o)
+    {
+        if (o is PartDefinition p) return p.slot == PartSlot.Blade ? p : null;
+        var path = AssetDatabase.GetAssetPath(o);
+        if (!(o is GameObject model) || !path.Contains(BladeModels)) return null;
+        var defs = AssetDatabase.FindAssets("t:PartDefinition", new[] { PartsFolder })
+            .Select(g => AssetDatabase.LoadAssetAtPath<PartDefinition>(AssetDatabase.GUIDToAssetPath(g))).Where(d => d).ToList();
+        var found = defs.FirstOrDefault(d => d.prefab == model);
+        if (found) return found;
+        var template = defs.FirstOrDefault(d => d.slot == PartSlot.Blade);
+        var def = ScriptableObject.CreateInstance<PartDefinition>();
+        def.partId = def.displayName = model.name;
+        def.slot = PartSlot.Blade;
+        def.prefab = model;
+        if (template) { def.scale = template.scale; def.sockets = Clone(template.sockets); }
+        AssetDatabase.CreateAsset(def, AssetDatabase.GenerateUniqueAssetPath($"{PartsFolder}/{model.name}.asset"));
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[블레이드 에디터] 칼날 정의 생성: {AssetDatabase.GetAssetPath(def)}" + (template ? $" (크기·소켓은 {template.name} 복사)" : ""));
+        return def;
+    }
 
     public static SwordAnchor FindAnchor() => Object.FindAnyObjectByType<SwordAnchor>();
 

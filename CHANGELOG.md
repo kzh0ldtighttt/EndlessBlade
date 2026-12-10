@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.7.1 — 2026-12-10
+
+### 수정
+- 블레이드 에디터 칸에 Art/Models/Sword/Blade의 glb 모델도 넣을 수 있게 함: 연결된 칼날 정의를 찾고, 없으면 Data/Parts에 자동 생성(크기·소켓은 기존 칼날 값 복사). 다른 폴더 모델·칼날이 아닌 정의는 거부
+- VARCO 칼 파츠를 Art/Models/Sword/{Blade,Guard,Handle,Pommel,Ornament,Reference}로 분류, B 세트·소품(Props) 추가, BladeB 정의 생성
+
 ## 0.7.0 — 2026-12-10
 
 ### 추가

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.5.1 — 2026-12-10
+
+### 수정
+- 장착 효과를 Hovl "Holy hit" 기반으로 재구성(AttachBurst_Metal_Hovl2 / AttachBurst_Gem_Hovl2): 짧은 섬광 → 바깥으로 튀는 길쭉한 불티, 약 0.3초, 원형 충격파 제거
+- 보석: 흰 중심 섬광 유지, 바깥 반짝임에만 보석 색(GemTintTargets로 대상 지정)
+
 ## 0.5.0 — 2026-12-10
 
 ### 추가

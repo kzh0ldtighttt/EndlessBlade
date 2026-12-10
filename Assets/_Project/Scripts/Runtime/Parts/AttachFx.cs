@@ -18,7 +18,8 @@ public class AttachFx : MonoBehaviour
 
     ParticleSystem _metal, _gem;
     ParticleSystem[] _gemParts;
-    Color[] _gemBase;       // 프리팹 원래 색(매번 곱해 누적되지 않게)
+    Color[] _gemBase;
+    int _gemFirst;       // 프리팹 원래 색(매번 곱해 누적되지 않게)
 
     void Awake()
     {
@@ -26,7 +27,9 @@ public class AttachFx : MonoBehaviour
         _gem = Spawn(gemBurstPrefab);
         if (_gem)
         {
-            _gemParts = _gem.GetComponentsInChildren<ParticleSystem>(true);
+            var marked = _gem.GetComponent<GemTintTargets>();   // 있으면 지정한 파티클만, 없으면 루트를 뺀 자식 전부
+            _gemParts = marked ? marked.targets : _gem.GetComponentsInChildren<ParticleSystem>(true);
+            _gemFirst = marked || _gemParts.Length == 1 ? 0 : 1;
             _gemBase = new Color[_gemParts.Length];
             for (int i = 0; i < _gemParts.Length; i++) _gemBase[i] = _gemParts[i].main.startColor.color;
         }
@@ -54,7 +57,7 @@ public class AttachFx : MonoBehaviour
         var fx = part.sparkle ? _gem : _metal;
         if (fx == null) return;
         if (fx == _gem)
-            for (int i = _gemParts.Length > 1 ? 1 : 0; i < _gemParts.Length; i++)   // 0 = 루트 섬광(단일 파티클 프리팹이면 그것도 색칠)
+            for (int i = _gemFirst; i < _gemParts.Length; i++)
             {
                 var c = tintGemBySparkleColor ? _gemBase[i] * part.sparkleColor : _gemBase[i];
                 c.a = _gemBase[i].a;

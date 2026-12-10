@@ -33,6 +33,8 @@
 - 집은 파츠는 집은 장치와 손가락(touchId, InventorySlotView가 전달)만 따라감. 다른 손가락은 무시, 그 손가락을 떼면 부착/복귀.
 - 파츠: BladeA/GuardA/HandleA/Ornament(파랑)/**OrnamentRed**(빨강, Ornament.glb 재사용). 교체로 빠진 파츠는 원래 인벤토리 칸으로 복귀.
 - RESET 버튼은 검 재정렬 없이 초기화(ResetView(reframe:false)).
+- **부착 이펙트(v0.5.0, Hovl 교체)**: AttachFx 슬롯이 AttachBurst_Metal_Hovl(Hovl "Sparks flashing yellow" 복사본) / AttachBurst_Gem_Hovl("Sparks flashing white" 복사본, 보석 sparkleColor를 곱함)을 가리킨다. 크기 0.78, simulationSpeed 2(원본 2초 → 약 1초), 루프·자동재생 끔. 이전 이펙트(AttachBurst_Metal/Gem)는 남겨 둠 → 슬롯만 바꿔 끼우면 이전/이후 비교·복귀. Hovl 원본은 수정 안 함(머티리얼 34개 URP 변환만). 후보 비교·이전/이후 캡처는 Temp/fxcand(sheet_*, cmp_*). 주의: 캡처는 Unity 창이 앞에 있어야 저장됨(뒤에 있으면 Game 뷰가 안 그려져 무한 대기).
+- 백업 태그 `before-vfx`(10eedd0)에는 사용자가 먼저 가져온 VFX 에셋 4종이 함께 들어 있음 — 사용자 결정으로 그대로 둠.
 - **부착 이펙트(v0.4.2)**: 보라 링(부착 가능 표시)은 사용자 요청으로 삭제(촌스럽다). 장착 효과만 남음 — 결합점에서 카메라 쪽으로 띄워(AttachFx burstLift) 메쉬에 묻히지 않게 함. 텍스처·머티리얼·프리팹 전부 덮어쓰기는 메뉴 Rebuild Attach FX. 검증 캡처는 Temp/fxcap(before/after2).
 - **부착 이펙트(v0.4.0)**: PartSystem의 AttachFx. 미리보기 중인 소켓에 SocketGlow(보라, 루프), 장착 확정 시 AttachBurst_Metal(가드·손잡이, 금빛) / AttachBurst_Gem(보석, sparkleColor를 곱함)을 Placed 이벤트(효과음과 같은 이벤트)에서 1회 재생. 프리팹·머티리얼은 Art/FX — 색·밝기·개수·지속 시간은 프리팹 Particle System에서 조절. 메뉴 EndlessBlade/Setup Attach FX는 프리팹이 있으면 덮어쓰지 않음.
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.

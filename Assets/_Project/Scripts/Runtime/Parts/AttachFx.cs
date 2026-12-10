@@ -13,7 +13,7 @@ public class AttachFx : MonoBehaviour
     [SerializeField] float burstLift = 0.25f;
     [SerializeField] ParticleSystem metalBurstPrefab;   // 가드·손잡이: 금빛 섬광+불티
     [SerializeField] ParticleSystem gemBurstPrefab;     // 보석: 흰색 기반, 보석 색을 곱한다
-    [Tooltip("보석 효과의 자식 파티클(반짝임)에만 PartDefinition.sparkleColor를 곱한다. 루트 중심 섬광은 프리팹 색 그대로")]
+    [Tooltip("보석 효과의 자식 파티클(반짝임)에만 PartDefinition.sparkleColor를 곱한다. 루트 중심 섬광은 프리팹 색 그대로(파티클이 하나뿐이면 그것에 곱함)")]
     [SerializeField] bool tintGemBySparkleColor = true;
 
     ParticleSystem _metal, _gem;
@@ -54,7 +54,7 @@ public class AttachFx : MonoBehaviour
         var fx = part.sparkle ? _gem : _metal;
         if (fx == null) return;
         if (fx == _gem)
-            for (int i = 1; i < _gemParts.Length; i++)   // 0 = 루트 섬광
+            for (int i = _gemParts.Length > 1 ? 1 : 0; i < _gemParts.Length; i++)   // 0 = 루트 섬광(단일 파티클 프리팹이면 그것도 색칠)
             {
                 var c = tintGemBySparkleColor ? _gemBase[i] * part.sparkleColor : _gemBase[i];
                 c.a = _gemBase[i].a;

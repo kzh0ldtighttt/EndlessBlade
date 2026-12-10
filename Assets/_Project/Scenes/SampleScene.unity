@@ -3067,8 +3067,8 @@ MonoBehaviour:
   assembly: {fileID: 187916588}
   view: {fileID: 1102419608}
   burstLift: 0.25
-  metalBurstPrefab: {fileID: 5710387359579642609, guid: 4780bd6b8452dc6419042c90b15a253f, type: 3}
-  gemBurstPrefab: {fileID: 1346472692847193235, guid: 61ea3c34614ac954f92b62e103466ec8, type: 3}
+  metalBurstPrefab: {fileID: 4192656081500837563, guid: 5cdabf22423ca6d479a3f4b91d290a3a, type: 3}
+  gemBurstPrefab: {fileID: 906525358160882514, guid: 6f27a76a87ce50c419313daf2a183cfb, type: 3}
   tintGemBySparkleColor: 1
 --- !u!1 &1902729889
 GameObject:

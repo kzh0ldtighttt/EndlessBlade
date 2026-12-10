@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.5.0 — 2026-12-10
+
+### 추가
+- VFX 에셋 4종 가져오기(Hovl Magic Effects FREE, Magic Mandala VFX FREE, Vefects Free Fire / Trails URP). Hovl 머티리얼 34개 URP 변환
+- 장착 효과를 Hovl 기반으로 교체: AttachBurst_Metal_Hovl(금빛 불티), AttachBurst_Gem_Hovl(흰 불티에 보석 색). 이전 프리팹은 비교용으로 유지
+
+### 수정
+- AttachFx: 보석 효과 프리팹의 파티클이 하나뿐이면 그 파티클에 보석 색을 곱함
+
 ## 0.4.2 — 2026-12-10
 
 ### 제거

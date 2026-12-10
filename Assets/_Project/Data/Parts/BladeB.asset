@@ -40,7 +40,7 @@ MonoBehaviour:
     euler: {x: 0, y: 0, z: 0}
     radius: 0.12
     accepts: 2
-  fit: {fileID: 0}
+  fit: {fileID: 11400000, guid: bf3434740fd00ec45bf31e92270a4807, type: 2}
   baseStats:
     attack: 0
     weight: 0

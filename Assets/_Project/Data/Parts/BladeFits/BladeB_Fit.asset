@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: baa70acee18227a4bbd8e447531447d5, type: 3}
+  m_Name: BladeB_Fit
+  m_EditorClassIdentifier: EndlessBlade.Runtime::BladeFit
+  hosts:
+  - host: {fileID: 11400000, guid: d7046634eaf831e4c8f00ec1a468c3c4, type: 2}
+    sockets:
+    - id: GuardSocket
+      position: {x: -0.073872626, y: -0.49257454, z: 0.00000026166666}
+      euler: {x: -0.00000073233485, y: -0.0000013406984, z: 349.74503}
+      radius: 0.12
+      accepts: 1
+    - id: HandleSocket
+      position: {x: -0.073872775, y: -0.49257445, z: -0.00000018536817}
+      euler: {x: -0.00000073452867, y: -0.0000026417524, z: 349.74503}
+      radius: 0.12
+      accepts: 2
+  - host: {fileID: 11400000, guid: 5f79c170260139049ab065796408c0df, type: 2}
+    sockets:
+    - id: OrnamentSocket
+      position: {x: 0.00000020974875, y: -0.15200043, z: -0.049999654}
+      euler: {x: -0, y: 0, z: 0}
+      radius: 0.1
+      accepts: 3
+    - id: OrnamentSocketBack
+      position: {x: 0.0000000011324895, y: -0.15200019, z: 0.05000004}
+      euler: {x: 0.00000048407907, y: 180, z: -0.00000012970854}
+      radius: 0.1
+      accepts: 3

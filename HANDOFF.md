@@ -46,6 +46,8 @@
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.
 
 ## 다음 할 일
+- **블레이드 에디터 v0.8.0**: 툴바 [칼날 칸][불러오기][저장] [가드 칸][가드 저장] [핸들 칸]. 가드·핸들 칸은 SwordAnchor.SetPreviewPart로 미리보기만 교체(저장 안 됨, 재컴파일 시 인벤토리 파츠로 복귀). 저장 구조: BladeFit = 칼날 소켓(가드·핸들 자리)만, 보석 자리 = 가드 PartDefinition.sockets(공용). SwordAssembly.SocketsOf는 칼날만 fit 사용. BladeB_Fit에 예전 구조로 저장된 GuardA 보석 항목이 남아 있음(무시됨).
+- 테스트 주의(실수): 씬 시작 칼날이 사용자가 바꾼 BladeB였는데 테스트 되돌리기가 사용자의 BladeB_Fit을 비움 → git(16:00 자동 백업)으로 복구. 테스트 전에 대상 에셋 원본을 스냅샷하고, 사용자 데이터는 건드리지 말 것.
 - 칼 파츠 B 세트(v0.7.3): VARCO 플로우 e319ee0d에서 생성(600pt). BladeB.asset 있음(소켓은 BladeA 복사 → 블레이드 에디터로 위치 조정 필요). GuardB·HandleB는 정의 없음(인벤토리 미등록).
 - 모델 폴더(v0.7.2): 타이틀용 VARCO 모델 9개는 Art/Models/Title(칼 파츠 아님 — 블레이드 에디터에 불러오면 안 됨). 칼 파츠 VARCO 결과는 사용자가 전용 플로우로 정리해 줄 예정(list_flow_sessions에 보이는 플로우 중 칼 파츠 3D는 e319ee0d의 A 세트 4개뿐). Data/Parts/BladeB.asset은 타이틀 칼날을 가리키는 잘못 생성된 정의 → 사용자에게 삭제 요청(MCP DeleteAsset 차단). 빈 폴더 Sword/Pommel, Sword/Reference, Props 남음.
 - (이전) 모델 폴더(v0.7.1): Art/Models/Sword/{Blade,Guard,Handle,Pommel,Ornament,Reference}, 소품은 Art/Models/Props. 칸에 Sword/Blade 폴더 glb를 넣으면 정의 자동 생성(BladeB.asset 생성됨, 소켓은 BladeA 복사라 위치는 블레이드 에디터로 맞춰야 함). 가드B·핸들B·폼멜·OrnamentB는 정의 없음(인벤토리에 없음).

@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 869765569eac6b84c96265a33f632bfe, type: 3}
+  m_Name: GuardB
+  m_EditorClassIdentifier: EndlessBlade.Runtime::PartDefinition
+  partId: GuardB
+  displayName: GuardB
+  slot: 1
+  prefab: {fileID: 8688467083786147558, guid: 70d632abfe2bda64fb0f824349a3df42, type: 3}
+  scale: {x: 0.5, y: 0.5, z: 0.5}
+  attachSound: 0
+  tint: {r: 1, g: 1, b: 1, a: 1}
+  sparkle: 0
+  sparkleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
+  metallic: 0.1
+  roughness: 0.65
+  plug:
+    id: plug
+    position: {x: 0, y: 0, z: 0}
+    euler: {x: 0, y: 0, z: 0}
+    radius: 0.25
+    accepts: 0
+  sockets:
+  - id: OrnamentSocket
+    position: {x: 0, y: -0.152, z: -0.05}
+    euler: {x: 0, y: 0, z: 0}
+    radius: 0.1
+    accepts: 3
+  - id: OrnamentSocketBack
+    position: {x: 0, y: -0.152, z: 0.05}
+    euler: {x: 0, y: 180, z: 0}
+    radius: 0.1
+    accepts: 3
+  fit: {fileID: 0}
+  baseStats:
+    attack: 0
+    weight: 0
+    balance: 0
+    sharpness: 0
+    durability: 0
+    attackSpeed: 0

@@ -19,7 +19,8 @@ public class SwordAssembly : MonoBehaviour
     public struct Attachment { public PartDefinition def, hostDef; public Transform tr, hostTr; public int socket; }
 
     BladeFit _fit;   // 루트 칼날의 부착 위치(없으면 공용 소켓)
-    AttachPoint[] SocketsOf(PartDefinition def) => _fit ? _fit.SocketsOf(def) : def.sockets;
+    // 칼날별 값은 칼날 자신의 소켓(가드·핸들 자리)만. 보석 자리는 항상 가드 정의 값(칼날 공용).
+    AttachPoint[] SocketsOf(PartDefinition def) => _fit && def.slot == PartSlot.Blade ? _fit.SocketsOf(def) : def.sockets;
     // 키: 보석은 (슬롯, 붙은 파츠, 소켓 번호)로 소켓마다 따로, 나머지는 (슬롯, 슬롯, 0)으로 슬롯당 하나.
     readonly Dictionary<(PartSlot slot, PartSlot host, int socket), Entry> _entries = new Dictionary<(PartSlot, PartSlot, int), Entry>();
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -19,7 +20,26 @@ public class SwordAnchor : MonoBehaviour
     /// <summary>블레이드 에디터로 불러와 파츠를 인스펙터에서 수정할 수 있는 상태.</summary>
     public bool Editable { get; private set; }
 
+    // 블레이드 에디터가 미리보기에서만 갈아 끼운 파츠(가드·핸들). 인벤토리·플레이에는 영향 없음, 저장 안 됨.
+    readonly Dictionary<PartSlot, PartDefinition> _previewSwaps = new Dictionary<PartSlot, PartDefinition>();
+
     void OnEnable() => Build(false);
+
+    /// <summary>미리보기에서 같은 종류 파츠를 def로 교체해 다시 조립한다(잠금 상태 유지).</summary>
+    public void SetPreviewPart(PartDefinition def)
+    {
+        if (def == null) return;
+        _previewSwaps[def.slot] = def;
+        Rebuild(Editable);
+    }
+
+    /// <summary>미리보기에 쓰이는 slot 파츠(교체한 것 우선, 없으면 인벤토리의 첫 파츠).</summary>
+    public PartDefinition PreviewPart(PartSlot slot)
+    {
+        if (_previewSwaps.TryGetValue(slot, out var d)) return d;
+        if (inventory != null) foreach (var p in inventory.Parts) if (p != null && p.slot == slot) return p;
+        return null;
+    }
 
     /// <summary>블레이드 에디터의 불러오기: 시작 칼날로 미리보기를 다시 조립한다. editable이면 파츠 수정 잠금을 푼다.</summary>
     public void Rebuild(bool editable)
@@ -36,7 +56,19 @@ public class SwordAnchor : MonoBehaviour
         _preview.transform.SetParent(transform, false);
         var assembly = Assembly = _preview.AddComponent<SwordAssembly>();
         assembly.AttachRoot(placement.StartPart);
-        if (inventory != null) foreach (var p in inventory.Parts) if (p != null) assembly.AutoAttach(p);
+        var used = new HashSet<PartSlot>();
+        if (inventory != null)
+            foreach (var p in inventory.Parts)
+            {
+                if (p == null) continue;
+                if (p.slot != PartSlot.Ornament && _previewSwaps.TryGetValue(p.slot, out var swap))
+                {
+                    if (!used.Add(p.slot)) continue;   // 교체한 종류는 한 번만
+                    assembly.AutoAttach(swap);
+                }
+                else assembly.AutoAttach(p);
+            }
+        foreach (var kv in _previewSwaps) if (!used.Contains(kv.Key)) assembly.AutoAttach(kv.Value);
         // 플레이와 같게 조립된 검의 중앙을 기준점에 맞춘다. 플레이는 회전 전(Pivot 회전 없음) 상태로 재므로 잠시 회전을 풀고 잰다.
         var rot = transform.localRotation;
         transform.localRotation = Quaternion.identity;

@@ -13,9 +13,12 @@ public class VfxPreviewStage : System.IDisposable
 
     readonly PreviewRenderUtility _pru;
     readonly GameObject _mover;
-    readonly Material _floorMat;
-    readonly Mesh _quad;
     GameObject _inst;
+    TrailRenderer[] _trails = new TrailRenderer[0];
+    VfxTrailRibbon[] _ribbons = new VfxTrailRibbon[0];
+    readonly System.Collections.Generic.List<(float t, Vector3 p)> _path = new System.Collections.Generic.List<(float, Vector3)>();
+    readonly System.Collections.Generic.List<Vector3> _buf = new System.Collections.Generic.List<Vector3>();
+    float _clock;
     ParticleSystem[] _roots = new ParticleSystem[0];
     VfxPlayKind _kind;
     float _angle;
@@ -34,9 +37,6 @@ public class VfxPreviewStage : System.IDisposable
         _pru.lights[1].intensity = 0.4f;
         _pru.ambientColor = new Color(0.15f, 0.16f, 0.22f);
 
-        _quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
-        _floorMat = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { hideFlags = HideFlags.HideAndDontSave };
-        _floorMat.SetColor("_BaseColor", new Color(0.10f, 0.11f, 0.16f));
         _mover = EditorUtility.CreateGameObjectWithHideFlags("VfxPreviewMover", HideFlags.HideAndDontSave);
         _pru.AddSingleGO(_mover);
     }
@@ -53,6 +53,10 @@ public class VfxPreviewStage : System.IDisposable
         // 하위 파티클은 부모가 함께 진행하므로 최상위 파티클만 모은다.
         _roots = System.Array.FindAll(_inst.GetComponentsInChildren<ParticleSystem>(true),
             ps => ps.transform.parent == null || ps.transform.parent.GetComponentInParent<ParticleSystem>(true) == null);
+        _trails = _inst.GetComponentsInChildren<TrailRenderer>(true);
+        // 미리보기 공간에선 TrailRenderer가 안 그려지므로 끄고, 지나간 위치로 만든 띠 메쉬를 대신 그린다.
+        _ribbons = new VfxTrailRibbon[_trails.Length];
+        for (int i = 0; i < _trails.Length; i++) { _trails[i].enabled = false; _ribbons[i] = new VfxTrailRibbon(); }
         if (_kind == VfxPlayKind.OneShot)   // 미리보기 인스턴스에서만 반복을 끈다(원본 프리팹은 그대로)
             foreach (var ps in _inst.GetComponentsInChildren<ParticleSystem>(true)) { var m = ps.main; m.loop = false; }
         Restart();
@@ -60,8 +64,9 @@ public class VfxPreviewStage : System.IDisposable
 
     public void Restart()
     {
-        _angle = 0f;
+        _angle = 0f; _clock = 0f; _path.Clear();
         MoveTrail();
+        foreach (var rb in _ribbons) rb.Mesh.Clear();
         foreach (var ps in _roots) ps.Simulate(0f, true, true, false);
     }
 
@@ -69,10 +74,28 @@ public class VfxPreviewStage : System.IDisposable
     public bool Tick(float dt)
     {
         if (_inst == null) return false;
-        if (_kind == VfxPlayKind.Trail) { _angle += dt * TrailSpeed; MoveTrail(); }
+        _clock += dt;
+        if (_kind == VfxPlayKind.Trail) { _angle += dt * TrailSpeed; MoveTrail(); UpdateTrails(); }
         bool alive = _kind != VfxPlayKind.OneShot;
         foreach (var ps in _roots) { ps.Simulate(dt, true, false, false); alive |= ps.IsAlive(true); }
         return alive;
+    }
+
+    // TrailRenderer마다 자기 time(초) 동안 지나간 위치만 남겨 꼬리로 그린다(머리 = 마지막 점).
+    void UpdateTrails()
+    {
+        if (_trails.Length == 0) return;
+        _path.Add((_clock, _mover.transform.position));
+        float maxTime = 0f;
+        foreach (var tr in _trails) maxTime = Mathf.Max(maxTime, tr.time);
+        while (_path.Count > 0 && _clock - _path[0].t > maxTime) _path.RemoveAt(0);
+        var camPos = _pru.camera.transform.position;
+        for (int i = 0; i < _trails.Length; i++)
+        {
+            _buf.Clear();
+            foreach (var (t, p) in _path) if (_clock - t <= _trails[i].time) _buf.Add(p);
+            _ribbons[i].Build(_trails[i], _buf, camPos);
+        }
     }
 
     void MoveTrail() => _mover.transform.position = CamTarget + new Vector3(Mathf.Cos(_angle) * TrailRadius, Mathf.Sin(_angle * 2f) * 0.3f, Mathf.Sin(_angle) * TrailRadius);
@@ -94,21 +117,22 @@ public class VfxPreviewStage : System.IDisposable
 
     void DrawScene()
     {
-        _pru.DrawMesh(_quad, Matrix4x4.TRS(new Vector3(0f, 0f, 2f), Quaternion.Euler(90f, 0f, 0f), new Vector3(30f, 30f, 1f)), _floorMat, 0);
+        for (int i = 0; i < _ribbons.Length; i++)
+            if (_trails[i] && _trails[i].sharedMaterial) _pru.DrawMesh(_ribbons[i].Mesh, Matrix4x4.identity, _trails[i].sharedMaterial, 0);
         _pru.Render(true);
     }
 
     void Unload()
     {
         if (_inst) Object.DestroyImmediate(_inst);
-        _inst = null; _roots = new ParticleSystem[0];
+        foreach (var rb in _ribbons) rb.Dispose();
+        _inst = null; _roots = new ParticleSystem[0]; _trails = new TrailRenderer[0]; _ribbons = new VfxTrailRibbon[0]; _path.Clear();
     }
 
     public void Dispose()
     {
         Unload();
         if (_mover) Object.DestroyImmediate(_mover);
-        if (_floorMat) Object.DestroyImmediate(_floorMat);
         _pru.Cleanup();
     }
 }

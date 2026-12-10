@@ -72,7 +72,7 @@ public static class VfxCatalog
             e.kind = VfxPlayKind.None;
             notes.Insert(0, go.GetComponentsInChildren<Light>(true).Length > 0 ? "파티클 없음 — 조명만 있는 프리팹" : "파티클 없음 — 메쉬/데모 오브젝트");
         }
-        else if (trailRenderer || systems.Any(s => s.emission.rateOverDistance.constantMax > 0f) || path.Contains("/Trails VFX URP/VFX/"))
+        else if (trailRenderer || (systems.Any(s => s.emission.rateOverDistance.constantMax > 0f) && systems.All(s => s.emission.rateOverTime.constantMax <= 0f)) || path.Contains("/Trails VFX URP/VFX/"))
         {
             e.kind = VfxPlayKind.Trail;
             notes.Add("움직여야 꼬리가 생김 — 미리보기에서 원 궤도로 이동");

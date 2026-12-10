@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.7.3 — 2026-12-10
+
+### 추가
+- VARCO 칼 파츠 B 세트 생성·추가: BladeB(휘어진 칼날), GuardB(날개형 가드), HandleB(테이퍼형 핸들) → Art/Models/Sword/{Blade,Guard,Handle}
+- Data/Parts/BladeB.asset이 새 BladeB 모델을 가리키도록 수정(이전엔 타이틀 칼날)
+
 ## 0.7.2 — 2026-12-10
 
 ### 수정

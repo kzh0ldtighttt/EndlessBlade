@@ -16,11 +16,16 @@ public class VfxPreviewWindow : EditorWindow
     VfxEntry _sel;
     VfxPreviewStage _stage;
     Vector2 _scroll;
-    double _last, _lastPaint;
+    double _last, _lastPaint, _lastChrome;
     GUIStyle _item, _itemSel;
 
     [MenuItem("EndlessBlade/VFX 미리보기")]
-    static void Open() => GetWindow<VfxPreviewWindow>("VFX 미리보기").Show();
+    public static void OpenOrRestore()
+    {
+        var w = GetWindow<VfxPreviewWindow>("VFX 미리보기");
+        VfxWindowChrome.Restore(w);
+        w.Show(); w.Focus();
+    }
 
     void OnEnable()
     {
@@ -58,6 +63,7 @@ public class VfxPreviewWindow : EditorWindow
         if (now - _lastPaint < FrameInterval) return;
         float dt = Mathf.Min((float)(now - _last), 0.1f);
         _last = _lastPaint = now;
+        if (now - _lastChrome > 1.0) { _lastChrome = now; VfxWindowChrome.EnableMinimize(this); }   // 떼어 낼 때마다 최소화 버튼을 다시 켠다
         if (_stage != null && _stage.Tick(dt)) Repaint();
     }
 

@@ -33,6 +33,7 @@
 - 집은 파츠는 집은 장치와 손가락(touchId, InventorySlotView가 전달)만 따라감. 다른 손가락은 무시, 그 손가락을 떼면 부착/복귀.
 - 파츠: BladeA/GuardA/HandleA/Ornament(파랑)/**OrnamentRed**(빨강, Ornament.glb 재사용). 교체로 빠진 파츠는 원래 인벤토리 칸으로 복귀.
 - RESET 버튼은 검 재정렬 없이 초기화(ResetView(reframe:false)).
+- **VFX 미리보기 창 v0.6.1**: Scene 뷰 오버레이 "VFX" 버튼(VfxPreviewSceneButton, 오버레이 id endlessblade-vfx-preview)으로 열기/최소화 복원. 떼어 낸 창은 Unity가 최소화 버튼을 꺼 둬서 VfxWindowChrome이 Win32로 WS_MINIMIZEBOX를 켬(Windows 에디터 전용, 창 제목 "VFX 미리보기"로 핸들 탐색 — 제목을 바꾸면 같이 맞출 것). 테스트 주의: EditorWindow.GetWindow는 창을 앞으로 가져와 최소화를 풀어 버림 → 상태 확인은 Resources.FindObjectsOfTypeAll로.
 - **VFX 미리보기 창(v0.6.0)**: 메뉴 EndlessBlade/VFX 미리보기. 에디터 전용(Scripts/Editor/VfxPreview: VfxCatalog 목록·분류 / VfxPreviewStage 미리보기 공간 / VfxTrailRibbon 꼬리 띠 / VfxPreviewWindow 창). PreviewRenderUtility 별도 공간이라 작업 씬·Play 모드와 무관, 원본 에셋 수정 없음. 분류: 버스트만 쓰는 파티클 = 1회(미리보기 인스턴스만 루프 끔), 지속 방출 = 반복, TrailRenderer/Trails 팩 = 궤적(원 궤도 이동). 주의: 미리보기 공간에선 TrailRenderer 굵기가 0으로 계산돼 안 그려짐 → 같은 굵기·색·Tile 텍스처 설정으로 띠 메쉬를 직접 그림(실제 게임과 모양이 다를 수 있음). 카메라 (0,2.2,-9)→(0,1,0) FOV 40 고정, 확대/회전 없음.
 - **부착 이펙트(v0.5.1, 현재)**: AttachFx 슬롯 = AttachBurst_Metal_Hovl2 / AttachBurst_Gem_Hovl2. 원본 = `Assets/Hovl Studio/Magic effects pack/Prefabs/Hits and explosions/Holy hit.prefab` 복제(ShockWave 원형 충격파 제거 — 링처럼 보임). 구성: 루트 십자 반짝임(0.3초) + Glow(0.1초, 크기 1) + Flash 길쭉한 섬광(0.1초, 크기 0.28) + Sparks 길쭉한 불티(0.3초). 루트 스케일 0.15. 보석판은 전부 흰색, **GemTintTargets** 컴포넌트에 지정한 파티클(루트 십자·Sparks)에만 보석 색을 곱함 → 중심 섬광은 빨간 보석에서도 흰색. 크기·색·밝기·수명은 각 프리팹 Particle System 인스펙터에서 조절. 검증(입력 시뮬레이션): 가드·손잡이·보라/빨강 보석 앞뒤 장착 각 1회 Placed·해당 이펙트만 재생, 취소 2건은 Placed/이펙트 없음. 비교 캡처 Temp/fxcand/cmp3_*.png(v0.4/v0.5.0/v2 행), cmp_v3.png(최종 직전). 테스트 주의: asm.AutoAttach는 인벤토리에서 빼지 않으므로 테스트에서 쓰면 ResetAll 때 인벤토리 칸이 꼬인다(Inventory.Take 후 붙일 것).
 - 비교용 이전 프리팹: AttachBurst_Metal/Gem(v0.4 직접 제작), AttachBurst_Metal_Hovl/Gem_Hovl(v0.5.0, Sparks flashing 1초) — 슬롯만 바꿔 끼우면 복귀.
@@ -44,6 +45,7 @@
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.
 
 ## 다음 할 일
+- **블레이드 창(예정, 구현 금지)**: 칼날별 파츠 호환·부착 위치 편집 도구. 사용자가 구상도+상세 명세서를 준 뒤 구현. 합의된 방향: 에디터 창 = 골라 담기, 위치 조정 = Play 창에서, 결과는 칼날별 에셋(같은 가드도 칼날마다 독립 위치).
 0. Codex가 고친 v0.2.0 변경(바닥 따라오기, 가까운 면 회전, 보석 앞/뒤 소켓)은 Claude가 Unity에서 직접 확인하지 않음 → 플레이로 확인
 1. 실제 입력 검증(마우스·터치 실기기): 이동/더블 탭/드래그 후 오인식, 파츠 부착 전체 흐름
 2. 가드가 있을 때 핸들 위치(가드 중앙에 닿음) 시각 확인

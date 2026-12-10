@@ -590,7 +590,7 @@ Camera:
   far clip plane: 30
   field of view: 60
   orthographic: 1
-  orthographic size: 2.0496004
+  orthographic size: 2.0745292
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -1746,7 +1746,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.9109335, y: 0.9109335, z: 0.9109335}
+  m_LocalScale: {x: 0.9220129, y: 0.9220129, z: 0.9220129}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1656101416}
@@ -2806,7 +2806,7 @@ Transform:
   m_GameObject: {fileID: 1616515114}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.49190414, z: 0.8499117}
+  m_LocalPosition: {x: 0, y: 0.49788705, z: 0.86024904}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3030,7 +3030,7 @@ MonoBehaviour:
   view: {fileID: 1102419608}
   previewImage: {fileID: 1102419605}
   inventoryView: {fileID: 505545109}
-  startPart: {fileID: 11400000, guid: a8b115b50dc94c04d8e72d23741a888b, type: 2}
+  startPart: {fileID: 11400000, guid: d7046634eaf831e4c8f00ec1a468c3c4, type: 2}
   ghostMaterial: {fileID: 2100000, guid: 76177042ad0483448aec034a7b49768c, type: 2}
   previewTint: {r: 0.7, g: 1, b: 0.9, a: 0.5}
   frontOffset: 0.6
@@ -3278,7 +3278,7 @@ Transform:
   m_GameObject: {fileID: 2045269180}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -8.499125}
+  m_LocalPosition: {x: 0, y: 0, z: -8.602497}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3316,7 +3316,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.05
-  far clip plane: 30.603422
+  far clip plane: 30.975643
   field of view: 30.000002
   orthographic: 0
   orthographic size: 5

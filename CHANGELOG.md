@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.8.1 — 2026-12-10
+
+### 추가
+- 타이틀 씬(Codex 작업) 이어서 저장: 제단 모델 2종(TitleAltar_Fractured·ConceptCutout), 검 뒤 빛·금빛 반짝임·돌 발광 재질 6개, TitleScene 연출 오브젝트(Sword Backlight Air·Light Veil·Gold Air·Golden Edge Glint·Altar Rupture Glow, 이전 제단 2종 보관)
+
 ## 0.8.0 — 2026-12-10
 
 ### 추가

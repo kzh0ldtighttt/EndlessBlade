@@ -21,7 +21,7 @@
 - Pivot 위치는 코드가 매 프레임 정함(Transform 직접 수정 불가). 값은 SwordPreviewView 인스펙터:
   initialPosition (0,0,-2.7), zoomOutLimitZ -1.5, zoomInLimitZ -7, zoomSmoothing 10, resetSmoothing 5.
 - 좌클릭/한 손가락 드래그 = 축 회전, 휠/핀치 = 부드러운 줌, 우클릭 드래그/두 손가락 이동 = 위치 이동(제한 없음).
-- 더블 클릭/더블 탭 = 회전·이동·줌을 부드럽게 기본값으로(드래그가 섞인 누름은 클릭으로 안 침). RESET 버튼은 즉시 초기화(파츠도 인벤토리로).
+- 더블 클릭/더블 탭 = 회전·이동·줌을 부드럽게 기본값으로(회전은 기본 자세의 앞/뒷면 중 가까운 쪽, v0.2.3)(드래그가 섞인 누름은 클릭으로 안 침). RESET 버튼은 즉시 초기화(파츠도 인벤토리로).
 - 기본 자세: 기울기 **30°**, 회전 -30°, 칼끝 아래. 인벤토리 썸네일도 같은 자세(OrbitState.DefaultTilt/DefaultSpin).
 
 ### 파츠 부착 (PartPlacementController)
@@ -51,4 +51,5 @@
 - 임시 에디터 스크립트가 예외로 중단되면 씬에 인스턴스가 남는다(BladeA 복제본 사건) → try/finally로 정리.
 - 씬에 직렬화된 값이 코드 기본값보다 우선 → 기본값을 바꿀 땐 SerializedObject로 씬 값도 갱신.
 - 방향성 조명은 type==Directional로 찾기(FindAnyObjectByType<Light>는 랜턴을 잡음).
+- 자동 백업: Windows 작업 스케줄러 "EndlessBlade Git Autosave"가 1시간마다 dev에 변경이 있으면 `auto-backup: 시각`으로 커밋·push(스크립트/로그: C:/Users/503-/.claude/scripts/git-autosave.*). dev가 아니면 건너뜀. 정식 작업 커밋은 따로 의미 있는 메시지로.
 - 플레이 중 코드 수정은 적용 안 됨. MCP 리프레시 중 Unity가 잠시 끊기면(No Unity Editor instances) 기다렸다 재시도.

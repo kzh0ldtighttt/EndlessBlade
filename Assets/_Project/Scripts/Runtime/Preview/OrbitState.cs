@@ -47,8 +47,8 @@ public class OrbitState
         _rotReset = true;
     }
 
-    /// <summary>회전/이동/줌을 모두 부드럽게 기본값으로 돌린다.</summary>
-    public void ResetAllSmooth(Vector2 panGoal) { _rotReset = _panReset = true; _spinGoal = DefaultSpin; _panGoal = panGoal; ZoomTarget = 1f; }
+    /// <summary>회전/이동/줌을 모두 부드럽게 기본값으로 돌린다. 회전은 기본 자세의 앞/뒷면 중 가까운 쪽으로(FaceNearestSide와 같은 방식).</summary>
+    public void ResetAllSmooth(Vector2 panGoal) { _rotReset = _panReset = true; _spinGoal = DefaultSpin + Mathf.Round((Spin - DefaultSpin) / 180f) * 180f; _panGoal = panGoal; ZoomTarget = 1f; }
 
     public void ResetRotation() { Spin = DefaultSpin; Tilt = DefaultTilt; }   // 줌은 유지
 

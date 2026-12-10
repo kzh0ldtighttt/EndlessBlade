@@ -2,20 +2,32 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-/// <summary>부착 이펙트 머티리얼·프리팹을 만들고(이미 있으면 그대로 둠) 현재 씬의 AttachFx에 연결한다. 플레이 중 실행 금지.</summary>
+/// <summary>부착 이펙트 텍스처·머티리얼·프리팹을 만들고(이미 있으면 그대로 둠) 현재 씬의 AttachFx에 연결한다. 플레이 중 실행 금지.</summary>
 public static class AttachFxSetup
 {
     const string Dir = "Assets/_Project/Art/FX";
+    static readonly string[] Prefabs = { "AttachBurst_Metal", "AttachBurst_Gem" };
+
+    [MenuItem("EndlessBlade/Rebuild Attach FX (텍스처·머티리얼·프리팹 덮어쓰기)")]
+    public static void Rebuild()
+    {
+        if (EditorApplication.isPlaying) { Debug.LogWarning("플레이 중에는 실행하지 않는다."); return; }
+        foreach (var n in Prefabs) AssetDatabase.DeleteAsset(Dir + "/" + n + ".prefab");
+        foreach (var n in new[] { "fx_flash.png", "fx_spark.png", "fx_star.png", "FX_Flash.mat", "FX_Spark.mat", "FX_Star.mat" })
+            AssetDatabase.DeleteAsset(Dir + "/" + n);
+        Run();
+    }
 
     [MenuItem("EndlessBlade/Setup Attach FX")]
     public static void Run()
     {
         if (EditorApplication.isPlaying) { Debug.LogWarning("플레이 중에는 실행하지 않는다."); return; }
         if (!AssetDatabase.IsValidFolder(Dir)) AssetDatabase.CreateFolder("Assets/_Project/Art", "FX");
-        var mat = AdditiveMaterial(Dir + "/FX_Additive.mat");
-        var glow = Prefab(Dir + "/SocketGlow.prefab", "SocketGlow", go => Glow(go, mat));
-        var metal = Prefab(Dir + "/AttachBurst_Metal.prefab", "AttachBurst_Metal", go => Burst(go, mat, new Color(1f, 0.82f, 0.45f, 0.9f), new Color(1f, 0.72f, 0.25f, 1f), 14, 0.8f, 1.8f, 0.6f, true));
-        var gem = Prefab(Dir + "/AttachBurst_Gem.prefab", "AttachBurst_Gem", go => Burst(go, mat, new Color(1f, 1f, 1f, 0.8f), Color.white, 10, 0.3f, 0.8f, 0f, false));
+        var flash = Mat("FX_Flash", Tex("fx_flash", FxTextureBaker.Flash), 2f);   // 발광(HDR 배수)은 머티리얼 Base Color에서 조절
+        var spark = Mat("FX_Spark", Tex("fx_spark", FxTextureBaker.Spark), 2f);
+        var star = Mat("FX_Star", Tex("fx_star", FxTextureBaker.Star), 2f);
+        var metal = Prefab("AttachBurst_Metal", go => { Flash(go, flash, new Color(1f, 0.9f, 0.65f), 0.32f); Sparks(go, spark, true); });
+        var gem = Prefab("AttachBurst_Gem", go => { Flash(go, flash, Color.white, 0.3f); Sparks(go, star, false); });
 
         var scene = EditorSceneManager.GetActiveScene();
         var placement = Object.FindAnyObjectByType<PartPlacementController>();
@@ -23,7 +35,7 @@ public static class AttachFxSetup
         var so = new SerializedObject(fx);
         so.FindProperty("placement").objectReferenceValue = placement;
         so.FindProperty("assembly").objectReferenceValue = Object.FindAnyObjectByType<SwordAssembly>();
-        so.FindProperty("socketGlowPrefab").objectReferenceValue = glow;
+        so.FindProperty("view").objectReferenceValue = Object.FindAnyObjectByType<SwordPreviewView>();
         so.FindProperty("metalBurstPrefab").objectReferenceValue = metal;
         so.FindProperty("gemBurstPrefab").objectReferenceValue = gem;
         so.ApplyModifiedProperties();
@@ -32,8 +44,15 @@ public static class AttachFxSetup
         Debug.Log("attach fx ok");
     }
 
-    static Material AdditiveMaterial(string path)
+    static Texture2D Tex(string name, System.Func<string, Texture2D> bake)
     {
+        var path = Dir + "/" + name + ".png";
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path) ?? bake(path);
+    }
+
+    static Material Mat(string name, Texture2D tex, float hdr)
+    {
+        var path = Dir + "/" + name + ".mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (m) return m;
         m = new Material(AssetDatabase.LoadAssetAtPath<Material>("Packages/com.unity.render-pipelines.universal/Runtime/Materials/ParticlesUnlit.mat"));
@@ -42,18 +61,21 @@ public static class AttachFxSetup
         m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
         m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
         m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
-        m.SetFloat("_ZWrite", 0f);
+        m.SetFloat("_ZWrite", 0f); m.SetFloat("_Cull", 0f);   // 링이 뒷면에서도 보이게
         m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         m.SetOverrideTag("RenderType", "Transparent");
-        m.renderQueue = 3000;
+        m.renderQueue = 3001;
+        m.SetTexture("_BaseMap", tex); m.SetTexture("_MainTex", tex);
+        m.SetColor("_BaseColor", new Color(hdr, hdr, hdr, 1f));
         AssetDatabase.CreateAsset(m, path);
         return m;
     }
 
-    static ParticleSystem Prefab(string path, string name, System.Action<GameObject> build)
+    static ParticleSystem Prefab(string name, System.Action<GameObject> build)
     {
+        var path = Dir + "/" + name + ".prefab";
         var existing = AssetDatabase.LoadAssetAtPath<ParticleSystem>(path);
-        if (existing) return existing;   // 인스펙터에서 조정한 값을 덮어쓰지 않는다
+        if (existing) return existing;   // 인스펙터에서 조정한 값을 덮어쓰지 않는다(덮어쓰기는 Rebuild 메뉴)
         var go = new GameObject(name);
         try { build(go); return PrefabUtility.SaveAsPrefabAsset(go, path).GetComponent<ParticleSystem>(); }
         finally { Object.DestroyImmediate(go); }
@@ -66,6 +88,7 @@ public static class AttachFxSetup
         var main = ps.main;
         main.duration = duration; main.loop = loop; main.playOnAwake = loop; main.prewarm = loop;
         main.startSpeed = 0f; main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+        var em = ps.emission; em.rateOverTime = 0f;
         var shape = ps.shape; shape.enabled = false;
         var r = go.GetComponent<ParticleSystemRenderer>();
         r.sharedMaterial = mat;
@@ -73,50 +96,56 @@ public static class AttachFxSetup
         return ps;
     }
 
-    static Gradient Fade(float peakAt)
+    static Gradient Alpha(params (float t, float a)[] keys)
     {
+        var ak = new GradientAlphaKey[keys.Length];
+        for (int i = 0; i < keys.Length; i++) ak[i] = new GradientAlphaKey(keys[i].a, keys[i].t);
         var g = new Gradient();
-        g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                  new[] { new GradientAlphaKey(peakAt > 0f ? 0f : 1f, 0f), new GradientAlphaKey(1f, peakAt), new GradientAlphaKey(0f, 1f) });
+        g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, ak);
         return g;
     }
 
-    // 소켓의 은은한 보라 빛: 부드러운 원이 천천히 생겼다 사라지는 루프.
-    static void Glow(GameObject go, Material mat)
+    static AnimationCurve Curve(params (float t, float v)[] keys)
     {
-        var ps = Base(go, mat, 1f, true);
-        var main = ps.main;
-        main.startLifetime = 0.9f; main.startSize = 0.22f; main.maxParticles = 20;
-        main.startColor = new Color(0.62f, 0.35f, 1f, 0.45f);
-        main.simulationSpace = ParticleSystemSimulationSpace.Local;
-        var em = ps.emission; em.rateOverTime = 8f;
-        var col = ps.colorOverLifetime; col.enabled = true; col.color = Fade(0.4f);
-        var size = ps.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.8f, 1f, 1.2f));
+        var c = new AnimationCurve();
+        foreach (var k in keys) c.AddKey(k.t, k.v);
+        return c;
     }
 
-    // 장착 성공: 루트 = 짧은 섬광 1개, 자식 Sparks = 작은 불티/반짝임 한 번.
-    static void Burst(GameObject go, Material mat, Color flash, Color spark, int count, float speedMin, float speedMax, float gravity, bool stretch)
+    // 장착 성공 루트: 0.1초 중심 섬광(효과 전체 0.3초).
+    static void Flash(GameObject go, Material mat, Color color, float size)
     {
         var ps = Base(go, mat, 0.3f, false);
         var main = ps.main;
-        main.startLifetime = 0.15f; main.startSize = 0.4f; main.startColor = flash; main.maxParticles = 2;
+        main.startLifetime = 0.1f; main.startSize = size; main.startColor = color; main.maxParticles = 2;
         main.simulationSpace = ParticleSystemSimulationSpace.Local;
-        var em = ps.emission; em.rateOverTime = 0f; em.SetBursts(new[] { new ParticleSystem.Burst(0f, 1) });
-        var col = ps.colorOverLifetime; col.enabled = true; col.color = Fade(0f);
-        var size = ps.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 1.2f));
+        var em = ps.emission; em.SetBursts(new[] { new ParticleSystem.Burst(0f, 1) });
+        var col = ps.colorOverLifetime; col.enabled = true; col.color = Alpha((0f, 1f), (0.4f, 0.9f), (1f, 0f));
+        var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, Curve((0f, 0.6f), (0.3f, 1.1f), (1f, 1.3f)));
+    }
 
-        var child = new GameObject("Sparks");
-        child.transform.SetParent(go.transform, false);
-        var sp = Base(child, mat, 0.3f, false);
-        var sm = sp.main;
-        sm.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.3f);
-        sm.startSpeed = new ParticleSystem.MinMaxCurve(speedMin, speedMax);
-        sm.startSize = new ParticleSystem.MinMaxCurve(0.015f, 0.04f);
-        sm.startColor = spark; sm.gravityModifier = gravity; sm.maxParticles = count * 2;
-        sm.simulationSpace = ParticleSystemSimulationSpace.World;
-        var se = sp.emission; se.rateOverTime = 0f; se.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
-        var sh = sp.shape; sh.enabled = true; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.02f;
-        var sc = sp.colorOverLifetime; sc.enabled = true; sc.color = Fade(0f);
-        if (stretch) { var r = child.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.04f; r.lengthScale = 1f; }
+    // 자식 Sparks: 금속 = 금빛 길쭉한 불티(즉시) / 보석 = 흰색 별 반짝임(섬광 뒤, AttachFx가 보석 색을 곱함).
+    static void Sparks(GameObject parent, Material mat, bool metal)
+    {
+        var go = new GameObject("Sparks");
+        go.transform.SetParent(parent.transform, false);
+        var ps = Base(go, mat, 0.3f, false);
+        var main = ps.main;
+        main.startDelay = metal ? 0f : 0.04f;
+        main.startLifetime = metal ? new ParticleSystem.MinMaxCurve(0.12f, 0.25f) : new ParticleSystem.MinMaxCurve(0.15f, 0.25f);
+        main.startSpeed = metal ? new ParticleSystem.MinMaxCurve(2f, 3.5f) : new ParticleSystem.MinMaxCurve(0.6f, 1.4f);
+        main.startSize = metal ? new ParticleSystem.MinMaxCurve(0.02f, 0.035f) : new ParticleSystem.MinMaxCurve(0.05f, 0.08f);
+        main.startColor = metal ? new Color(1f, 0.72f, 0.25f, 1f) : Color.white;
+        main.startRotation = metal ? 0f : new ParticleSystem.MinMaxCurve(0f, 0.8f);
+        main.gravityModifier = metal ? 0.8f : 0f;
+        int count = metal ? 18 : 12;
+        main.maxParticles = count * 2;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        var em = ps.emission; em.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
+        var sh = ps.shape; sh.enabled = true; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.03f;
+        var col = ps.colorOverLifetime; col.enabled = true; col.color = Alpha((0f, 1f), (0.6f, 0.8f), (1f, 0f));
+        var sz = ps.sizeOverLifetime; sz.enabled = true;
+        sz.size = new ParticleSystem.MinMaxCurve(1f, metal ? Curve((0f, 1f), (1f, 0.4f)) : Curve((0f, 0.5f), (0.3f, 1f), (1f, 0f)));
+        if (metal) { var r = go.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.05f; r.lengthScale = 1.5f; }
     }
 }

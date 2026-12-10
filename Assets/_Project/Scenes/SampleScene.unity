@@ -3065,9 +3065,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::AttachFx
   placement: {fileID: 1791709717}
   assembly: {fileID: 187916588}
-  socketGlowPrefab: {fileID: 6622055195794245821, guid: 490361fad54c5e444a31c1bbaa4c9c49, type: 3}
-  metalBurstPrefab: {fileID: 2487764251740918568, guid: 4780bd6b8452dc6419042c90b15a253f, type: 3}
-  gemBurstPrefab: {fileID: 99469090620625269, guid: 61ea3c34614ac954f92b62e103466ec8, type: 3}
+  view: {fileID: 1102419608}
+  burstLift: 0.25
+  metalBurstPrefab: {fileID: 5710387359579642609, guid: 4780bd6b8452dc6419042c90b15a253f, type: 3}
+  gemBurstPrefab: {fileID: 1346472692847193235, guid: 61ea3c34614ac954f92b62e103466ec8, type: 3}
   tintGemBySparkleColor: 1
 --- !u!1 &1902729889
 GameObject:

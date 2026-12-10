@@ -20,8 +20,6 @@ public class PartPlacementController : MonoBehaviour
     [SerializeField] float frontOffset = 0.6f;   // 검 앞쪽(카메라 쪽)으로 띄우는 거리. 들고 있는 모델은 이 깊이에 고정된다
 
     public PartDefinition StartPart => startPart;
-    public bool IsPreviewingSocket => _held != null && _near;   // 반투명 장착 미리보기가 보이는 중
-    public SocketHit PreviewHit => _hit;
     public SocketHit LastPlacedHit { get; private set; }        // Placed 직전에 확정된 소켓
     public event System.Action<PartDefinition> Placed;   // 부착이 끝났을 때(효과음 등)
 

@@ -25,5 +25,6 @@ public class PartDefinition : ScriptableObject
     [Range(0f, 1f)] public float roughness = 0.65f;    // 광택: 거칠기(낮을수록 반짝임)
     public AttachPoint plug;                  // 이 파츠가 소켓에 끼워지는 점 (칼날은 사용 안 함)
     public AttachPoint[] sockets;             // 이 파츠가 다른 파츠를 받는 자리
+    public BladeFit fit;                      // 칼날 전용: 이 칼날에 맞춘 부착 위치(없으면 각 파츠의 sockets)
     public SwordStats baseStats;
 }

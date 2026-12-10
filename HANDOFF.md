@@ -2,7 +2,7 @@
 
 > 이전 누적 기록(폐기된 2D 무대·RenderTexture 방식 포함)은 git 첫 커밋(acdb900)의 HANDOFF.md에 있다. 작업 요약은 CHANGELOG.md.
 
-## 현재 상태 (2026-12-09, v0.2.2)
+## 현재 상태 (2026-12-10, v0.7.0)
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: Assets/_Project/Scenes/SampleScene.unity
 - git: GitHub private **kzh0ldtighttt/EndlessBlade**. main = 초기 설정, **dev = 작업 브랜치**(작업은 dev에 커밋/푸시). GitHub 자격 증명은 kzh0ldtighttt 하나만 남김.
 
@@ -42,10 +42,11 @@
 - 백업 태그 `before-vfx`(10eedd0)에는 사용자가 먼저 가져온 VFX 에셋 4종이 함께 들어 있음 — 사용자 결정으로 그대로 둠.
 - **부착 이펙트(v0.4.2)**: 보라 링(부착 가능 표시)은 사용자 요청으로 삭제(촌스럽다). 장착 효과만 남음 — 결합점에서 카메라 쪽으로 띄워(AttachFx burstLift) 메쉬에 묻히지 않게 함. 텍스처·머티리얼·프리팹 전부 덮어쓰기는 메뉴 Rebuild Attach FX. 검증 캡처는 Temp/fxcap(before/after2).
 - **부착 이펙트(v0.4.0)**: PartSystem의 AttachFx. 미리보기 중인 소켓에 SocketGlow(보라, 루프), 장착 확정 시 AttachBurst_Metal(가드·손잡이, 금빛) / AttachBurst_Gem(보석, sparkleColor를 곱함)을 Placed 이벤트(효과음과 같은 이벤트)에서 1회 재생. 프리팹·머티리얼은 Art/FX — 색·밝기·개수·지속 시간은 프리팹 Particle System에서 조절. 메뉴 EndlessBlade/Setup Attach FX는 프리팹이 있으면 덮어쓰지 않음.
+- **블레이드 에디터(v0.7.0)**: Scene 뷰 툴바 오버레이 "블레이드 에디터"(id endlessblade-blade-editor, Scripts/Editor/BladeEditor). 별도 창 없음(구상도 2는 사용자가 폐기). 칸(slot=Blade PartDefinition만) → **불러오기** = PartPlacementController.startPart 교체 + SwordAnchor.Rebuild(true)로 미리보기 파츠 잠금 해제(인스펙터 Transform 수정 가능, DontSave라 저장 안 누르면 재컴파일·씬 재열기에 사라짐) → **저장** = 파츠 포즈를 AttachMath.Place 역계산으로 받는 파츠 기준 소켓 값으로 바꿔 BladeFit(Data/Parts/BladeFits/<칼날>_Fit.asset, 칼날 PartDefinition.fit에 연결)에 기록. SwordAssembly는 루트 칼날의 fit이 있으면 그 소켓(칼날·가드 보석 소켓 모두), 없으면 공용 sockets. 보석은 가드 기준(사용자는 핸들 종속도 고민 중). 기존 Blade Socket Editor 창은 유지(지우지 말 것). 왕복 검증(가드 이동·회전 → 저장 → 재조립): 위치 오차 0, 회전 0°, 보석 1e-6.
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.
 
 ## 다음 할 일
-- **블레이드 창(예정, 구현 금지)**: 칼날별 파츠 호환·부착 위치 편집 도구. 사용자가 구상도+상세 명세서를 준 뒤 구현. 합의된 방향: 에디터 창 = 골라 담기, 위치 조정 = Play 창에서, 결과는 칼날별 에셋(같은 가드도 칼날마다 독립 위치).
+- 블레이드 에디터: 사용자가 실제로 불러오기→수정→저장 흐름 확인. 남은 정리: 테스트로 생긴 빈 `Data/Parts/BladeFits/BladeA_Fit.asset`(연결 해제됨, hosts 비움) 삭제 — MCP 안전검사로 자동 삭제가 막혀 남음. 보석을 핸들에 종속할지 결정. 칼날별 fit이 생기면 Blade Socket Editor 수정은 그 칼날에 반영 안 됨(fit 우선).
 0. Codex가 고친 v0.2.0 변경(바닥 따라오기, 가까운 면 회전, 보석 앞/뒤 소켓)은 Claude가 Unity에서 직접 확인하지 않음 → 플레이로 확인
 1. 실제 입력 검증(마우스·터치 실기기): 이동/더블 탭/드래그 후 오인식, 파츠 부착 전체 흐름
 2. 가드가 있을 때 핸들 위치(가드 중앙에 닿음) 시각 확인
@@ -63,4 +64,5 @@
 - 씬에 직렬화된 값이 코드 기본값보다 우선 → 기본값을 바꿀 땐 SerializedObject로 씬 값도 갱신.
 - 방향성 조명은 type==Directional로 찾기(FindAnyObjectByType<Light>는 랜턴을 잡음).
 - 자동 백업: Windows 작업 스케줄러 "EndlessBlade Git Autosave"가 1시간마다 dev에 변경이 있으면 `auto-backup: 시각`으로 커밋·push(스크립트/로그: C:/Users/503-/.claude/scripts/git-autosave.*). dev가 아니면 건너뜀. 정식 작업 커밋은 따로 의미 있는 메시지로.
+- BladeFit은 소켓 배열을 통째로 복사 저장 → 저장 뒤 공용 PartDefinition에 소켓을 추가/삭제하면 그 칼날엔 반영 안 됨(다시 저장 필요). 파츠 크기(localScale)는 저장 안 함(def.scale 공용).
 - 플레이 중 코드 수정은 적용 안 됨. MCP 리프레시 중 Unity가 잠시 끊기면(No Unity Editor instances) 기다렸다 재시도.

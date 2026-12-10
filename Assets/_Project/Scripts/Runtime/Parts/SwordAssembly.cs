@@ -13,7 +13,13 @@ public struct SocketHit
 /// <summary>검에 붙은 파츠를 슬롯별로 관리한다. 위치는 소켓/플러그 데이터로 계산한다.</summary>
 public class SwordAssembly : MonoBehaviour
 {
-    class Entry { public PartDefinition def; public GameObject go; public PartSlot? host; }
+    class Entry { public PartDefinition def; public GameObject go; public PartSlot? host; public int socket; }
+
+    /// <summary>붙은 파츠 하나와 그 파츠가 끼워진 소켓 (블레이드 에디터 저장용).</summary>
+    public struct Attachment { public PartDefinition def, hostDef; public Transform tr, hostTr; public int socket; }
+
+    BladeFit _fit;   // 루트 칼날의 부착 위치(없으면 공용 소켓)
+    AttachPoint[] SocketsOf(PartDefinition def) => _fit ? _fit.SocketsOf(def) : def.sockets;
     // 키: 보석은 (슬롯, 붙은 파츠, 소켓 번호)로 소켓마다 따로, 나머지는 (슬롯, 슬롯, 0)으로 슬롯당 하나.
     readonly Dictionary<(PartSlot slot, PartSlot host, int socket), Entry> _entries = new Dictionary<(PartSlot, PartSlot, int), Entry>();
 
@@ -39,7 +45,8 @@ public class SwordAssembly : MonoBehaviour
     public List<PartDefinition> AttachRoot(PartDefinition def)
     {
         var removed = Detach(def.slot);
-        Spawn(def, new Pose(transform.position, transform.rotation), null, KeyOf(def, def.slot, 0));
+        _fit = def.fit;
+        Spawn(def, new Pose(transform.position, transform.rotation), null, KeyOf(def, def.slot, 0), 0);
         return removed;
     }
 
@@ -50,7 +57,7 @@ public class SwordAssembly : MonoBehaviour
         bool found = false;
         foreach (var kv in _entries)
         {
-            var sockets = kv.Value.def.sockets;
+            var sockets = SocketsOf(kv.Value.def);
             if (sockets == null) continue;
             for (int i = 0; i < sockets.Length; i++)
             {
@@ -75,7 +82,7 @@ public class SwordAssembly : MonoBehaviour
         var key = KeyOf(def, hit.host, hit.index);
         var removed = new List<PartDefinition>();
         DetachEntry(key, removed);
-        Spawn(def, AttachMath.Place(hit.pose, def.plug, def.scale), hit.host, key);
+        Spawn(def, AttachMath.Place(hit.pose, def.plug, def.scale), hit.host, key, hit.index);
         return removed;
     }
 
@@ -84,7 +91,7 @@ public class SwordAssembly : MonoBehaviour
     {
         foreach (var kv in _entries)
         {
-            var sockets = kv.Value.def.sockets;
+            var sockets = SocketsOf(kv.Value.def);
             if (sockets == null) continue;
             for (int i = 0; i < sockets.Length; i++)
             {
@@ -122,18 +129,31 @@ public class SwordAssembly : MonoBehaviour
     public bool TryGetSocketPose(PartSlot host, int index, out Pose pose)
     {
         pose = default;
-        if (!_entries.TryGetValue((host, host, 0), out var e) || e.def.sockets == null || index < 0 || index >= e.def.sockets.Length) return false;
+        if (!_entries.TryGetValue((host, host, 0), out var e)) return false;
+        var sockets = SocketsOf(e.def);
+        if (sockets == null || index < 0 || index >= sockets.Length) return false;
         pose = SocketPose(e, index);
         return true;
     }
 
     Pose SocketPose(Entry e, int i)
     {
-        var s = e.def.sockets[i];
+        var s = SocketsOf(e.def)[i];
         return new Pose(e.go.transform.TransformPoint(s.position), e.go.transform.rotation * Quaternion.Euler(s.euler));
     }
 
-    void Spawn(PartDefinition def, Pose pose, PartSlot? host, (PartSlot, PartSlot, int) key)
+    /// <summary>칼날을 제외한 붙은 파츠를 (파츠, 받는 파츠, 소켓 번호)로 채운다.</summary>
+    public void CollectAttachments(List<Attachment> into)
+    {
+        into.Clear();
+        foreach (var e in _entries.Values)
+        {
+            if (e.host == null || !e.go || !_entries.TryGetValue((e.host.Value, e.host.Value, 0), out var h) || !h.go) continue;
+            into.Add(new Attachment { def = e.def, tr = e.go.transform, hostDef = h.def, hostTr = h.go.transform, socket = e.socket });
+        }
+    }
+
+    void Spawn(PartDefinition def, Pose pose, PartSlot? host, (PartSlot, PartSlot, int) key, int socket)
     {
         var go = Instantiate(def.prefab, transform);
         go.name = def.partId;
@@ -142,7 +162,7 @@ public class SwordAssembly : MonoBehaviour
         PartVisuals.SetLayer(go, gameObject.layer);
         PartVisuals.ApplyGloss(go, def);
         if (def.sparkle) go.AddComponent<GemGlint>().Init(def);
-        _entries[key] = new Entry { def = def, go = go, host = host };
+        _entries[key] = new Entry { def = def, go = go, host = host, socket = socket };
         Changed?.Invoke();
     }
 }

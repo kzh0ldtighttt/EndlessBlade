@@ -17,6 +17,12 @@ MonoBehaviour:
   slot: 0
   prefab: {fileID: 8688467083786147558, guid: e2eff71a7ffb7c84e82c57a498e9421b, type: 3}
   scale: {x: 1.4, y: 1.4, z: 0.3}
+  attachSound: 0
+  tint: {r: 0.78, g: 0.9, b: 1, a: 1}
+  sparkle: 0
+  sparkleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
+  metallic: 0.1
+  roughness: 0.65
   plug:
     id: 
     position: {x: 0, y: 0, z: 0}
@@ -34,7 +40,7 @@ MonoBehaviour:
     euler: {x: 0, y: 0, z: 0}
     radius: 0.12
     accepts: 2
-  tint: {r: 0.78, g: 0.9, b: 1, a: 1}
+  fit: {fileID: 0}
   baseStats:
     attack: 0
     weight: 0

@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.11.0 — 2026-12-11
+
+### 추가
+- TitleScene 검이 제단 위에 뜬 채로 위아래로만 천천히 움직임: `Title Sword/Sword Hover`(빈 오브젝트, legacy Animation) + TitleSwordHoverLoop.anim(4초 반복, y 0~+0.08). 칼끝이 제단에 박히지 않게 아래로는 내려가지 않음. `Title Sword`·`TitleSword_Full` Transform은 클립이 건드리지 않음
+- 하단 "Touch To Start" 문구: 프리팹 Prefabs/UI/TouchToStart.prefab(Title Canvas 아래, 앵커 y 0.07~0.12, CormorantGaramond 자동 축소 24~56) + TitleTouchBlinkLoop.anim(2.8초 주기, CanvasGroup 투명도 1↔0.25). 터치 시 동작은 아직 없음
+- Left/Right Lantern Light 밝기가 느리게 오르내림: LightPulse(Scripts/Runtime/Title) — 인스펙터 Intensity를 최대로 minScale(0.55)배까지, 주기 왼쪽 3.0초·오른쪽 3.7초(phase 0.4)로 어긋나게. 플레이 중에만 동작
+
+### 변경
+- 타이틀 글자 강조: Endless Blade(흰 글자)에 얇은 검은 Outline(2px, 알파 0.85) 추가. 기존 옅은 Shadow 유지
+- 사용자 디테일 수정 저장(TitleScene: 이전 제단 3개·Gothic Arch 2개 삭제 등)
+
 ## 0.10.2 — 2026-12-11
 
 ### 수정

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.0 — 2026-12-11
+
+### 추가
+- 3D 모델 형식 제한(FBX/GLB만, USD/USDZ 금지): Claude Code PreToolUse hook(`~/.claude/hooks/block-3d-format.ps1`, `.claude/settings.local.json`)이 VARCO 다운로드 exportType·Unity 모델 가져오기·블렌더 MCP·셸 다운로드에서 비허용 형식을 차단. Unity는 UsdzImportBlocker(AssetPostprocessor)가 Assets에 들어온 .usd/.usdz를 에러 로그 후 휴지통으로 이동
+
 ## 0.9.1 — 2026-12-11
 
 ### 수정

@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.10.2 — 2026-12-11
+
+### 수정
+- TitleScene 첫 플레이 때 Orbit Comet의 금색 꼬리가 씬 위치에서 궤도 시작점으로 그어지던 현상(약 1.37 길이 직선): 혜성의 씬 위치를 궤도 클립 시작점(1.17, 2.53, -0.06)으로 맞춤
+- Orbit Comet을 빈 부모 `Orbit Comet Root`로 감쌈: 부모를 옮기면 궤도 전체가 함께 이동(혜성 좌표는 TitleOrbitFastLoop 클립이 정하므로 혜성 자체는 인스펙터로 못 옮김)
+
+## 0.10.1 — 2026-12-11
+
+### 수정
+- TitleScene에서 TitleHall_Near 등을 인스펙터로 옮겨도 플레이하면 원래 좌표로 돌아가던 문제: `Title Motion`의 TitleAtmosphereLoop 애니메이션 클립이 값이 변하지 않는 위치 커브로 7개 오브젝트(TitleHall_Near/Mid/Far, Blue Haze Upper/Lower, Amber Bounce, Warm Moving Reflection)를 고정하고 있었음 → 해당 커브 삭제. 돌 조각(Stone 1~6) 부유 움직임은 유지
+
 ## 0.10.0 — 2026-12-11
 
 ### 추가

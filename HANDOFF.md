@@ -2,7 +2,7 @@
 
 > 이전 누적 기록(폐기된 2D 무대·RenderTexture 방식 포함)은 git 첫 커밋(acdb900)의 HANDOFF.md에 있다. 작업 요약은 CHANGELOG.md.
 
-## 현재 상태 (2026-12-11, v0.9.1)
+## 현재 상태 (2026-12-11, v0.10.2)
 - 외부 패키지(Hovl Studio·MagicMandalaVFX·Vefects)는 `Assets/ThirdParty/` 아래(v0.9.1, GUID 유지 이동). 새 에셋 스토어 패키지도 여기로. VfxCatalog.cs에 경로 하드코딩 — 옮기면 같이 수정.
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: Assets/_Project/Scenes/SampleScene.unity
 - git: GitHub private **kzh0ldtighttt/EndlessBlade**. main = 초기 설정, **dev = 작업 브랜치**(작업은 dev에 커밋/푸시). GitHub 자격 증명은 kzh0ldtighttt 하나만 남김.
@@ -39,6 +39,8 @@
 - **부착 이펙트(v0.5.1, 현재)**: AttachFx 슬롯 = AttachBurst_Metal_Hovl2 / AttachBurst_Gem_Hovl2. 원본 = `Assets/ThirdParty/Hovl Studio/Magic effects pack/Prefabs/Hits and explosions/Holy hit.prefab` 복제(ShockWave 원형 충격파 제거 — 링처럼 보임). 구성: 루트 십자 반짝임(0.3초) + Glow(0.1초, 크기 1) + Flash 길쭉한 섬광(0.1초, 크기 0.28) + Sparks 길쭉한 불티(0.3초). 루트 스케일 0.15. 보석판은 전부 흰색, **GemTintTargets** 컴포넌트에 지정한 파티클(루트 십자·Sparks)에만 보석 색을 곱함 → 중심 섬광은 빨간 보석에서도 흰색. 크기·색·밝기·수명은 각 프리팹 Particle System 인스펙터에서 조절. 검증(입력 시뮬레이션): 가드·손잡이·보라/빨강 보석 앞뒤 장착 각 1회 Placed·해당 이펙트만 재생, 취소 2건은 Placed/이펙트 없음. 비교 캡처 Temp/fxcand/cmp3_*.png(v0.4/v0.5.0/v2 행), cmp_v3.png(최종 직전). 테스트 주의: asm.AutoAttach는 인벤토리에서 빼지 않으므로 테스트에서 쓰면 ResetAll 때 인벤토리 칸이 꼬인다(Inventory.Take 후 붙일 것).
 - 비교용 이전 프리팹: AttachBurst_Metal/Gem(v0.4 직접 제작), AttachBurst_Metal_Hovl/Gem_Hovl(v0.5.0, Sparks flashing 1초) — 슬롯만 바꿔 끼우면 복귀.
 - 타이틀 연출(Mandala·Fire·Trails)은 사용자 지시로 이번 범위에서 제외.
+- **TitleScene 위치 고정 주의(v0.10.1)**: `Title Motion` 오브젝트의 legacy Animation(TitleAtmosphereLoop.anim, 자동 재생·루프)이 자식 오브젝트 Transform 위치를 플레이 중 덮어쓴다. 값이 안 변하는 고정 커브(TitleHall_Near/Mid/Far, Blue Haze Upper/Lower, Amber Bounce, Warm Moving Reflection)는 삭제 → 이 7개는 인스펙터 위치가 그대로 쓰임. **Suspended Fragments/Stone 1~6은 실제로 떠다니는 커브라 여전히 클립이 위치를 정함**(옮기려면 클립 수정). Hall Depth Layers/*Masonry 커브 2개는 대상 오브젝트가 씬에 없는 죽은 바인딩(남겨 둠).
+- **Orbit Comet(v0.10.2)**: 자체 Animation(TitleOrbitFastLoop.anim, 6.4초 루프)이 궤도 좌표를 매 프레임 정함 → 혜성 자체는 인스펙터로 못 옮김. `Title Motion/Orbit Comet Root`(빈 부모)를 옮기면 궤도 전체가 따라감. 혜성의 씬 위치는 **궤도 시작점(1.17, 2.53, -0.06)과 같아야** 첫 프레임에 TrailRenderer(2.87초)가 순간이동 자국(금색 직선)을 남기지 않음 — 클립을 고치면 시작점도 같이 맞출 것. 같은 방식의 다른 애니메이션: Gold Contacts(TitleGoldContactLoop).
 - **부착 이펙트(v0.5.0, Hovl 교체)**: AttachFx 슬롯이 AttachBurst_Metal_Hovl(Hovl "Sparks flashing yellow" 복사본) / AttachBurst_Gem_Hovl("Sparks flashing white" 복사본, 보석 sparkleColor를 곱함)을 가리킨다. 크기 0.78, simulationSpeed 2(원본 2초 → 약 1초), 루프·자동재생 끔. 이전 이펙트(AttachBurst_Metal/Gem)는 남겨 둠 → 슬롯만 바꿔 끼우면 이전/이후 비교·복귀. Hovl 원본은 수정 안 함(머티리얼 34개 URP 변환만). 후보 비교·이전/이후 캡처는 Temp/fxcand(sheet_*, cmp_*). 주의: 캡처는 Unity 창이 앞에 있어야 저장됨(뒤에 있으면 Game 뷰가 안 그려져 무한 대기).
 - 백업 태그 `before-vfx`(10eedd0)에는 사용자가 먼저 가져온 VFX 에셋 4종이 함께 들어 있음 — 사용자 결정으로 그대로 둠.
 - **부착 이펙트(v0.4.2)**: 보라 링(부착 가능 표시)은 사용자 요청으로 삭제(촌스럽다). 장착 효과만 남음 — 결합점에서 카메라 쪽으로 띄워(AttachFx burstLift) 메쉬에 묻히지 않게 함. (Rebuild Attach FX 메뉴는 v0.8.2에서 삭제) 검증 캡처는 Temp/fxcap(before/after2).

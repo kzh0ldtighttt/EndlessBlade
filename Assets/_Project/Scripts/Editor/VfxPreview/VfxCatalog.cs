@@ -26,10 +26,10 @@ public static class VfxCatalog
 {
     static readonly (string title, string folder)[] Packs =
     {
-        ("Magic Effects FREE — Hovl Studio", "Assets/Hovl Studio"),
-        ("Magic Mandala VFX (FREE) — Lotus Studio", "Assets/MagicMandalaVFX"),
-        ("Free Fire VFX - URP — Vefects", "Assets/Vefects/Free Fire VFX URP"),
-        ("Trails VFX - URP — Vefects", "Assets/Vefects/Trails VFX URP"),
+        ("Magic Effects FREE — Hovl Studio", "Assets/ThirdParty/Hovl Studio"),
+        ("Magic Mandala VFX (FREE) — Lotus Studio", "Assets/ThirdParty/MagicMandalaVFX"),
+        ("Free Fire VFX - URP — Vefects", "Assets/ThirdParty/Vefects/Free Fire VFX URP"),
+        ("Trails VFX - URP — Vefects", "Assets/ThirdParty/Vefects/Trails VFX URP"),
     };
 
     public static List<VfxPack> Load()

@@ -2,7 +2,8 @@
 
 > 이전 누적 기록(폐기된 2D 무대·RenderTexture 방식 포함)은 git 첫 커밋(acdb900)의 HANDOFF.md에 있다. 작업 요약은 CHANGELOG.md.
 
-## 현재 상태 (2026-12-10, v0.8.2)
+## 현재 상태 (2026-12-11, v0.9.1)
+- 외부 패키지(Hovl Studio·MagicMandalaVFX·Vefects)는 `Assets/ThirdParty/` 아래(v0.9.1, GUID 유지 이동). 새 에셋 스토어 패키지도 여기로. VfxCatalog.cs에 경로 하드코딩 — 옮기면 같이 수정.
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: Assets/_Project/Scenes/SampleScene.unity
 - git: GitHub private **kzh0ldtighttt/EndlessBlade**. main = 초기 설정, **dev = 작업 브랜치**(작업은 dev에 커밋/푸시). GitHub 자격 증명은 kzh0ldtighttt 하나만 남김.
 
@@ -35,7 +36,7 @@
 - RESET 버튼은 검 재정렬 없이 초기화(ResetView(reframe:false)).
 - **VFX 미리보기 창 v0.6.1**: Scene 뷰 오버레이 "VFX" 버튼(VfxPreviewSceneButton, 오버레이 id endlessblade-vfx-preview)으로 열기/최소화 복원. 떼어 낸 창은 Unity가 최소화 버튼을 꺼 둬서 VfxWindowChrome이 Win32로 WS_MINIMIZEBOX를 켬(Windows 에디터 전용, 창 제목 "VFX 미리보기"로 핸들 탐색 — 제목을 바꾸면 같이 맞출 것). 테스트 주의: EditorWindow.GetWindow는 창을 앞으로 가져와 최소화를 풀어 버림 → 상태 확인은 Resources.FindObjectsOfTypeAll로.
 - **VFX 미리보기 창(v0.6.0)**: 메뉴 EndlessBlade/VFX 미리보기. 에디터 전용(Scripts/Editor/VfxPreview: VfxCatalog 목록·분류 / VfxPreviewStage 미리보기 공간 / VfxTrailRibbon 꼬리 띠 / VfxPreviewWindow 창). PreviewRenderUtility 별도 공간이라 작업 씬·Play 모드와 무관, 원본 에셋 수정 없음. 분류: 버스트만 쓰는 파티클 = 1회(미리보기 인스턴스만 루프 끔), 지속 방출 = 반복, TrailRenderer/Trails 팩 = 궤적(원 궤도 이동). 주의: 미리보기 공간에선 TrailRenderer 굵기가 0으로 계산돼 안 그려짐 → 같은 굵기·색·Tile 텍스처 설정으로 띠 메쉬를 직접 그림(실제 게임과 모양이 다를 수 있음). 카메라 (0,2.2,-9)→(0,1,0) FOV 40 고정, 확대/회전 없음.
-- **부착 이펙트(v0.5.1, 현재)**: AttachFx 슬롯 = AttachBurst_Metal_Hovl2 / AttachBurst_Gem_Hovl2. 원본 = `Assets/Hovl Studio/Magic effects pack/Prefabs/Hits and explosions/Holy hit.prefab` 복제(ShockWave 원형 충격파 제거 — 링처럼 보임). 구성: 루트 십자 반짝임(0.3초) + Glow(0.1초, 크기 1) + Flash 길쭉한 섬광(0.1초, 크기 0.28) + Sparks 길쭉한 불티(0.3초). 루트 스케일 0.15. 보석판은 전부 흰색, **GemTintTargets** 컴포넌트에 지정한 파티클(루트 십자·Sparks)에만 보석 색을 곱함 → 중심 섬광은 빨간 보석에서도 흰색. 크기·색·밝기·수명은 각 프리팹 Particle System 인스펙터에서 조절. 검증(입력 시뮬레이션): 가드·손잡이·보라/빨강 보석 앞뒤 장착 각 1회 Placed·해당 이펙트만 재생, 취소 2건은 Placed/이펙트 없음. 비교 캡처 Temp/fxcand/cmp3_*.png(v0.4/v0.5.0/v2 행), cmp_v3.png(최종 직전). 테스트 주의: asm.AutoAttach는 인벤토리에서 빼지 않으므로 테스트에서 쓰면 ResetAll 때 인벤토리 칸이 꼬인다(Inventory.Take 후 붙일 것).
+- **부착 이펙트(v0.5.1, 현재)**: AttachFx 슬롯 = AttachBurst_Metal_Hovl2 / AttachBurst_Gem_Hovl2. 원본 = `Assets/ThirdParty/Hovl Studio/Magic effects pack/Prefabs/Hits and explosions/Holy hit.prefab` 복제(ShockWave 원형 충격파 제거 — 링처럼 보임). 구성: 루트 십자 반짝임(0.3초) + Glow(0.1초, 크기 1) + Flash 길쭉한 섬광(0.1초, 크기 0.28) + Sparks 길쭉한 불티(0.3초). 루트 스케일 0.15. 보석판은 전부 흰색, **GemTintTargets** 컴포넌트에 지정한 파티클(루트 십자·Sparks)에만 보석 색을 곱함 → 중심 섬광은 빨간 보석에서도 흰색. 크기·색·밝기·수명은 각 프리팹 Particle System 인스펙터에서 조절. 검증(입력 시뮬레이션): 가드·손잡이·보라/빨강 보석 앞뒤 장착 각 1회 Placed·해당 이펙트만 재생, 취소 2건은 Placed/이펙트 없음. 비교 캡처 Temp/fxcand/cmp3_*.png(v0.4/v0.5.0/v2 행), cmp_v3.png(최종 직전). 테스트 주의: asm.AutoAttach는 인벤토리에서 빼지 않으므로 테스트에서 쓰면 ResetAll 때 인벤토리 칸이 꼬인다(Inventory.Take 후 붙일 것).
 - 비교용 이전 프리팹: AttachBurst_Metal/Gem(v0.4 직접 제작), AttachBurst_Metal_Hovl/Gem_Hovl(v0.5.0, Sparks flashing 1초) — 슬롯만 바꿔 끼우면 복귀.
 - 타이틀 연출(Mandala·Fire·Trails)은 사용자 지시로 이번 범위에서 제외.
 - **부착 이펙트(v0.5.0, Hovl 교체)**: AttachFx 슬롯이 AttachBurst_Metal_Hovl(Hovl "Sparks flashing yellow" 복사본) / AttachBurst_Gem_Hovl("Sparks flashing white" 복사본, 보석 sparkleColor를 곱함)을 가리킨다. 크기 0.78, simulationSpeed 2(원본 2초 → 약 1초), 루프·자동재생 끔. 이전 이펙트(AttachBurst_Metal/Gem)는 남겨 둠 → 슬롯만 바꿔 끼우면 이전/이후 비교·복귀. Hovl 원본은 수정 안 함(머티리얼 34개 URP 변환만). 후보 비교·이전/이후 캡처는 Temp/fxcand(sheet_*, cmp_*). 주의: 캡처는 Unity 창이 앞에 있어야 저장됨(뒤에 있으면 Game 뷰가 안 그려져 무한 대기).

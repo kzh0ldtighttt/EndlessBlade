@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.9.1 — 2026-12-11
+
+### 수정
+- 외부 VFX 패키지(Hovl Studio·MagicMandalaVFX·Vefects)를 Assets 루트에서 `Assets/ThirdParty/`로 이동(AssetDatabase.MoveAsset, GUID 유지 — 부착 이펙트 프리팹 참조 정상). VFX 미리보기 VfxCatalog 경로 갱신
+
 ## 0.9.0 — 2026-12-10
 
 ### 추가

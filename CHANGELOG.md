@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.13.2 — 2026-12-11
+
+### 변경
+- TitleScene 제목을 글자(Text + Outline + Shadow)에서 로고 이미지로 교체: `Endless Blade Logo`(Image, Art/UI/EndlessBladeTitleLogo.png, 비율 유지, 앵커 x 0.124~0.876 · y 0.745~0.905)
+- TitleScene: TitleAltar_ConceptCutout 프리팹 인스턴스의 자식 오브젝트 하나를 활성화
+- Hovl Studio 머티리얼 17개 저장값 갱신: 셰이더 설정(_Surface = Transparent)과 어긋나 있던 RenderType·렌더 큐·ZWrite 저장값을 Unity가 Transparent 기준(큐 3000, ZWrite 0)으로 다시 저장
+
 ## 0.13.1 — 2026-12-11
 
 ### 수정

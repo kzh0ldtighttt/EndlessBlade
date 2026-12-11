@@ -2,10 +2,15 @@
 
 > 이전 누적 기록(폐기된 2D 무대·RenderTexture 방식 포함)은 git 첫 커밋(acdb900)의 HANDOFF.md에 있다. 작업 요약은 CHANGELOG.md.
 
-## 현재 상태 (2026-12-11, v0.13.2)
+## 현재 상태 (2026-12-11, v0.15.0)
 - 외부 패키지(Hovl Studio·MagicMandalaVFX·Vefects)는 `Assets/ThirdParty/` 아래(v0.9.1, GUID 유지 이동). 새 에셋 스토어 패키지도 여기로. VfxCatalog.cs에 경로 하드코딩 — 옮기면 같이 수정.
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(시작) → CustomizeScene(구 SampleScene, v0.12.0에서 이름 변경, GUID 유지). 빌드 목록 Title(0)·Customize(1)
 - git: GitHub private **kzh0ldtighttt/EndlessBlade**. main = 초기 설정, **dev = 작업 브랜치**(작업은 dev에 커밋/푸시). GitHub 자격 증명은 kzh0ldtighttt 하나만 남김.
+- **터치 효과(v0.14.0)**: 누른 자리(마우스 클릭·손가락마다)에 반투명 흰 링이 퍼지며 사라짐. Prefabs/UI/TouchRipple.prefab(Overlay Canvas 정렬 1001 — ScreenFader 1000 위, Canvas Scaler 1080x1920 폭 기준) + Scripts/Runtime/Common/TouchRipple.cs. 두 씬에 하나씩 배치(씬 전환 시 유지 안 함 — 전환 중엔 페이드가 덮음). 링 모양·색·시작 투명도(0.275, v0.15.0에서 절반으로) = 자식 `Ring` Image(비활성 템플릿, 켜서 미리보기 가능 — 플레이 시 자동으로 꺼짐), 크기 40→160·시간 0.35초·풀 8개 = TouchRipple 인스펙터. 이미지 = Art/UI/Sprites/touch_ripple.png(Hovl Circle2.png 밝기를 알파로 바꾼 흰색 사본, v0.15.0에서 빛 띠를 반지름 방향으로 절반 압축해 링 폭 50% — 원본 최대 밝기 반지름 94.5/127.5 기준. Hovl 원본은 그대로). 터치와 마우스가 같이 들어오는 기기는 터치만 사용.
+- **커서 크기 결정(v0.14.0 질의응답)**: 하드웨어 커서 유지(사용자 선택). Unity+Windows 하드웨어 커서는 약 32px(×화면 배율) 상한이라 키울 수 없음(Unity 이슈 트래커). 줄이기만 투명 여백 방식으로 가능. 창 크기 비례·LoL식 크기 슬라이더가 필요해지면 UI 이미지 커서(게임이 그림, 약 1프레임 지연)로 바꿔야 함 — 다시 묻지 말고 이 기록부터 볼 것.
+- **Ok → TestScene (v0.15.0)**: CustomizeScene 하단 보라 버튼 위 `Btn_Ok`(RESET 복제: 투명 버튼 + Label "Ok", OkButton). 칼날·가드·손잡이가 붙어야 눌림(OkButton.required, 그 전엔 글자 알파 ×0.35). 누르면 `CustomizeExit`(씬 루트): SwordLoadout.Current에 조립 정보 저장 → MainCanvas GraphicRaycaster·PartPlacementController 끔 → SwordPreviewView.FloorFollows=false(바닥이 검을 안 따라감) → SlideAway 6개 재생(Bg_Top·Top_SwordInfo 위로 200 / Bg_Bottom·Bottom_Parts·Inventory 아래로 650, 0.45~0.5초 / FloorGroup 아래로 3, 0.6초) → 0.15초 뒤 ScreenFader 프리팹으로 TestScene(0.5초 어두워짐·0.5초 밝아짐). 거리·시간은 각 SlideAway 인스펙터.
+- **배경 3분할(v0.15.0)**: ui_assembly_bg_hole.png는 이제 Sprite **Multiple**(Bg_Bottom 0~30% / Bg_Mid 30~94% / Bg_Top 94~100%). Background 오브젝트는 Image 없이 AspectRatioFitter만 남고, 자식 Bg_Top/Bg_Mid/Bg_Bottom Image가 각 띠를 그림(위아래 UI를 따로 밀어내기 위해). 상단 뒤로 화살표·하단 칸 테두리·RESET/보라 버튼 그림은 모두 이 이미지 속 그림이고, 실제 버튼은 그 위 투명 오브젝트.
+- **TestScene(v0.15.0, 빌드 목록 2)**: Main Camera(FOV 60, y 1.6) → Grip(SwordSwing, 손잡이=회전 중심) → Sword(SwordAssembly + HeldSword). HeldSword는 SwordLoadout.Current(없으면 fallbackParts BladeA·GuardA·HandleA — 이 씬을 바로 실행할 때)로 같은 소켓에 다시 조립, 길이 0.9로 맞추고 손잡이 중앙을 Grip 원점에. 조작(SwordSwing): 25px 넘게 끌면 스와이프 = 손잡이가 손가락 경로(손잡이 깊이 평면)를 따라가고 검은 움직임 방향으로 기울어 휘둘러짐(lean 1.6, fullLeanSpeed 2), 0.3초 안에 떼면 탭 = 손잡이가 누른 곳으로 가며 thrustBladeDir(0,0.35,1) 방향으로 0.7 뻗었다 돌아옴(0.4초, 앞 30%에 뻗음). 손을 떼면 기본 자세로: restPosition (-0.136,-0.42,0.9), restBladeDir (0.7,0.75,1) = 화면에서 "/" 기울기(수직에서 35°), **칼끝이 화면 가로 75%(왼쪽:오른쪽 3:1)·세로 48%** (사용자 지시). 이 값은 1080x1920·BladeA·HeldSword.length 0.9 기준으로 칼날 메쉬 끝 정점을 투영해 푼 값 — 화면 비율·칼날·길이가 바뀌면 칼끝 위치가 어긋나므로 다시 계산할 것. 검 자세 = 칼날 축 회전 **rollAngle 85°**(사용자 지시. 0 = 검 면이 화면을 향함, 90 = 날이 위·검 면이 옆 — 오른손으로 쥔 자세). 날을 움직임 방향으로 돌리는 방식은 위아래 스와이프에서 검이 갑자기 돌아서 뺌. 날이 위인 자세로 찌르면 뒤에서 일직선으로 보여 검이 작게 보임(조정 후보: thrustBladeDir를 더 위로, thrustDistance 줄이기). 찌르기를 시선 방향 그대로 하면 손잡이 끝만 보여서 칼날 방향을 약간 위로 둠. 바닥 없음(사용자 요청으로 PH_Floor 삭제, 배경은 카메라 단색). 이펙트·타격 대상·돌아가기 없음. 계산은 Core/SwingMath(Orient·BladeDir·Thrust).
 
 ### 스크립트 폴더 규칙 (v0.13.0, 사용자 지시)
 - 인스펙터로 조절하는 컴포넌트(MonoBehaviour)는 **Scripts/Runtime/<씬 이름>/<기능>/**: TitleScene(LightPulse·TitleStart), CustomizeScene/{Parts,Preview,Stage,UI}. 두 씬 이상이 쓰면 **Runtime/Common**(CursorController·ScreenFader). 인스펙터 없는 순수 코드·ScriptableObject 정의는 **Runtime/Core**. 새 스크립트도 이 규칙으로 넣을 것.
@@ -24,7 +29,7 @@
 - 바닥 재질: 텍스처 없이 짙은 남색(0.072,0.081,0.125), Smoothness 0.12. 바닥 문양은 StageGlow `_SurfaceLift`(0.02)로 바닥 위로 살짝 띄워 겹침 방지. 뒷벽 문양은 더 옅게(알파 0.09).
 - 안개 농도: Stage의 StageFogControl.density (0~2, 기본 0.45).
 - 그림자: **일시 제거**(Directional Light shadows=None). 다시 켜려면 Soft.
-- 배경: ui_assembly_bg_hole.png(스테이지 영역만 구멍) — Sprite(Single)로 임포트돼야 함.
+- 배경: ui_assembly_bg_hole.png(스테이지 영역만 구멍) — v0.15.0부터 Sprite Multiple 3분할(위 Ok → TestScene 항목 참고). Setup Stage 3D를 Stage 없는 새 씬에서 돌리면 Background Image·Single 임포트를 전제하므로 다시 맞춰야 함(기존 Stage가 있으면 해당 코드는 안 돎).
 
 ### 검 조작 (Center_Preview의 SwordPreviewView / PreviewInputHandler)
 - **검 기본 위치·자세 = SwordPreviewRig/SwordAnchor의 Transform**(v0.3.0). 편집 모드에서 조립된 검 미리보기가 보이니 Scene에서 이동/회전 도구로 맞추면 된다(미리보기는 저장 안 됨, DontSave). 축 회전·줌은 이 자세 위에 적용. anchor를 비우면 아래 initialPosition·코드 기본 자세로 동작.
@@ -70,6 +75,7 @@
 - 모델 폴더(v0.7.2): 타이틀용 VARCO 모델 9개는 Art/Models/Title(칼 파츠 아님 — 블레이드 에디터에 불러오면 안 됨). 칼 파츠 VARCO 결과는 사용자가 전용 플로우로 정리해 줄 예정(list_flow_sessions에 보이는 플로우 중 칼 파츠 3D는 e319ee0d의 A 세트 4개뿐). Data/Parts/BladeB.asset은 타이틀 칼날을 가리키는 잘못 생성된 정의 → 사용자에게 삭제 요청(MCP DeleteAsset 차단). 빈 폴더 Sword/Pommel, Sword/Reference, Props 남음.
 - (이전) 모델 폴더(v0.7.1): Art/Models/Sword/{Blade,Guard,Handle,Pommel,Ornament,Reference}, 소품은 Art/Models/Props. 칸에 Sword/Blade 폴더 glb를 넣으면 정의 자동 생성(BladeB.asset 생성됨, 소켓은 BladeA 복사라 위치는 블레이드 에디터로 맞춰야 함). 가드B·핸들B·폼멜·OrnamentB는 정의 없음(인벤토리에 없음).
 - 블레이드 에디터: 사용자가 실제로 불러오기→수정→저장 흐름 확인. 남은 정리: 테스트로 생긴 빈 `Data/Parts/BladeFits/BladeA_Fit.asset`(연결 해제됨, hosts 비움) 삭제 — MCP 안전검사로 자동 삭제가 막혀 남음. 보석을 핸들에 종속할지 결정. 칼날별 fit이 생기면 Blade Socket Editor 수정은 그 칼날에 반영 안 됨(fit 우선).
+00. (v0.15.0) TestScene 손맛 조정: 사용자가 직접 휘둘러 본 뒤 lean·followSharpness·thrustBladeDir·thrustDistance·검 길이(HeldSword.length)·기본 자세 피드백 반영. 요청 시 칼날 궤적 이펙트(Hovl trail), 커스터마이즈로 돌아가기, 타격 대상(PH_) 추가
 0. Codex가 고친 v0.2.0 변경(바닥 따라오기, 가까운 면 회전, 보석 앞/뒤 소켓)은 Claude가 Unity에서 직접 확인하지 않음 → 플레이로 확인
 1. 실제 입력 검증(마우스·터치 실기기): 이동/더블 탭/드래그 후 오인식, 파츠 부착 전체 흐름
 2. 가드가 있을 때 핸들 위치(가드 중앙에 닿음) 시각 확인
@@ -91,4 +97,6 @@
 - PrefabUtility.SaveAsPrefabAssetAndConnect의 반환값은 **프리팹 에셋**이다(씬 인스턴스 아님). 씬 참조에 넣으면 "Coroutine couldn't be started ... inactive" 에러 → 씬 오브젝트를 다시 찾아 연결할 것(v0.12.0 ScreenFader 연결 실수).
 - 씬 로딩 직후 첫 프레임은 unscaledDeltaTime이 0.3초 이상 → 시간 누적 페이드가 한 번에 건너뜀. ScreenFader는 한 프레임 최대 1/30초로 제한.
 - 입력 시뮬레이션: InputSystem.QueueStateEvent(Mouse.current, new MouseState{buttons=1}) 후 잠시 뒤 buttons=0. 프레임별 값 기록은 Application.onBeforeRender에 콜백 등록(AppDomain SetData로 보관, 끝나면 해제).
+- **입력 시뮬레이션은 Unity 창이 비활성이면 안 먹힘**(v0.14.0): QueueStateEvent로 넣은 마우스 위치는 반영되지만 버튼 누름은 게임 Update에 안 들어옴(editorInputBehaviorInPlayMode·backgroundBehavior를 잠시 바꿔도 동일). 효과 확인은 리플렉션으로 내부 메서드(TouchRipple.Spawn 등)를 직접 호출하거나, 사용자가 직접 클릭해 확인.
+- **사용자가 Game 창을 조작 중이면 캡처 검증에 실제 입력이 섞임**(v0.15.0 TestScene 캡처 2장 무효). 화면에 모르는 터치 링이 보이면 그 캡처는 판정 제외, 계산 함수 직접 검사나 다음 기회로.
 - 플레이 중 코드 수정은 적용 안 됨. MCP 리프레시 중 Unity가 잠시 끊기면(No Unity Editor instances) 기다렸다 재시도.

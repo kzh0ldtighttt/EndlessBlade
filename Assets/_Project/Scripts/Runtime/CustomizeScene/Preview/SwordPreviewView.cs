@@ -32,6 +32,8 @@ public class SwordPreviewView : MonoBehaviour
     [SerializeField] float zoomInLimitZ = -7f;
     float BaseDistance => Mathf.Max(0.1f, CameraToPivot + Home.z);   // 초기 위치에서의 카메라~검 거리
     float _radius = 1f;
+    /// <summary>false면 바닥이 검의 이동·줌을 더 이상 따라가지 않는다(Ok 뒤 바닥을 따로 내릴 때).</summary>
+    public bool FloorFollows { get; set; } = true;
 
     StageRig _stage;
 
@@ -87,7 +89,7 @@ public class SwordPreviewView : MonoBehaviour
         // 같은 프레임의 이동 및 줌 오프셋으로 바닥을 옮긴다.
         var home = Home;
         pivot.localPosition = new Vector3(Orbit.Pan.x, Orbit.Pan.y, home.z + BaseDistance * (1f / Orbit.Zoom - 1f));
-        if (_stage && _stage.isActiveAndEnabled)
+        if (FloorFollows && _stage && _stage.isActiveAndEnabled)
             _stage.FollowFloor(pivot.parent.TransformVector(pivot.localPosition - home));
     }
 }

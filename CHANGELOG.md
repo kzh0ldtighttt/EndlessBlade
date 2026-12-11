@@ -5,7 +5,7 @@
 ### 추가
 - 커스터마이즈 Ok 버튼: 하단 보라 버튼에 "Ok" 글자. 칼날·가드·손잡이가 모두 붙어야 눌림(그 전엔 글자가 흐림). OkButton(Scripts/Runtime/CustomizeScene/UI)
 - Ok를 누르면 조작이 잠기고, 바닥이 검에서 풀려 아래로 내려가며, 상단 UI는 위로·인벤토리 등 하단 UI는 아래로 밀려나 사라진 뒤 페이드로 TestScene 전환. CustomizeExit·SlideAway(Scripts/Runtime/CustomizeScene/Exit, 거리·시간 인스펙터), SwordPreviewView.FloorFollows
-- TestScene(빌드 목록 3번째): 커스터마이즈에서 조립한 검(보석 포함)을 같은 소켓에 다시 조립해 1인칭으로 화면 가운데 아래에 쥠. 스와이프 = 손잡이가 손가락 경로를 따라가며 그 점을 축으로 움직임 방향으로 휘두름, 탭 = 손잡이가 누른 곳으로 가며 칼날 방향으로 찌르고 복귀. SwordLoadout·SwingMath(Core), HeldSword·SwordSwing(Scripts/Runtime/TestScene/Sword). 이 씬을 바로 실행하면 기본 파츠(BladeA·GuardA·HandleA)로 조립. 검은 화면에서 "/" 방향으로 기울고 칼끝이 화면 가로 75%(왼쪽:오른쪽 3:1) 지점, 칼날 축 회전 85°(SwordSwing.rollAngle — 0 = 검 면이 화면, 90 = 날이 위), 바닥 없음
+- TestScene(빌드 목록 3번째): 커스터마이즈에서 조립한 검(보석 포함)을 같은 소켓에 다시 조립해 1인칭으로 쥠. 스와이프 = 칼날 2/3 지점이 손가락 경로를 지나며 움직임 방향으로 휘두름, 탭 = 칼날 2/3 지점이 누른 곳으로 가며 칼날 방향으로 찌르고 복귀. 기본 자세는 SwordRestPose(손잡이 화면 위치 75%·10%, 화면 기울기 30°, 회전 95°) — 인스펙터 값을 바꾸면 에디터에서 바로 반영, 씬에 기본 검 미리 배치. SwordLoadout·SwingMath(Core), HeldSword·SwordSwing·SwordRestPose(Scripts/Runtime/TestScene/Sword). 이 씬을 바로 실행하면 기본 파츠(BladeA·GuardA·HandleA)로 조립, 바닥 없음
 
 ### 변경
 - 터치 효과 링: 투명도 50% 낮춤(0.55 → 0.275), 링 폭 50% 얇게(touch_ripple.png 다시 생성)

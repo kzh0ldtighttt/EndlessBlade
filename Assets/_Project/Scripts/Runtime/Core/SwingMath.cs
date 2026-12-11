@@ -23,6 +23,15 @@ public static class SwingMath
     }
 
     /// <summary>찌르기 진행도(0~1) → 뻗은 정도(0→1→0). 앞쪽 peak 구간에 빠르게 뻗고 나머지 동안 부드럽게 돌아온다.</summary>
+    /// <summary>카메라 로컬 grip에서 시작해 화면에 tilt도(세로 기준, + = 칼끝이 오른쪽 "/") 기울어 보이는 칼날 방향. lift = 칼끝을 정면에서 위로 든 각도.
+    /// 화면 픽셀은 가로·세로 배율이 같아서, 투영한 칼날 선의 화면 방향은 (dx·gz − gx·dz, dy·gz − gy·dz)에 비례한다(dz = 1).</summary>
+    public static Vector3 ScreenTiltDir(Vector3 grip, float tilt, float lift)
+    {
+        float dy = Mathf.Tan(lift * Mathf.Deg2Rad);
+        float dx = (Mathf.Tan(tilt * Mathf.Deg2Rad) * (dy * grip.z - grip.y) + grip.x) / Mathf.Max(1e-4f, grip.z);
+        return new Vector3(dx, dy, 1f).normalized;
+    }
+
     public static float Thrust(float t, float peak = 0.3f)
     {
         t = Mathf.Clamp01(t);

@@ -1,19 +1,16 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>1인칭 검 조작(이 오브젝트 = 손잡이, 카메라의 자식).
-/// 스와이프: 손잡이가 손가락 경로를 따라가고, 검은 손잡이를 축으로 움직이는 방향으로 기울며 휘둘러진다.
-/// 탭: 손잡이가 누른 곳으로 가며 그 방향으로 찌르고 돌아온다. 손을 떼면 기본 자세로 돌아온다.</summary>
+/// <summary>1인칭 검 조작(이 오브젝트 = 손잡이, 카메라의 자식). 기본 자세는 SwordRestPose.
+/// 스와이프: 칼날 위 한 점(bladePoint)이 손가락 경로를 지나고, 검은 움직이는 방향으로 기울며 휘둘러진다.
+/// 탭: 그 점이 누른 곳으로 가며 찌르고 돌아온다. 손을 떼면 기본 자세로 돌아온다.</summary>
+[RequireComponent(typeof(SwordRestPose))]
 public class SwordSwing : MonoBehaviour
 {
     [SerializeField] Camera cam;
-    [Header("기본 자세 (카메라 로컬)")]
-    [Tooltip("손잡이 위치. 기본값은 1080x1920에서 칼끝이 화면 가로 75%(왼쪽:오른쪽 3:1)에 오도록 계산한 값")]
-    [SerializeField] Vector3 restPosition = new Vector3(-0.136f, -0.42f, 0.9f);
-    [Tooltip("칼끝 방향. x가 클수록 화면에서 / 로 더 눕는다")]
-    [SerializeField] Vector3 restBladeDir = new Vector3(0.7f, 0.75f, 1f);
-    [Tooltip("칼날 축 기준 회전(도). 0 = 검 면이 화면을 향함, 90 = 날이 위(검 면은 옆)")]
-    [SerializeField, Range(-180f, 180f)] float rollAngle = 85f;
+    [SerializeField] HeldSword sword;
+    [Tooltip("손가락 경로를 지나는 칼날 위 지점 (0 = 칼날 시작(가드 쪽), 1 = 칼끝)")]
+    [SerializeField, Range(0f, 1f)] float bladePoint = 2f / 3f;
     [Header("입력")]
     [Tooltip("이만큼(px) 움직이면 스와이프, 그 전에 떼면 탭")]
     [SerializeField] float dragThreshold = 25f;
@@ -39,13 +36,15 @@ public class SwordSwing : MonoBehaviour
     Mode _mode;
     Vector2 _pressPos;
     float _pressTime, _thrustT;
-    Vector3 _target, _vel, _thrustFrom, _thrustPoint, _thrustDir;   // 찌르기: 출발점, 손잡이가 갈 곳(누른 곳), 뻗는 방향
+    Vector3 _target, _vel, _thrustFrom, _thrustPoint, _thrustDir;   // 찌르기: 출발점, 손잡이가 갈 곳, 뻗는 방향
+    Vector3 _offset, _point;   // 손잡이 → 칼날 지점(손잡이 로컬), 휘두르는 중 칼날 지점 위치(카메라 로컬)
     Quaternion _thrustFromRot, _thrustRot;
+    SwordRestPose _rest;
 
     void Start()
     {
-        transform.localPosition = restPosition;
-        transform.localRotation = SwingMath.Orient(restBladeDir.normalized, rollAngle);
+        _rest = GetComponent<SwordRestPose>();
+        _rest.Apply();
     }
 
     void Update()
@@ -67,12 +66,18 @@ public class SwordSwing : MonoBehaviour
         _mode = Mode.Pending;
         _pressPos = screen;
         _pressTime = Time.unscaledTime;
+        _offset = sword ? sword.BladePoint(bladePoint) : Vector3.zero;
     }
 
     public void Drag(Vector2 screen)
     {
-        if (_mode == Mode.Pending && (screen - _pressPos).sqrMagnitude > dragThreshold * dragThreshold) _mode = Mode.Swing;
-        if (_mode == Mode.Swing) _target = ToGripPlane(screen);
+        if (_mode == Mode.Pending && (screen - _pressPos).sqrMagnitude > dragThreshold * dragThreshold)
+        {
+            _mode = Mode.Swing;
+            _point = transform.localPosition + transform.localRotation * _offset;
+            _vel = Vector3.zero;
+        }
+        if (_mode == Mode.Swing) _target = ToFingerPlane(screen);
     }
 
     public void Release()
@@ -87,9 +92,9 @@ public class SwordSwing : MonoBehaviour
         _thrustT = 0f;
         _thrustFrom = transform.localPosition;
         _thrustFromRot = transform.localRotation;
-        _thrustPoint = ToGripPlane(screen);
-        _thrustDir = thrustBladeDir.normalized;   // 손잡이는 누른 곳으로, 검은 칼날 방향으로 뻗는다
-        _thrustRot = SwingMath.Orient(_thrustDir, rollAngle);
+        _thrustDir = thrustBladeDir.normalized;   // 칼날 지점은 누른 곳으로, 검은 칼날 방향으로 뻗는다
+        _thrustRot = SwingMath.Orient(_thrustDir, _rest.Roll);
+        _thrustPoint = ToFingerPlane(screen) - _thrustRot * _offset;
         _vel = Vector3.zero;
     }
 
@@ -105,22 +110,30 @@ public class SwordSwing : MonoBehaviour
             return;
         }
         bool swinging = _mode == Mode.Swing;
-        var prev = transform.localPosition;
-        var pos = Vector3.Lerp(prev, swinging ? _target : restPosition, 1f - Mathf.Exp(-(swinging ? followSharpness : returnSharpness) * dt));
-        if (dt > 0f) _vel = Vector3.Lerp(_vel, (pos - prev) / dt, 1f - Mathf.Exp(-rotateSharpness * dt));
-        transform.localPosition = pos;
+        if (swinging)
+        {
+            // 기울기는 칼날 지점(손가락)의 속도로 정한다. 손잡이 속도로 정하면 기울기↔손잡이 위치가 서로 키워 검이 날아간다.
+            var prev = _point;
+            _point = Vector3.Lerp(_point, _target, 1f - Mathf.Exp(-followSharpness * dt));
+            if (dt > 0f) _vel = Vector3.Lerp(_vel, (_point - prev) / dt, 1f - Mathf.Exp(-rotateSharpness * dt));
+        }
         // 휘두르는 중에만 움직임 방향으로 기울인다(손을 뗀 뒤 돌아올 때는 기울이지 않고 기본 자세로).
-        var dir = swinging ? SwingMath.BladeDir(restBladeDir, _vel, lean, fullLeanSpeed) : restBladeDir.normalized;
-        var want = SwingMath.Orient(dir, rollAngle);
-        transform.localRotation = Quaternion.Slerp(transform.localRotation, want, 1f - Mathf.Exp(-rotateSharpness * dt));
+        var restDir = _rest.BladeDir;
+        var dir = swinging ? SwingMath.BladeDir(restDir, _vel, lean, fullLeanSpeed) : restDir;
+        var rot = Quaternion.Slerp(transform.localRotation, SwingMath.Orient(dir, _rest.Roll), 1f - Mathf.Exp(-rotateSharpness * dt));
+        transform.localRotation = rot;
+        transform.localPosition = swinging
+            ? _point - rot * _offset   // 칼날 지점이 손가락 경로 위에 오도록 손잡이를 놓는다
+            : Vector3.Lerp(transform.localPosition, _rest.Position, 1f - Mathf.Exp(-returnSharpness * dt));
     }
 
-    // 화면 좌표 → 손잡이 기본 깊이(카메라 로컬 z) 평면 위의 점
-    Vector3 ToGripPlane(Vector2 screen)
+    // 화면 좌표 → 기본 자세에서 칼날 지점이 있는 깊이(카메라 로컬 z) 평면 위의 점
+    Vector3 ToFingerPlane(Vector2 screen)
     {
+        float z = _rest.Position.z + (_rest.Rotation * _offset).z;
         var ray = cam.ScreenPointToRay(screen);
         var o = cam.transform.InverseTransformPoint(ray.origin);
         var d = cam.transform.InverseTransformDirection(ray.direction);
-        return o + d * ((restPosition.z - o.z) / Mathf.Max(1e-4f, d.z));
+        return o + d * ((z - o.z) / Mathf.Max(1e-4f, d.z));
     }
 }

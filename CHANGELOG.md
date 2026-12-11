@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 0.13.1 — 2026-12-11
+
+### 수정
+- 커서 크기 조절(CursorController.size) 삭제: 하드웨어 커서(CursorMode.Auto)는 OS가 크기를 정해 size를 바꿔도 화면 크기가 변하지 않았음. 사용자 선택으로 하드웨어 커서 유지 — 64px 원본 이미지를 그대로 사용
+
+## 0.13.0 — 2026-12-11
+
+### 추가
+- 커서 크기 인스펙터 조절: CursorController.size(16~256, 기본 64). 원본 텍스처를 그 크기로 늘리거나 줄인 사본을 커서로 씀. 플레이 중 바꿔도 즉시 반영되고 씬이 바뀌어도 유지. 원본이 64px라 더 키우면 흐려짐
+
+### 변경
+- 레트로 팔레트(TitlePalettePass)를 모든 씬에 적용: TitleScene 전용 조건 삭제 → MainCamera 태그 카메라에 적용. CustomizeScene은 UI까지 그리는 Main Camera(카메라 스택 마지막)라 UI 포함 화면 전체에 적용(사용자 선택). 볼륨(Bloom·피사계 심도)은 씬별 유지
+- 런타임 스크립트 폴더를 씬 기준으로 정리(GUID 유지 이동, 씬·프리팹 연결 끊김 0): Runtime/TitleScene, Runtime/CustomizeScene/{Parts,Preview,Stage,UI}, Runtime/Common(두 씬 공용: CursorController·ScreenFader), Core(인스펙터 없는 순수 코드·데이터 정의 — PartInventory·PartSlide·PartVisuals·OrbitState·PreviewMath 추가)
+
+## 0.12.0 — 2026-12-11
+
+### 추가
+- 타이틀 BGM: TitleScene `Title BGM`(AudioSource, Audio/Bgm/Title.wav 반복·자동 재생, 볼륨 0.8). Title.wav 불러오기를 Streaming(Vorbis 0.7)으로 바꿈(82초 스테레오를 메모리에 통째로 풀지 않음)
+- 터치 시작: 화면 아무 곳이나 누르면(터치·마우스) clang_1 효과음 → 0.3초 뒤 0.7초 동안 화면이 검게 어두워지며 BGM이 줄어듦 → CustomizeScene 로드 → 0.5초 동안 밝아짐. TitleStart(Scripts/Runtime/Title, 시간 값 인스펙터), ScreenFader(Scripts/Runtime/UI, Prefabs/UI/ScreenFader.prefab — 전환 중 씬이 바뀌어도 유지, 끝나면 스스로 삭제)
+
+### 변경
+- 커서를 모든 씬에서 사용: CursorController를 프리팹(Prefabs/UI/CursorController.prefab)으로 만들어 TitleScene·CustomizeScene에 배치. 처음 생긴 하나만 씬이 바뀌어도 유지(DontDestroyOnLoad), 뒤에 생긴 것은 스스로 삭제
+- SampleScene → CustomizeScene 이름 변경(GUID 유지). 빌드 목록 = TitleScene(0), CustomizeScene(1). 에디터 설정 메뉴 7개 파일의 씬 경로 갱신
+
 ## 0.11.0 — 2026-12-11
 
 ### 추가

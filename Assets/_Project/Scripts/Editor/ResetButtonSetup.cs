@@ -9,7 +9,7 @@ public static class ResetButtonSetup
     [MenuItem("EndlessBlade/Setup Reset Button")]
     public static void Run()
     {
-        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/SampleScene.unity");
+        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/CustomizeScene.unity");
         var parent = GameObject.Find("Bottom_Parts").transform;
         var t = parent.Find("Btn_Reset");
         var go = t ? t.gameObject : new GameObject("Btn_Reset", typeof(RectTransform), typeof(Image), typeof(Button));

@@ -22,7 +22,7 @@ public static class ApplyUiMock
         imp.SaveAndReimport();
         var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpritePath);
 
-        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/SampleScene.unity");
+        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/CustomizeScene.unity");
         var bg = GameObject.Find("Background");
         var img = bg.GetComponent<Image>();
         img.sprite = sprite; img.color = Color.white; img.raycastTarget = false;

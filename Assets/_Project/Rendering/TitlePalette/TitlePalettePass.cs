@@ -7,7 +7,6 @@ using UnityEngine.Rendering.RenderGraphModule.Util;
 
 internal sealed class TitlePalettePass : ScriptableRenderPass
 {
-    const string TitleScene = "Assets/_Project/Scenes/TitleScene.unity";
     static TitlePalettePass pass;
     readonly Material material;
     readonly Texture3D palette;
@@ -48,8 +47,8 @@ internal sealed class TitlePalettePass : ScriptableRenderPass
 
     static void Enqueue(ScriptableRenderContext context, Camera camera)
     {
-        if (camera.cameraType != CameraType.Game || camera.gameObject.scene.path != TitleScene ||
-            !camera.CompareTag("MainCamera") || !camera.TryGetComponent<UniversalAdditionalCameraData>(out var cameraData)) return;
+        // 모든 씬 공통: MainCamera 태그 카메라(타이틀=3D 카메라, 커스터마이즈=UI까지 그리는 마지막 카메라)에 적용
+        if (camera.cameraType != CameraType.Game || !camera.CompareTag("MainCamera") || !camera.TryGetComponent<UniversalAdditionalCameraData>(out var cameraData)) return;
         pass ??= new TitlePalettePass();
         cameraData.scriptableRenderer.EnqueuePass(pass);
     }

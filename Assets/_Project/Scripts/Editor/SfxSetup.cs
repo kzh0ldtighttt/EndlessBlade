@@ -8,7 +8,7 @@ public static class SfxSetup
     [MenuItem("EndlessBlade/Setup Sfx")]
     public static void Run()
     {
-        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/SampleScene.unity");
+        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/CustomizeScene.unity");
         var go = GameObject.Find("AttachSound") ?? new GameObject("AttachSound", typeof(AudioSource));
         var s = go.GetComponent<AttachSound>() ?? go.AddComponent<AttachSound>();
         var so = new SerializedObject(s);

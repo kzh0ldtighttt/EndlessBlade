@@ -126,7 +126,7 @@ public static class Stage3DSetup
     static void RunInner()
     {
         // 이미 무대가 있으면 텍스처·재질·카메라·조명·그림자 등 아무 설정도 건드리지 않고 참조만 다시 연결한다.
-        var scene0 = EditorSceneManager.OpenScene("Assets/_Project/Scenes/SampleScene.unity");
+        var scene0 = EditorSceneManager.OpenScene("Assets/_Project/Scenes/CustomizeScene.unity");
         var view0 = Object.FindAnyObjectByType<SwordPreviewView>();
         var existing = view0.Pivot.parent.Find("Stage");
         if (existing)
@@ -175,7 +175,7 @@ public static class Stage3DSetup
         }
         AssetDatabase.SaveAssets();
 
-        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/SampleScene.unity");
+        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/CustomizeScene.unity");
         var view = Object.FindAnyObjectByType<SwordPreviewView>();
         var rig = view.Pivot.parent;
         int layer = rig.gameObject.layer;

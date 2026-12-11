@@ -2,10 +2,18 @@
 
 > 이전 누적 기록(폐기된 2D 무대·RenderTexture 방식 포함)은 git 첫 커밋(acdb900)의 HANDOFF.md에 있다. 작업 요약은 CHANGELOG.md.
 
-## 현재 상태 (2026-12-11, v0.11.0)
+## 현재 상태 (2026-12-11, v0.13.1)
 - 외부 패키지(Hovl Studio·MagicMandalaVFX·Vefects)는 `Assets/ThirdParty/` 아래(v0.9.1, GUID 유지 이동). 새 에셋 스토어 패키지도 여기로. VfxCatalog.cs에 경로 하드코딩 — 옮기면 같이 수정.
-- Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: Assets/_Project/Scenes/SampleScene.unity
+- Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(시작) → CustomizeScene(구 SampleScene, v0.12.0에서 이름 변경, GUID 유지). 빌드 목록 Title(0)·Customize(1)
 - git: GitHub private **kzh0ldtighttt/EndlessBlade**. main = 초기 설정, **dev = 작업 브랜치**(작업은 dev에 커밋/푸시). GitHub 자격 증명은 kzh0ldtighttt 하나만 남김.
+
+### 스크립트 폴더 규칙 (v0.13.0, 사용자 지시)
+- 인스펙터로 조절하는 컴포넌트(MonoBehaviour)는 **Scripts/Runtime/<씬 이름>/<기능>/**: TitleScene(LightPulse·TitleStart), CustomizeScene/{Parts,Preview,Stage,UI}. 두 씬 이상이 쓰면 **Runtime/Common**(CursorController·ScreenFader). 인스펙터 없는 순수 코드·ScriptableObject 정의는 **Runtime/Core**. 새 스크립트도 이 규칙으로 넣을 것.
+- 옮길 때는 AssetDatabase.MoveAsset(GUID 유지). execute_code 안전 검사가 AssetDatabase.DeleteAsset을 막으므로 빈 폴더가 안 생기게 파일을 먼저 빼고 폴더째 옮긴다.
+
+### 렌더링 (v0.13.0)
+- 레트로 팔레트 = Rendering/TitlePalette/TitlePalettePass.cs(Assembly-CSharp, RuntimeInitializeOnLoad로 등록). **모든 씬의 MainCamera 태그 카메라**에 AfterRenderingPostProcessing으로 걸림: TitleScene = Title Camera(3D, Title Canvas는 Overlay라 글자는 선명), CustomizeScene = Main Camera(UI 오버레이 카메라, 스택 마지막) → UI 포함 전체. 값(혼합률·색 단계·디더링·도트 크기)은 Resources/TitleRetroSettings.mat. 볼륨은 씬별(Title: TitleCinematicVolume Bloom+DoF / Customize: SampleSceneProfile 톤매핑·Bloom·비네트).
+- 확인 방법: 플레이 중 기존 MonoBehaviour로 코루틴(WaitForEndOfFrame → ScreenCapture.CaptureScreenshotAsTexture)을 돌리면 카메라 스택+UI까지 캡처됨. 편집 모드 Camera.Render는 Base 카메라만 그려 오버레이(UI) 카메라가 빠짐.
 
 ### 화면 구조 (2.5D)
 - UI(상단 바/인벤토리/버튼) = MainCanvas(Screen Space-Camera, Main Camera = Overlay 직교). 3D 방은 UI 평면 뒤 실제 오브젝트.
@@ -41,7 +49,7 @@
 - 타이틀 연출(Mandala·Fire·Trails)은 사용자 지시로 이번 범위에서 제외.
 - **TitleScene 위치 고정 주의(v0.10.1)**: `Title Motion` 오브젝트의 legacy Animation(TitleAtmosphereLoop.anim, 자동 재생·루프)이 자식 오브젝트 Transform 위치를 플레이 중 덮어쓴다. 값이 안 변하는 고정 커브(TitleHall_Near/Mid/Far, Blue Haze Upper/Lower, Amber Bounce, Warm Moving Reflection)는 삭제 → 이 7개는 인스펙터 위치가 그대로 쓰임. **Suspended Fragments/Stone 1~6은 실제로 떠다니는 커브라 여전히 클립이 위치를 정함**(옮기려면 클립 수정). Hall Depth Layers/*Masonry 커브 2개는 대상 오브젝트가 씬에 없는 죽은 바인딩(남겨 둠).
 - **Orbit Comet(v0.10.2)**: 자체 Animation(TitleOrbitFastLoop.anim, 6.4초 루프)이 궤도 좌표를 매 프레임 정함 → 혜성 자체는 인스펙터로 못 옮김. `Title Motion/Orbit Comet Root`(빈 부모)를 옮기면 궤도 전체가 따라감. 혜성의 씬 위치는 **궤도 시작점(1.17, 2.53, -0.06)과 같아야** 첫 프레임에 TrailRenderer(2.87초)가 순간이동 자국(금색 직선)을 남기지 않음 — 클립을 고치면 시작점도 같이 맞출 것. 같은 방식의 다른 애니메이션: Gold Contacts(TitleGoldContactLoop).
-- **타이틀 v0.11.0**: ① 검 부유 = `Title Models/Title Sword/Sword Hover`(빈 오브젝트)의 legacy Animation(TitleSwordHoverLoop.anim, Art/Materials/Title, 4초, 위치 y 0~+0.08만, 회전 없음 — 사용자 요청으로 좌우 기울기 제거). 검 위치는 `Title Sword`, 메쉬 오프셋은 `TitleSword_Full`에서 수정(Sword Hover Transform은 클립이 덮어씀). 아래로 내려가면 칼끝이 제단에 박힘. ② Touch To Start = Prefabs/UI/TouchToStart.prefab(깜빡임 TitleTouchBlinkLoop.anim, CanvasGroup m_Alpha), 터치 동작 없음. ③ 타이틀 강조 = 흰 글자 + 얇은 검은 Outline(2px, 알파 0.85) + 기존 옅은 Shadow. 금빛 테두리는 사용자가 "촌스럽다"며 취소 — 테두리는 짙게·화려하게 하지 말 것. 글자는 폰트 유지(이미지화 금지 — 사용자 지적). ⑤ 랜턴 깜빡임 = Left/Right Lantern Light의 LightPulse(Scripts/Runtime/Title/LightPulse.cs). 인스펙터 Intensity(3.2)가 최대, minScale 0.55, period 3.0/3.7, phase 0/0.4. 밝기 자체는 Light Intensity, 깜빡임 폭·속도는 LightPulse에서 조절(클립 대신 스크립트 — 클립은 Intensity를 덮어써 인스펙터 수정이 무시됨). ④ 캡처: Title Canvas는 Overlay라 Camera.Render에 안 잡힘 → 임시로 ScreenSpaceCamera(Title Camera, plane 1)로 바꿔 렌더 후 finally로 원복. 이 방식은 레트로 팔레트 후처리가 글자에도 걸려 실제보다 흐리게 보임.
+- **타이틀 v0.11.0**: ① 검 부유 = `Title Models/Title Sword/Sword Hover`(빈 오브젝트)의 legacy Animation(TitleSwordHoverLoop.anim, Art/Materials/Title, 4초, 위치 y 0~+0.08만, 회전 없음 — 사용자 요청으로 좌우 기울기 제거). 검 위치는 `Title Sword`, 메쉬 오프셋은 `TitleSword_Full`에서 수정(Sword Hover Transform은 클립이 덮어씀). 아래로 내려가면 칼끝이 제단에 박힘. ② Touch To Start = Prefabs/UI/TouchToStart.prefab(깜빡임 TitleTouchBlinkLoop.anim, CanvasGroup m_Alpha), 터치 동작 없음. ③ 타이틀 강조 = 흰 글자 + 얇은 검은 Outline(2px, 알파 0.85) + 기존 옅은 Shadow. 금빛 테두리는 사용자가 "촌스럽다"며 취소 — 테두리는 짙게·화려하게 하지 말 것. 글자는 폰트 유지(이미지화 금지 — 사용자 지적). ⑤ 랜턴 깜빡임 = Left/Right Lantern Light의 LightPulse(Scripts/Runtime/TitleScene/LightPulse.cs). 인스펙터 Intensity(3.2)가 최대, minScale 0.55, period 3.0/3.7, phase 0/0.4. 밝기 자체는 Light Intensity, 깜빡임 폭·속도는 LightPulse에서 조절(클립 대신 스크립트 — 클립은 Intensity를 덮어써 인스펙터 수정이 무시됨). ⑥ v0.12.0: `Title BGM`(Title.wav 반복, Streaming). `Title Start`(TitleStart)가 아무 곳이나 누르면 clang_1 → delayAfterSfx 0.3 → fadeOutTime 0.7(화면·BGM 함께) → CustomizeScene → fadeInTime 0.5. 검은 화면은 `Screen Fader`(ScreenFader 프리팹, Canvas 정렬 1000, 전환용 단색 Image). 커서는 CursorController 프리팹이 두 씬에 있고 첫 번째만 유지. 크기 조절 없음(v0.13.1): CursorMode.Auto(하드웨어 커서)는 이미지 크기를 바꿔도 화면 크기가 변하지 않았음(사용자 확인) → 사용자 선택으로 하드웨어 커서 유지·size 삭제, 64px 원본 그대로. 크기 조절이 다시 필요하면 ForceSoftware(크기 반영, 대신 프레임에 묶여 지연)로 바꿀 것. 커서 화면 캡처 주의: Unity 창 위를 터미널이 덮고 있으면 데스크톱 캡처·GetCursorInfo가 터미널을 잰다(무효 측정 1회). ④ 캡처: Title Canvas는 Overlay라 Camera.Render에 안 잡힘 → 임시로 ScreenSpaceCamera(Title Camera, plane 1)로 바꿔 렌더 후 finally로 원복. 이 방식은 레트로 팔레트 후처리가 글자에도 걸려 실제보다 흐리게 보임.
 - **부착 이펙트(v0.5.0, Hovl 교체)**: AttachFx 슬롯이 AttachBurst_Metal_Hovl(Hovl "Sparks flashing yellow" 복사본) / AttachBurst_Gem_Hovl("Sparks flashing white" 복사본, 보석 sparkleColor를 곱함)을 가리킨다. 크기 0.78, simulationSpeed 2(원본 2초 → 약 1초), 루프·자동재생 끔. 이전 이펙트(AttachBurst_Metal/Gem)는 남겨 둠 → 슬롯만 바꿔 끼우면 이전/이후 비교·복귀. Hovl 원본은 수정 안 함(머티리얼 34개 URP 변환만). 후보 비교·이전/이후 캡처는 Temp/fxcand(sheet_*, cmp_*). 주의: 캡처는 Unity 창이 앞에 있어야 저장됨(뒤에 있으면 Game 뷰가 안 그려져 무한 대기).
 - 백업 태그 `before-vfx`(10eedd0)에는 사용자가 먼저 가져온 VFX 에셋 4종이 함께 들어 있음 — 사용자 결정으로 그대로 둠.
 - **부착 이펙트(v0.4.2)**: 보라 링(부착 가능 표시)은 사용자 요청으로 삭제(촌스럽다). 장착 효과만 남음 — 결합점에서 카메라 쪽으로 띄워(AttachFx burstLift) 메쉬에 묻히지 않게 함. (Rebuild Attach FX 메뉴는 v0.8.2에서 삭제) 검증 캡처는 Temp/fxcap(before/after2).
@@ -50,7 +58,7 @@
 - 소켓/플러그는 Data/Parts/*.asset. BladeA HandleSocket y=-0.5(블레이드 끝) — 블레이드+핸들 직결 시 틈 없음.
 
 ## 다음 할 일
-- **v0.11.0 미커밋**: dev 커밋·푸시가 자동 권한 검사에 막힘(씬 diff에 사용자의 제단·아치 삭제 포함). 사용자 확인 후 커밋하거나 1시간 자동 백업에 맡김. `Rendering/TitlePalette/Resources/TitleRetroSettings.mat` 변경(Levels 32·Dither 30)은 Claude 작업 아님.
+- **커밋 상태**: v0.11.0 작업은 13:00 자동 백업(3e49602)에 포함됨. v0.12.0~0.13.0(BGM·커서·전환·씬 이름 변경·팔레트 전역·폴더 정리)은 미커밋 → 다음 정시 자동 백업 또는 사용자 확인 후 정식 커밋. (Claude의 직접 커밋·푸시는 자동 권한 검사에 한 번 막혔음)
 - Touch To Start 터치 시 동작(다음 씬 전환 등)은 미구현.
 - **v0.10.0 USDZ 차단 — Unity 쪽 미검증**: hook은 10개 케이스 판정 확인. UsdzImportBlocker는 다른 프로젝트가 열려 있어 컴파일·동작 미확인 → 프로젝트를 다시 열면 콘솔 에러 없는지, 더미 .usdz를 넣었을 때 휴지통으로 가는지 확인. 3D 모델 형식은 FBX/GLB만(사용자 결정, 칼 파츠는 GLB 유지).
 - **v0.9.0 부착 페이드·슬라이드**: 미끄러지는 중엔 입력 무시, 다른 슬롯을 누르거나 RESET하면 즉시 부착 완료 후 진행. 슬라이드는 월드 z(검 앞 frontOffset 깊이)에서 오던 첫 버전이 느리게 보여서, 놓는 순간 소켓 축 위 시작점으로 옮긴 뒤 검 로컬 -y로 끼우는 방식으로 바꿈(커서가 멀면 시작점으로 툭 튈 수 있음). 취소(빈 곳에 놓기)는 예전처럼 즉시 인벤토리로 복귀(슬라이드 없음). 자동 검증이 사용자의 실제 클릭과 섞여 정량 확인 못 함 → 사용자 눈으로 확인 필요. PartPlacementController 245줄(규칙 200줄 초과, 커서 썸네일 분리 후보).
@@ -80,4 +88,7 @@
 - 방향성 조명은 type==Directional로 찾기(FindAnyObjectByType<Light>는 랜턴을 잡음).
 - 자동 백업: Windows 작업 스케줄러 "EndlessBlade Git Autosave"가 1시간마다 dev에 변경이 있으면 `auto-backup: 시각`으로 커밋·push(스크립트/로그: C:/Users/503-/.claude/scripts/git-autosave.*). dev가 아니면 건너뜀. 정식 작업 커밋은 따로 의미 있는 메시지로.
 - BladeFit은 소켓 배열을 통째로 복사 저장 → 저장 뒤 공용 PartDefinition에 소켓을 추가/삭제하면 그 칼날엔 반영 안 됨(다시 저장 필요). 파츠 크기(localScale)는 저장 안 함(def.scale 공용).
+- PrefabUtility.SaveAsPrefabAssetAndConnect의 반환값은 **프리팹 에셋**이다(씬 인스턴스 아님). 씬 참조에 넣으면 "Coroutine couldn't be started ... inactive" 에러 → 씬 오브젝트를 다시 찾아 연결할 것(v0.12.0 ScreenFader 연결 실수).
+- 씬 로딩 직후 첫 프레임은 unscaledDeltaTime이 0.3초 이상 → 시간 누적 페이드가 한 번에 건너뜀. ScreenFader는 한 프레임 최대 1/30초로 제한.
+- 입력 시뮬레이션: InputSystem.QueueStateEvent(Mouse.current, new MouseState{buttons=1}) 후 잠시 뒤 buttons=0. 프레임별 값 기록은 Application.onBeforeRender에 콜백 등록(AppDomain SetData로 보관, 끝나면 해제).
 - 플레이 중 코드 수정은 적용 안 됨. MCP 리프레시 중 Unity가 잠시 끊기면(No Unity Editor instances) 기다렸다 재시도.

@@ -28,7 +28,7 @@ public static class PartSystemSetup
         BuildGhostMaterial();
         AssetDatabase.SaveAssets();
 
-        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/SampleScene.unity");
+        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/CustomizeScene.unity");
         // OpenScene이 미사용 에셋을 언로드하므로 씬을 연 뒤에 다시 불러온다.
         var parts = new PartDefinition[Ids.Length];
         for (int i = 0; i < Ids.Length; i++) parts[i] = AssetDatabase.LoadAssetAtPath<PartDefinition>(DataDir + Ids[i] + ".asset");

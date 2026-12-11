@@ -66,7 +66,7 @@ public static class CursorSetup
         imp.textureCompression = TextureImporterCompression.Uncompressed;
         imp.SaveAndReimport();
 
-        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/SampleScene.unity");
+        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/CustomizeScene.unity");
         var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(Out);
         var go = GameObject.Find("CursorController") ?? new GameObject("CursorController");
         var cc = go.GetComponent<CursorController>() ?? go.AddComponent<CursorController>();

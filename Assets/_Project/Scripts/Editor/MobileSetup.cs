@@ -14,7 +14,7 @@ public static class MobileSetup
         PlayerSettings.defaultWebScreenWidth = 540;   // itch.io 세로 시연
         PlayerSettings.defaultWebScreenHeight = 960;
 
-        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/SampleScene.unity");
+        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/CustomizeScene.unity");
         if (GameObject.Find("MainCanvas") == null)
         {
             var canvasGo = new GameObject("MainCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));

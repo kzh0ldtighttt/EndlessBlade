@@ -13,7 +13,7 @@ public class CustomizeExit : MonoBehaviour
     [Tooltip("함께 재생할 밀려나기 연출(상단 UI·하단 UI·바닥)")]
     [SerializeField] SlideAway[] slides;
     [SerializeField] ScreenFader faderPrefab;
-    [SerializeField] string nextScene = "TestScene";
+    [SerializeField] string nextScene = "RefinementScene";
     [Tooltip("밀려나기가 끝난 뒤 어두워지기 시작할 때까지(초)")]
     [SerializeField, Min(0f)] float holdAfterSlide = 0.15f;
     [SerializeField, Min(0.01f)] float fadeOutTime = 0.5f;

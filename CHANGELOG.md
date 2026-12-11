@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 0.17.0 — 2026-12-11
+
+### 추가
+- RefinementScene 불·빛 효과: 화로 불꽃·불티, 석탄 통 불꽃 이펙트, 화로·석탄 조명이 불빛처럼 흔들림(LightFlicker, Scripts/Runtime/RefinementScene/Fx). Bloom·Vignette 볼륨(카메라 후처리는 아직 꺼 둠)
+- 이상 있던 소품 4개(아치 벽 구멍·화로·석탄 통·작업대) VARCO 재생성 시작 — 모델 교체는 다음 작업
+
+### 알려진 문제
+- 화로 불꽃 파티클이 화면에서 안 보임, 불 이펙트 추가 후 캡처 화면이 오돌토돌하게 보임(원인 미확인)
+
+## 0.16.0 — 2026-12-11
+
+### 추가
+- RefinementScene: 가공.png 구상도처럼 대장간 모루 위에 조립한 검을 눕혀 보여 줌(칼끝 왼쪽 아래·손잡이 오른쪽 위, 검 면이 위). 소품 11개(모루·화로·작업대·망치·석탄 통·깃발·늘어진 천·아치 벽·기둥·바닥 타일·사슬)를 VARCO 3D로 만들어 Art/Models/Refinement에 넣고 배치, 화로·석탄 불빛 조명
+- 커스터마이즈에서 Ok를 누르면(UI 밀려나는 연출은 그대로) RefinementScene으로 넘어옴
+
+### 변경
+- TestScene → RefinementScene 이름 변경(빌드 목록 3번째, GUID 유지), 스크립트 폴더 Runtime/TestScene → Runtime/RefinementScene, HeldSword → LoadoutSword
+
+### 삭제
+- 검 휘두르기·찌르기(SwordSwing·SwordRestPose·SwingMath)
+
 ## 0.15.0 — 2026-12-11
 
 ### 추가

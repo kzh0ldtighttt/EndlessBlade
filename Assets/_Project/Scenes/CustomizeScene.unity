@@ -2280,7 +2280,7 @@ MonoBehaviour:
   - {fileID: 505545112}
   - {fileID: 285812581}
   faderPrefab: {fileID: 5385687076274251823, guid: 5f4aa218093375f4487a67f85d76d10e, type: 3}
-  nextScene: TestScene
+  nextScene: RefinementScene
   holdAfterSlide: 0.15
   fadeOutTime: 0.5
   fadeInTime: 0.5

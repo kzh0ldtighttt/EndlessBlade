@@ -548,9 +548,6 @@ MonoBehaviour:
   - renderer: {fileID: 418576841}
     colorProperty: baseColorFactor
     emissionProperty: emissiveFactor
-  - renderer: {fileID: 1988612349}
-    colorProperty: baseColorFactor
-    emissionProperty: emissiveFactor
   hotColor: {r: 1, g: 0.12, b: 0.02, a: 1}
   hotEmission: {r: 2.4, g: 0.25, b: 0.02, a: 1}
 --- !u!4 &152107211
@@ -2745,9 +2742,9 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 7d87ec3de87c2584cb687c7a887f0a63, type: 3}
   - {fileID: 8300000, guid: 386c4978002b9ba49b06759e59ab1582, type: 3}
   - {fileID: 8300000, guid: 9e77782ba7fa84f41ba03d0f33d56e04, type: 3}
-  coolSeconds: 60
+  coolSeconds: 30
   minHeat: 0.25
-  heatSeconds: 1.5
+  heatSeconds: 3
   finalCoolSeconds: 3
   placeSeconds: 0.5
   dragThreshold: 0.015
@@ -3554,12 +3551,12 @@ Light:
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
-    m_Type: 0
+    m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
     m_Bias: 0.05
-    m_NormalBias: 0.4
+    m_NormalBias: 0.08
     m_NearPlane: 0.2
     m_CullingMatrixOverride:
       e00: 1

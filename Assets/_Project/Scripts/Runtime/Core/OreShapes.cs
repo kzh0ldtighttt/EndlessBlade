@@ -17,16 +17,16 @@ public static class OreShapes
         for (int i = 0; i < rock.Length; i++)
         {
             var d = rock[i] - b.center;
-            var n = new Vector3(d.x / ext.x, d.y / ext.y, d.z / ext.z);   // 대략 단위 구 안
-            float u = 1f - Mathf.Acos(Mathf.Clamp(n.z, -1f, 1f)) / Mathf.PI;   // 길이 방향 0~1, 고르게 퍼지도록 각도 기준
+            var n = new Vector3(d.x / ext.x, d.y / ext.y, d.z / ext.z);
+            float u = 1f - Mathf.Acos(Mathf.Clamp(n.z, -1f, 1f)) / Mathf.PI;
             float r = Mathf.Sqrt(Mathf.Max(1e-4f, 1f - n.z * n.z));
-            float sx = Mathf.Clamp(n.x / r, -1f, 1f), sy = Mathf.Clamp(n.y / r, -1f, 1f);   // 단면 안 위치
+            float sx = Mathf.Clamp(n.x / r, -1f, 1f), sy = Mathf.Clamp(n.y / r, -1f, 1f);
 
             keys[0][i] = new Vector3(d.x, rock[i].y, d.z + zc);
             keys[1][i] = new Vector3(n.x * flatSize.x, n.y * flatSize.y, n.z * flatSize.z) * 0.5f + new Vector3(0f, 0f, zc);
             keys[2][i] = new Vector3(sx * barSize.x * 0.5f, sy * barSize.y * 0.5f, zc + (u - 0.5f) * barSize.z);
             blade.Sample(u, out var range, out float z);
-            float taper = 1f - 0.7f * sx * sx;   // 가장자리로 갈수록 얇게(날)
+            float taper = 1f - 0.7f * sx * sx;
             keys[3][i] = new Vector3(Mathf.Lerp(range.x, range.y, (sx + 1f) * 0.5f), (range.z + range.w) * 0.5f + sy * (range.w - range.z) * 0.5f * taper, z);
         }
         return keys;

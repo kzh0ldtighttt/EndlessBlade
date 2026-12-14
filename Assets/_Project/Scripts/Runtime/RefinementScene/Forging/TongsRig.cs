@@ -27,6 +27,7 @@ public class TongsRig : MonoBehaviour
     Mode _mode;
     OreView _ore;
     Quaternion _oreFrom;   // Carry 시작 때 원석 자세(집게 방향으로 서서히 돌림)
+    float _carryFloor = float.NegativeInfinity;
     bool _attached;        // Follow: 이미 잡고 있던 원석(옮기는 동안 집게 끝을 붙인 채 돌기만)
     Pose _from, _rest;
     float _blend = 1f;
@@ -36,8 +37,9 @@ public class TongsRig : MonoBehaviour
     void Awake() { _rest = new Pose(transform.position, transform.rotation); }
 
     /// <summary>손에 든다. 원석을 잡고 있으면 잡는 점을 집게 끝에 둔 채 함께 든다.</summary>
-    public IEnumerator Carry()
+    public IEnumerator Carry(float floor = float.NegativeInfinity)
     {
+        _carryFloor = floor;
         if (_ore) _oreFrom = _ore.transform.rotation;
         return Blend(Mode.Carry);
     }
@@ -76,6 +78,9 @@ public class TongsRig : MonoBehaviour
         if (_mode != Mode.Carry || !_ore) return;
         _ore.transform.rotation = Quaternion.Slerp(_oreFrom, grip.rotation, s);
         _ore.transform.position += grip.position - _ore.HoldPoint;
+        float lift = Mathf.Max(0f, _carryFloor - _ore.WorldBottom);
+        transform.position += Vector3.up * lift;
+        _ore.transform.position += Vector3.up * lift;
     }
 
     Pose Target()

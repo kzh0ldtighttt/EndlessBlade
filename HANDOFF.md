@@ -2,7 +2,7 @@
 
 > 2026-12-14 정리본(해결·중복된 기록 삭제, 같은 주제는 최신 내용 하나로 합침). 정리 전 전체본은 git **0e429d1**의 HANDOFF.md, 더 이전 기록(폐기된 2D 무대·RenderTexture 방식)은 **acdb900**. 버전별 변경 요약은 CHANGELOG.md.
 
-## 현재 상태 (v0.18.0)
+## 현재 상태 (v0.18.2)
 
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.
@@ -39,6 +39,10 @@
 - Setup Stage 3D / Setup Part System: **플레이 중 실행 금지**. 기존 Stage가 있으면 참조만 다시 연결.
 
 ### RefinementScene
+- v0.18.2: 원석 기반 형상 복원, 칼날 UV 기준 표면 보간. 화로 깊이 0.35m, 모루 상판 접근 간격 0.17m가 기본값.
+
+- v0.18.1: 작업 지점 전환 시 이동·회전 동시 보간. 가열 3초, 작업 중 완전 냉각 30초(열량 25% 하한), 최종 형태 완성부터 3초 냉각. 같은 메시로 원석에서 칼날까지 보간하며 주 조명은 소프트 그림자 사용. Edit Mode 7개 통과. Play Mode에서 재가열을 포함해 28타 완료 확인.
+
 - 대장간 씬. 구상도 = 프로젝트 루트 UI/가공.png. **원석 가열·타격(v0.18.0)** = Forging 오브젝트(ForgingController + 순수 로직 Core/ForgingSession·OreShapes·BladeProfile). 터치 지점·콜라이더: Props/Forge/{Touch,HeatSpot,OutSpot}, Props/Anvil/{Touch,OreSpot}, Props/Hammer/{Touch,StrikeFace}+HammerRig, Forging/Tongs(TongsRig, Grip, PH_TongsModel), Forging/Ore(OreView·HeatGlow, PH_OreModel, Touch, FinishedBlade=BladeA.glb). 원석 임시 메쉬·재질 = Art/Models/_Placeholder. HUD = Prefabs/UI/PH_ForgingHud.prefab. 테스트 = Scripts/Tests/EditMode(ForgingSessionTests).
 - 플레이 중 SwordSpot 검은 숨김(ForgingController.hideInPlay) — 사용자: 검은 에디터 값 조정용 배치.
 - Main Camera FOV 60, (0.15, 2.0, -1.55)에서 (0, 0.65, 0.4)를 내려다봄. SwordSpot(0.622, 0.667, 0.798) → **Sword(LoadoutSword, [SelectionBase], 로컬 (0,0,0.0914)) → Parts(SwordAssembly)**(v0.17.2 구조): SwordLoadout.Current(없으면 BladeA·GuardA·HandleA)를 Parts에 조립하고 길이 1.25·손잡이 원점 보정은 **Parts에만** 적용 → SwordSpot·Sword 위치·회전·크기는 씬 값이 플레이에 그대로 쓰임. **Parts 아래 파츠는 플레이 시작 때 다시 조립되므로 파츠를 직접 옮기지 말 것**(검을 옮기려면 Sword). 미리보기를 다시 만들려면 LoadoutSword.Build()를 에디터에서 호출. 칼날은 모루 상판에 닿고(틈 1mm 이내) 가드·손잡이는 모루 뒤쪽 끝 밖 — 기본 파츠 기준(다른 가드는 살짝 뜨거나 묻힐 수 있음). Directional(보라 0.35), 환경광 Flat.

@@ -1,13 +1,13 @@
 using UnityEngine;
 
 /// <summary>원석(이 오브젝트 = 이동 피벗, 바닥 가운데, +z = 칼끝 방향). 시각 자식의 메쉬를 진행도에 따라
-/// 원석 → 납작 → 길쭉 → 칼날로 보간하고, 마지막 변형이 끝나면 같은 윤곽·위치의 완성 칼날로 바꾼다.
+/// 원석 → 납작 → 길쭉 → 칼날로 보간한다. 원석 메시 위에 완성 칼날의 표면을 점차 입힌다.
 /// 터치 콜라이더는 현재 형태 크기에 맞추고, 표면 메쉬 콜라이더는 변형이 끝날 때마다 다시 굽는다(실제 타격점 판정).</summary>
 public class OreView : MonoBehaviour
 {
-    [Tooltip("변형할 시각 메쉬. 모델을 바꿀 땐 이 MeshFilter의 메쉬만 바꾸면 된다")]
+    [Tooltip("변형한 메시를 표시할 시각 자식")]
     [SerializeField] MeshFilter visual;
-    [Tooltip("마지막 타격 뒤 보여 줄 완성 칼날(이 오브젝트 자식). 마지막 형태의 윤곽·바닥은 이 메쉬에서 잰다")]
+    [Tooltip("완성 칼날 원본(이 오브젝트 자식). 변형에 사용할 메시·UV·재질의 기준")]
     [SerializeField] MeshFilter finished;
     [Tooltip("완성 칼날의 파츠 정의(색 톤·광택을 검과 같게, 원석에도 같은 값을 써서 바뀌는 순간 색이 튀지 않게). 비워 두면 머티리얼 그대로")]
     [SerializeField] PartDefinition finishedPart;
@@ -32,6 +32,7 @@ public class OreView : MonoBehaviour
     [SerializeField, Min(0f)] float touchPadding = 0.03f;
 
     Mesh _mesh;
+    OreSurfaceBlend _surfaceBlend;
     Vector3[][] _keys;
     Vector3[] _work;
     Matrix4x4 _toMesh;
@@ -40,6 +41,15 @@ public class OreView : MonoBehaviour
 
     public bool IsFinished { get; private set; }
     public Collider Touch => touch;
+    public float WorldBottom
+    {
+        get
+        {
+            var m = transform.localToWorldMatrix;
+            var e = _shape.extents;
+            return m.MultiplyPoint3x4(_shape.center).y - Mathf.Abs(m.m10) * e.x - Mathf.Abs(m.m11) * e.y - Mathf.Abs(m.m12) * e.z;
+        }
+    }
     public Vector3 TopCenter => SurfacePoint(_shape.center);
     /// <summary>집게가 잡는 점(뿌리 쪽 끝, 두께 가운데).</summary>
     public Vector3 HoldPoint => transform.TransformPoint(new Vector3(_shape.center.x, _shape.center.y, Mathf.Min(_shape.center.z, _shape.min.z + holdInset)));
@@ -48,6 +58,7 @@ public class OreView : MonoBehaviour
     {
         _mesh = Instantiate(visual.sharedMesh);
         visual.sharedMesh = _mesh;
+        _mesh.MarkDynamic();
         var toPivot = transform.worldToLocalMatrix * visual.transform.localToWorldMatrix;
         _toMesh = toPivot.inverse;
         var rock = _mesh.vertices;
@@ -59,14 +70,25 @@ public class OreView : MonoBehaviour
         _floor = profile.Floor;
         _keys = OreShapes.BuildKeys(rock, flatSize, barSize, profile);
         _work = new Vector3[rock.Length];
+        var bladeRenderer = finished.GetComponent<MeshRenderer>();
+        var rockRenderer = visual.GetComponent<MeshRenderer>();
+        rockRenderer.sharedMaterials = bladeRenderer.sharedMaterials;
         if (finishedPart)
         {
-            PartVisuals.ApplyGloss(finished.gameObject, finishedPart);
             PartVisuals.ApplyGloss(visual.gameObject, finishedPart);
+            PartVisuals.ApplyGloss(finished.gameObject, finishedPart);
         }
+        glow.AddFinishedRenderer(bladeRenderer);
+        _surfaceBlend = new OreSurfaceBlend(rockRenderer, _mesh, _keys[OreShapes.KeyCount - 1], blade, finished.sharedMesh.uv);
         finished.gameObject.SetActive(false);
         Apply(0f);
         Bake();
+    }
+
+    void OnDestroy()
+    {
+        _surfaceBlend?.Dispose();
+        Destroy(_mesh);
     }
 
     void Bake()
@@ -75,7 +97,7 @@ public class OreView : MonoBehaviour
         surface.sharedMesh = _mesh;
     }
 
-    public void SetHeat(float heat) => glow.SetHeat(heat);
+    public void SetHeat(float heat) => glow.SetSurface(heat, _shown);
 
     /// <summary>탭한 광선이 실제 표면에 닿은 점(이 오브젝트 로컬). 표면을 빗나가면(터치 여유 안) fallback 점.</summary>
     public Vector3 SurfaceLocal(Ray ray, Vector3 fallbackWorld)
@@ -112,12 +134,18 @@ public class OreView : MonoBehaviour
         Apply(Mathf.Lerp(_from, _to, _t * _t * (3f - 2f * _t)));
         if (_t < 1f) return;
         Bake();
-        if (_to >= 1f) Finish();
+        if (_to >= 1f)
+        {
+            finished.gameObject.SetActive(true);
+            visual.GetComponent<MeshRenderer>().enabled = false;
+            IsFinished = true;
+        }
     }
 
     void Apply(float progress)
     {
         _shown = progress;
+        _surfaceBlend.Apply(progress);
         _shape = OreShapes.Evaluate(_keys, progress, _floor, _work);
         for (int i = 0; i < _work.Length; i++) _work[i] = _toMesh.MultiplyPoint3x4(_work[i]);
         _mesh.SetVertices(_work);
@@ -128,10 +156,4 @@ public class OreView : MonoBehaviour
         touch.size = _shape.size + Vector3.one * (touchPadding * 2f);
     }
 
-    void Finish()
-    {
-        visual.gameObject.SetActive(false);
-        finished.gameObject.SetActive(true);
-        IsFinished = true;
-    }
 }

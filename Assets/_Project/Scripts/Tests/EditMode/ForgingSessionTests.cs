@@ -63,6 +63,8 @@ public class ForgingSessionTests
         Assert.IsTrue(s.IsShaped);
         float heat = s.Heat;
         Assert.Greater(heat, 0.25f);
+        s.Tick(0.25f, shapeReady: false);
+        Assert.AreEqual(heat, s.Heat, "마지막 형태 변형이 끝날 때까지 열량 유지");
         s.Tick(1.5f);
         Assert.AreEqual(heat * 0.5f, s.Heat, 1e-4f, "3초 동안 선형으로 식음");
         Assert.IsFalse(s.NeedsReheat, "최종 냉각 중엔 재가열 없음");
@@ -134,10 +136,6 @@ public class ForgingSessionTests
     [Test]
     public void OreShapes_SitOnFloor_AndEndAtBladeShape()
     {
-        var rock = new Vector3[200];
-        var rng = new System.Random(3);
-        for (int i = 0; i < rock.Length; i++)
-            rock[i] = Random.onUnitSphere * 0.07f + new Vector3(0f, 0.07f, 0f) + new Vector3((float)rng.NextDouble(), 0f, 0f) * 0.001f;
         var bladePts = new Vector3[400];
         for (int i = 0; i < bladePts.Length; i++)
         {
@@ -145,6 +143,14 @@ public class ForgingSessionTests
             bladePts[i] = new Vector3((i % 2 == 0 ? -1f : 1f) * 0.05f * (1f - u * u), (i % 4 < 2 ? 0f : 0.02f) + 0.01f, (u - 0.5f));
         }
         var profile = BladeProfile.Measure(bladePts, 16);
+        var rock = new Vector3[200];
+        for (int i = 0; i < rock.Length; i++)
+        {
+            float angle = i * 2.399963f;
+            float y = 2f * i / (rock.Length - 1) - 1f;
+            float r = Mathf.Sqrt(1f - y * y);
+            rock[i] = new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r) * 0.07f;
+        }
         var keys = OreShapes.BuildKeys(rock, new Vector3(0.16f, 0.03f, 0.2f), new Vector3(0.1f, 0.03f, 0.7f), profile);
         var work = new Vector3[rock.Length];
         for (float p = 0f; p <= 1f; p += 0.05f)

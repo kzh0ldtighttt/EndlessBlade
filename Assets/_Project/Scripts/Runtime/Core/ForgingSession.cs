@@ -95,8 +95,8 @@ public sealed class ForgingSession
     }
 
     /// <summary>시간 경과. 가열 중엔 열을 올리고, 다 달궈진 틱에 true(꺼내는 동안 Busy, 끝나면 Finish).
-    /// 그 뒤로는 선형으로 식는다. 최종 냉각은 마지막 타격 때 열량에서 정해진 시간 동안 0까지 내려가고 완료.</summary>
-    public bool Tick(float dt)
+    /// 그 뒤로는 선형으로 식는다. 최종 냉각은 칼날 변형이 끝나면 시작한다.</summary>
+    public bool Tick(float dt, bool shapeReady = true)
     {
         if (Step == ForgeStep.Heating)
         {
@@ -110,6 +110,7 @@ public sealed class ForgingSession
         }
         if (Step == ForgeStep.FinalCooling)
         {
+            if (!shapeReady) return false;
             _finalTime += dt;
             if (_finalTime >= _finalSeconds) { Heat = 0f; Step = ForgeStep.Done; }
             else Heat = _finalFrom * (1f - _finalTime / _finalSeconds);

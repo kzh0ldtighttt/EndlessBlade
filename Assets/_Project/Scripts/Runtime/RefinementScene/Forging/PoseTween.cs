@@ -5,7 +5,7 @@ using UnityEngine;
 public static class PoseTween
 {
     public static IEnumerator Move(Transform t, Vector3 toPos, Quaternion toRot, float seconds, float arc,
-        Transform carried = null, Transform grip = null, Quaternion carriedTo = default)
+        Transform carried = null, Transform grip = null, Quaternion carriedTo = default, OreView clearOre = null, float floor = 0f)
     {
         Vector3 fromPos = t.position;
         Quaternion fromRot = t.rotation;
@@ -15,6 +15,7 @@ public static class PoseTween
             k = Mathf.Min(1f, k + Time.deltaTime / Mathf.Max(0.01f, seconds));
             float s = k * k * (3f - 2f * k);
             t.SetPositionAndRotation(Vector3.Lerp(fromPos, toPos, s) + Vector3.up * (arc * 4f * s * (1f - s)), Quaternion.Slerp(fromRot, toRot, s));
+            if (clearOre) t.position += Vector3.up * Mathf.Max(0f, floor - clearOre.WorldBottom);
             if (carried) carried.SetPositionAndRotation(grip.position, Quaternion.Slerp(carriedFrom, carriedTo, s));
             if (k >= 1f) yield break;
             yield return null;

@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>1인칭 플레이어. 이 오브젝트 = 발 위치·좌우 회전, head = 눈높이 카메라·위아래 회전.
-/// 작업 지점(stand)으로 NavMesh 길을 둥글게 편 경로로 걸어가고(위치만), 시점은 드래그 또는 자동 바라보기(Focus)로만 돈다.
+/// 작업 지점(stand)으로 NavMesh 경로를 따라가며 목적지를 바라보는 자세까지 함께 보간한다.
 /// 자동 바라보기는 방향만 부드럽게 따라가며(걷는 중에도 대상 유지), 직접 드래그하면 바로 해제된다.</summary>
 public class PlayerRig : MonoBehaviour
 {
@@ -24,7 +24,7 @@ public class PlayerRig : MonoBehaviour
     readonly Vector3[] _path = new Vector3[MaxPoints], _swap = new Vector3[MaxPoints];
     NavMeshPath _nav;
     float _yaw, _pitch, _yawVel, _pitchVel;
-    bool _focusing;
+    bool _focusing, _turnWhileWalking;
     Vector3 _focus;
 
     /// <summary>지금 서 있는 작업 지점(걷는 중이거나 처음엔 null).</summary>
@@ -42,6 +42,7 @@ public class PlayerRig : MonoBehaviour
     public void Look(Vector2 deltaPixels)
     {
         _focusing = false;
+        _turnWhileWalking = false;
         float k = lookDegrees / Mathf.Max(1, Screen.height);
         _yaw += deltaPixels.x * k;
         _pitch = Mathf.Clamp(_pitch - deltaPixels.y * k, pitchLimits.x, pitchLimits.y);
@@ -59,21 +60,24 @@ public class PlayerRig : MonoBehaviour
     void Update()
     {
         if (!_focusing) return;
-        var d = _focus - head.position;
-        float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-        float pitch = Mathf.Clamp(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, pitchLimits.x, pitchLimits.y);
+        var (yaw, pitch) = ViewAngles(_focus - head.position);
         _yaw = Mathf.SmoothDampAngle(_yaw, yaw, ref _yawVel, focusSeconds);
         _pitch = Mathf.SmoothDampAngle(_pitch, pitch, ref _pitchVel, focusSeconds);
         Apply();
     }
 
-    /// <summary>stand까지 걸어간다(막힌 곳은 돌아서, 꺾인 곳은 둥글게). 시선은 건드리지 않는다.</summary>
-    public IEnumerator WalkTo(Transform stand)
+    /// <summary>도착 자세까지 같은 진행도로 이동하고 회전한다. 직접 드래그하면 회전만 넘겨준다.</summary>
+    public IEnumerator WalkTo(Transform stand, Vector3 target)
     {
         Walking = true;
         At = null;
+        _focusing = false;
+        _turnWhileWalking = true;
+        float startYaw = _yaw, startPitch = _pitch;
         var goal = stand.position;
         goal.y = transform.position.y;
+        var eye = goal + Vector3.up * (head.position.y - transform.position.y);
+        var (goalYaw, goalPitch) = ViewAngles(target - eye);
         int n = 0;
         if (NavMesh.CalculatePath(transform.position, goal, NavMesh.AllAreas, _nav) && _nav.status == NavMeshPathStatus.PathComplete)
             n = _nav.GetCornersNonAlloc(_corners);
@@ -88,11 +92,26 @@ public class PlayerRig : MonoBehaviour
         for (float t = 0f; t < 1f;)
         {
             t = Mathf.Min(1f, t + Time.deltaTime / seconds);
-            transform.position = Along(n, t * t * (3f - 2f * t) * total);
+            float s = t * t * (3f - 2f * t);
+            transform.position = Along(n, s * total);
+            if (_turnWhileWalking)
+            {
+                _yaw = Mathf.LerpAngle(startYaw, goalYaw, s);
+                _pitch = Mathf.Lerp(startPitch, goalPitch, s);
+                Apply();
+            }
             if (t < 1f) yield return null;
         }
         At = stand;
         Walking = false;
+    }
+
+    (float yaw, float pitch) ViewAngles(Vector3 direction)
+    {
+        float yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+        float horizontal = new Vector2(direction.x, direction.z).magnitude;
+        float pitch = -Mathf.Atan2(direction.y, horizontal) * Mathf.Rad2Deg;
+        return (yaw, Mathf.Clamp(pitch, pitchLimits.x, pitchLimits.y));
     }
 
     /// <summary>꺾인 점마다 1/4·3/4 지점 두 개로 바꿔 모서리를 깎는다(양 끝은 그대로).</summary>

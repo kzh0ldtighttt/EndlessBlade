@@ -41,15 +41,20 @@ public class ForgingController : MonoBehaviour
 
     [Header("열")]
     [Tooltip("새빨간 상태에서 원래 색까지 식는 시간(초, 선형)")]
-    [SerializeField, Min(0.1f)] float coolSeconds = 60f;
+    [SerializeField, Min(0.1f)] float coolSeconds = 30f;
     [Tooltip("타격 가능 열량 하한(0~1). 이 이하로 식으면 재가열해야 함")]
     [SerializeField, Range(0f, 1f)] float minHeat = 0.25f;
     [Tooltip("화로에서 새빨갛게 달구는 시간(초)")]
-    [SerializeField, Min(0.1f)] float heatSeconds = 1.5f;
+    [SerializeField, Min(0.1f)] float heatSeconds = 3f;
     [Tooltip("마지막 타격으로 칼날이 완성된 뒤 다 식어 완료되는 시간(초)")]
     [SerializeField, Min(0.1f)] float finalCoolSeconds = 3f;
     [Tooltip("원석을 화로에 넣거나 모루에 올리는 시간(초)")]
     [SerializeField, Min(0.05f)] float placeSeconds = 0.5f;
+
+    [Tooltip("화로 입구에서 불쪽으로 밀어 넣는 거리(m)")]
+    [SerializeField, Min(0f)] float forgeDepth = 0.35f;
+    [Tooltip("모루 위에서 회전하기 전에 소재를 띄울 간격(m)")]
+    [SerializeField, Min(0.02f)] float anvilClearance = 0.17f;
 
     [Header("입력")]
     [Tooltip("이만큼(화면 높이 비율) 움직이면 탭이 아니라 시점 드래그")]
@@ -74,10 +79,10 @@ public class ForgingController : MonoBehaviour
 
     void Update()
     {
-        if (_session.Tick(Time.deltaTime)) StartCoroutine(PullOut());
+        if (_session.Tick(Time.deltaTime, ore.IsFinished)) StartCoroutine(PullOut());
         ore.SetHeat(_session.Heat);
         int key = FocusKey();
-        if (key != _focusKey) { _focusKey = key; FocusNext(); }
+        if (!_session.Busy && !player.Walking && key != _focusKey) { _focusKey = key; FocusNext(); }
         _gesture.Poll(out bool tap, out Vector2 drag);
         if (tap) OnTap(_gesture.Position);
         else if (drag != Vector2.zero) player.Look(drag);
@@ -105,7 +110,7 @@ public class ForgingController : MonoBehaviour
             StartCoroutine(Run(action, stand));
             return;
         }
-        if (stand != player.At && !pinned) StartCoroutine(player.WalkTo(stand));   // 할 일이 없으면 걸어가기만
+        if (stand != player.At && !pinned) StartCoroutine(player.WalkTo(stand, LookTarget(stand)));   // 할 일이 없으면 걸어가기만
     }
 
     /// <summary>탭 위치에서 가장 가까운 대상과 그 작업 지점. 손에 든 도구·원석은 대상에서 뺀다.</summary>
@@ -138,8 +143,12 @@ public class ForgingController : MonoBehaviour
 
     IEnumerator Run(ForgeTarget action, Transform stand)
     {
-        if (action == ForgeTarget.Forge && _session.OreOnAnvil) yield return Both(tongs.Carry(), hammer.Carry());   // 모루에서 다시 집어 듦
-        if (player.At != stand) yield return player.WalkTo(stand);
+        if (action == ForgeTarget.Forge && _session.OreOnAnvil)
+        {
+            yield return PoseTween.Move(ore.transform, ore.transform.position + Vector3.up * anvilClearance, ore.transform.rotation, placeSeconds, 0f);
+            yield return Both(tongs.Carry(anvilSpot.position.y + 0.02f), hammer.Carry());
+        }
+        if (player.At != stand) yield return player.WalkTo(stand, LookTarget(stand));
         switch (action)
         {
             case ForgeTarget.Tongs: yield return Both(tongs.Carry(), hammer.Carry()); break;   // 왼손 집게, 오른손 망치
@@ -152,12 +161,14 @@ public class ForgingController : MonoBehaviour
                 yield return hammer.Strike(_strikePoint, OnContact);
                 break;
             case ForgeTarget.Forge:
-                StartCoroutine(tongs.Follow(ore));
-                yield return PoseTween.Move(ore.transform, heatSpot.position, heatSpot.rotation, placeSeconds, 0.05f);
+                yield return Both(tongs.Follow(ore), PoseTween.Move(ore.transform, heatSpot.position, heatSpot.rotation, placeSeconds, 0.05f));
+                yield return PoseTween.Move(ore.transform, heatSpot.position + heatSpot.forward * forgeDepth, heatSpot.rotation, placeSeconds, 0f);
                 break;
             case ForgeTarget.Anvil:
-                StartCoroutine(tongs.Follow(ore));   // 왼손 집게로 눌러 고정
-                yield return PoseTween.Move(ore.transform, anvilSpot.position, anvilSpot.rotation, placeSeconds, 0.08f);
+                var aboveAnvil = anvilSpot.position + Vector3.up * anvilClearance;
+                yield return Both(tongs.Follow(ore), PoseTween.Move(ore.transform, aboveAnvil, anvilSpot.rotation, placeSeconds, 0.08f,
+                    clearOre: ore, floor: anvilSpot.position.y + 0.02f));
+                yield return PoseTween.Move(ore.transform, anvilSpot.position, anvilSpot.rotation, placeSeconds, 0f);
                 yield return hammer.Ready(ore.TopCenter);
                 break;
         }
@@ -166,6 +177,7 @@ public class ForgingController : MonoBehaviour
 
     IEnumerator PullOut()
     {
+        yield return PoseTween.Move(ore.transform, heatSpot.position, heatSpot.rotation, placeSeconds, 0f);
         yield return tongs.Carry();
         _session.Finish();
     }
@@ -188,6 +200,13 @@ public class ForgingController : MonoBehaviour
     }
 
     int FocusKey() => (int)_session.Step * 2 + (_session.NeedsReheat ? 1 : 0);
+
+    Vector3 LookTarget(Transform stand)
+    {
+        if (stand == forgeStand) return heatSpot.position;
+        if (stand == anvilStand) return anvilSpot.position;
+        return _session.Step == ForgeStep.SelectTongs ? tongs.transform.position : ore.transform.position;
+    }
 
     /// <summary>단계가 바뀐 순간 한 번 다음 상호작용 대상을 바라보게 한다(방향만, 직접 드래그하면 해제).</summary>
     void FocusNext()

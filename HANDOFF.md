@@ -2,7 +2,7 @@
 
 > 2026-12-14 정리본(해결·중복된 기록 삭제, 같은 주제는 최신 내용 하나로 합침). 정리 전 전체본은 git **0e429d1**의 HANDOFF.md, 더 이전 기록(폐기된 2D 무대·RenderTexture 방식)은 **acdb900**. 버전별 변경 요약은 CHANGELOG.md.
 
-## 현재 상태 (v0.17.3)
+## 현재 상태 (v0.18.0)
 
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.
@@ -39,12 +39,14 @@
 - Setup Stage 3D / Setup Part System: **플레이 중 실행 금지**. 기존 Stage가 있으면 참조만 다시 연결.
 
 ### RefinementScene
-- 대장간 모루 위에 조립한 검을 눕혀 둔 씬, 조작 없음(휘두르기·찌르기는 사용자 요청으로 삭제 — 033341f에 있음). 구상도 = 프로젝트 루트 UI/가공.png.
+- 대장간 씬. 구상도 = 프로젝트 루트 UI/가공.png. **원석 가열·타격(v0.18.0)** = Forging 오브젝트(ForgingController + 순수 로직 Core/ForgingSession·OreShapes·BladeProfile). 터치 지점·콜라이더: Props/Forge/{Touch,HeatSpot,OutSpot}, Props/Anvil/{Touch,OreSpot}, Props/Hammer/{Touch,StrikeFace}+HammerRig, Forging/Tongs(TongsRig, Grip, PH_TongsModel), Forging/Ore(OreView·HeatGlow, PH_OreModel, Touch, FinishedBlade=BladeA.glb). 원석 임시 메쉬·재질 = Art/Models/_Placeholder. HUD = Prefabs/UI/PH_ForgingHud.prefab. 테스트 = Scripts/Tests/EditMode(ForgingSessionTests).
+- 플레이 중 SwordSpot 검은 숨김(ForgingController.hideInPlay) — 사용자: 검은 에디터 값 조정용 배치.
 - Main Camera FOV 60, (0.15, 2.0, -1.55)에서 (0, 0.65, 0.4)를 내려다봄. SwordSpot(0.622, 0.667, 0.798) → **Sword(LoadoutSword, [SelectionBase], 로컬 (0,0,0.0914)) → Parts(SwordAssembly)**(v0.17.2 구조): SwordLoadout.Current(없으면 BladeA·GuardA·HandleA)를 Parts에 조립하고 길이 1.25·손잡이 원점 보정은 **Parts에만** 적용 → SwordSpot·Sword 위치·회전·크기는 씬 값이 플레이에 그대로 쓰임. **Parts 아래 파츠는 플레이 시작 때 다시 조립되므로 파츠를 직접 옮기지 말 것**(검을 옮기려면 Sword). 미리보기를 다시 만들려면 LoadoutSword.Build()를 에디터에서 호출. 칼날은 모루 상판에 닿고(틈 1mm 이내) 가드·손잡이는 모루 뒤쪽 끝 밖 — 기본 파츠 기준(다른 가드는 살짝 뜨거나 묻힐 수 있음). Directional(보라 0.35), 환경광 Flat.
 - 소품 11개 = Art/Models/Refinement/*.glb(VARCO 플로우 Refinement 386c7a59). 대부분 yaw 180(천은 0). **Anvil은 v0.17.2에서 뿔·좁은 허리·넓은 받침 모루로 교체** — 위치 (0,0,0.1), yaw 150(뿔이 화면 왼쪽), 스케일 1.25(사용자 조정). 받침 블록이 모루와 한 모델로 붙어 있음(사용자: 이번엔 사용, 다음부턴 모루·받침 따로 생성). **ArchWall_0~2는 v0.17.1에서 구멍 없는 새 모델로 교체** — 새 모델은 앞면이 로컬 +X라 yaw 90, 높이 3.42m(옛 모델 2.67m). 크기는 최대 변 1m 기준 배치 스케일(모루 1.6, 화로 2.2, 작업대 1.6, 벽 4, 기둥 3, 바닥 2, 깃발 1.5, 사슬 1.3, 통 0.8, 천 0.7, 망치 0.55).
 - 불·빛(v0.17.0, 미완): Environment/Fx의 ForgeFlames·ForgeEmbers·CoalFlames, ForgeFire·CoalGlow 조명에 LightFlicker(v0.17.3: 밝기 intensity가 Light Intensity를 덮어씀, minScale, 주기 period 0.67초 — 이전 속도의 1/4). 불 소리 = ForgeFlames(SFX_FireMedium_L)·CoalFlames(SFX_FireSmall_L) 안의 AudioSource(Vefects 프리팹, 3D, 반복), 전체 볼륨 = Environment/Fx의 SfxVolume(플레이 중에만 적용, 소리별 비율은 각 AudioSource Volume). GlobalVolume(Art/Materials/RefinementVolume.asset, Bloom·Vignette) — 카메라 후처리는 꺼 둠.
 
 ## 다음 할 일 (우선순위 순)
+0. **재련 1인칭 개편(2026-12-14 사용자 7개 요구, 진행 중)**: ① 완성 칼날도 직전 열·색·발광 이어받아 서서히 식고 다 식으면 완료(그동안 입력 없음) ② HUD 타격 횟수 숨김(안내만) ③ 1인칭 이동·시점(모바일), 작업 지점 가까이에서만 집기·가열·타격, 집게·원석은 손을 따라옴 ④ 왼손 집게로 원석을 모루에 눌러 고정 + 오른손 망치, 손은 임시 도형 ⑤ 타격 프레임에 금속음+스파크 VFX 1회(기존 VFX 재사용, 인스턴스 재사용) ⑥ 망치 강도에 비례한 원석·집게 끝 불규칙 진동(빠른 감쇠) ⑦ 망치를 위·뒤로 크게 들어 빠르게 내려치고 짧은 반동 후 복귀, 카메라·모루 관통 금지. 검증은 1인칭으로 처음~완료 한 번에.
 1. RefinementScene 불 이펙트 문제
    - ① 화로 불꽃 파티클이 캡처에 안 보임(재생 중·66개, 뷰포트 x 0.01로 왼쪽 끝) → Scene 뷰로 위치 확인, 화로 앞쪽으로 당기기.
    - ② 불 이펙트를 넣은 뒤 캡처 화면 전체가 오돌토돌함(후처리를 꺼도 같음, 원인 미확인 — 캡처 압축일 수도) → Game 뷰에서 직접 확인.
@@ -57,6 +59,8 @@
 7. 나중: 벽·바닥 텍스처 VARCO 재생성, 그림자 재도입 여부, 기획 남은 것(능력치 계산·재단조·연마·저장·훈련 정산).
 
 ## 주의 (실수했던 것)
+- 스크립트 수정·Refresh 직후 바로 플레이하면 플레이 중 도메인 리로드가 한 번 더 일어나 비직렬화 필드(ForgingController._session)가 null → NRE 반복. 컴파일이 끝난 걸 확인하고 플레이할 것.
+- MCP execute_code 왕복이 약 4초라 프레임 단위 검증(연타·타격마다 변형)은 EditorApplication.update 콜백 드라이버로 Unity 안에서 돌리고 결과를 파일로 남겨 읽을 것(플레이 종료 시 콜백 스스로 해제).
 - 플레이 중 코드 수정은 적용 안 됨. MCP 리프레시 중 Unity가 잠시 끊기면 기다렸다 재시도.
 - 씬에 직렬화된 값이 코드 기본값보다 우선 → 기본값을 바꿀 땐 SerializedObject로 씬 값도 갱신.
 - 테스트 전에 대상 에셋 원본을 스냅샷하고 사용자 데이터는 건드리지 말 것(테스트 되돌리기가 사용자의 BladeB_Fit을 비워 git으로 복구한 적 있음).

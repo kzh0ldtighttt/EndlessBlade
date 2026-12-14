@@ -16,7 +16,28 @@ public static class WebTestBuild
     [MenuItem("EndlessBlade/Web 테스트 빌드 (재련 씬)")]
     static void BuildFromMenu()
     {
-        if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) Build();
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        var dir = Build();
+        if (dir != null) Deploy(dir);
+    }
+
+    // 메뉴에서 만든 빌드만 배포한다. 진단용 Build() 호출은 공개 중인 버전을 바꾸지 않는다.
+    static void Deploy(string dir)
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo("node",
+                $"Tools/WebDeploy/deploy.mjs \"{dir}\" --base-url http://127.0.0.1:8081 --start-server")
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
+                StandardErrorEncoding = System.Text.Encoding.UTF8
+            });
+            string errors = p.StandardError.ReadToEnd();
+            p.WaitForExit();
+            if (p.ExitCode != 0) Debug.LogError($"[WebTestBuild] 배포 실패 {errors}");
+            else Debug.Log($"[WebTestBuild] 배포 완료 {dir} http://127.0.0.1:8081/test/");
+        }
+        catch (Exception e) { Debug.LogError($"[WebTestBuild] 배포 실행 실패 {e.Message}"); }
     }
 
     /// <summary>에디터를 닫은 상태에서: Unity.exe -batchmode -quit -projectPath . -executeMethod WebTestBuild.BuildFromCommandLine</summary>

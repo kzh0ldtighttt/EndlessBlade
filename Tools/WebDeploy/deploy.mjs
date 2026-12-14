@@ -6,8 +6,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import https from 'node:https';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
+const startServer = args.includes('--start-server');
+if (startServer) args.splice(args.indexOf('--start-server'), 1);
 const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 ? args.splice(i, 2)[1] : def; };
 const root = path.resolve(opt('root', 'Builds/WebHost'));
 const baseUrl = opt('base-url', 'http://localhost:8080').replace(/\/$/, '');
@@ -25,6 +29,23 @@ if (!staged.has('index.html')) fail('index.html 없음');
 const index = withBuildId(staged.get('index.html').toString('utf8'), rev);
 staged.set('index.html', Buffer.from(index));
 for (const ref of buildRefs(index)) if (!staged.has('Build/' + ref)) fail(`index.html 이 참조하는 Build/${ref} 가 빌드에 없음`);
+
+if (startServer) {
+  const { hostname, port } = new URL(baseUrl);
+  if (hostname !== '127.0.0.1' || !port) fail('로컬 서버 주소를 확인하세요.');
+  try { await get(baseUrl + '/test/'); }
+  catch (e) {
+    if (e.code !== 'ECONNREFUSED') throw e;
+    const server = spawn(process.execPath, [fileURLToPath(new URL('./serve.mjs', import.meta.url)), root, port],
+      { detached: true, windowsHide: true, stdio: 'ignore' });
+    server.unref();
+    for (let i = 0; i < 30; i++) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      try { await get(baseUrl + '/test/'); break; }
+      catch { if (i === 29) fail('테스트 서버 시작 실패'); }
+    }
+  }
+}
 
 try {
   // 2) 업로드
@@ -65,7 +86,7 @@ console.log(`배포 완료: ${rev} (${staged.size}개 파일) → ${baseUrl}/tes
 
 function withBuildId(html, id) {
   const tag = `<meta name="eb-build-id" content="${id}">`;
-  const label = `<div id="eb-build-id" style="position:fixed;right:4px;bottom:2px;z-index:9;font:10px monospace;color:rgba(255,255,255,.6);pointer-events:none">build ${id}</div>`;
+  const label = `<div id="eb-build-id" style="position:fixed;right:4px;bottom:2px;z-index:9;font:10px monospace;color:#fff;background:rgba(0,0,0,.5);padding:1px 4px;pointer-events:none">build ${id}</div>`;
   return html.replace(/<\/head>/i, `${tag}\n</head>`).replace(/<\/body>/i, `${label}\n</body>`);
 }
 function buildRefs(html) { // Unity 기본 템플릿: buildUrl + "/xxx.loader.js" 등

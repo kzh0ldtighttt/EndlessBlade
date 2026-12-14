@@ -2213,6 +2213,80 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1056451629}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &762507058
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1056451629}
+    m_Modifications:
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.37
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.025
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8688467083786147558, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+      propertyPath: m_Name
+      value: Firewood
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 3150474306388093854, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+--- !u!4 &762507059 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -775087538475059120, guid: 3bf1d0c34dd1dd840933a11cf66c4dff, type: 3}
+  m_PrefabInstance: {fileID: 762507058}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &833763960
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3253,6 +3327,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -775087538475059120, guid: 7e7e86e1fef93044aa7e86d6a7211c24, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1352753682}
+    - targetCorrespondingSourceObject: {fileID: -775087538475059120, guid: 7e7e86e1fef93044aa7e86d6a7211c24, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 762507059}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 8688467083786147558, guid: 7e7e86e1fef93044aa7e86d6a7211c24, type: 3}
       insertIndex: -1
@@ -4368,8 +4445,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
   m_RenderShadows: 1
-  m_RequiresDepthTextureOption: 2
-  m_RequiresOpaqueTextureOption: 2
+  m_RequiresDepthTextureOption: 1
+  m_RequiresOpaqueTextureOption: 1
   m_CameraType: 0
   m_Cameras: []
   m_RendererIndex: -1

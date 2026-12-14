@@ -11,7 +11,7 @@ const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'eb-deploy-'));
 const host = path.join(work, 'host');
 const port = 18000 + Math.floor(Math.random() * 1000);
-const base = `http://localhost:${port}`;
+const base = `http://127.0.0.1:${port}`;
 
 function fakeBuild(id) {
   const dir = path.join(work, id);
@@ -32,7 +32,7 @@ try {
   assert.match((await testPage()).html, /build revA/);
 
   const b = fakeBuild('revB');
-  assert.equal(deploy(b).status, 0, 'B 배포');
+  assert.equal(deploy(b, '--start-server').status, 0, '실행 중인 서버에 B 자동 배포');
   const p = await testPage();
   assert.match(p.html, /build revB/);
   assert.match(p.html, /<base href="..\/builds\/revB\/">/);

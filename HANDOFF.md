@@ -2,7 +2,7 @@
 
 > 2026-12-14 정리본(해결·중복된 기록 삭제, 같은 주제는 최신 내용 하나로 합침). 정리 전 전체본은 git **0e429d1**의 HANDOFF.md, 더 이전 기록(폐기된 2D 무대·RenderTexture 방식)은 **acdb900**. 버전별 변경 요약은 CHANGELOG.md.
 
-## 현재 상태 (v0.18.2)
+## 현재 상태 (v0.19.4)
 
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.
@@ -14,7 +14,7 @@
 ### 공용
 - 터치 효과 TouchRipple(Prefabs/UI/TouchRipple.prefab, Overlay Canvas 정렬 1001, 씬마다 하나): 링 모양·색·투명도(0.275) = 자식 `Ring` Image(비활성 템플릿, 켜서 미리보기 가능), 크기 40→160·0.35초·풀 8개 = 인스펙터. 이미지 Art/UI/Sprites/touch_ripple.png(Hovl Circle2 흰색 사본, 원본은 그대로). 터치와 마우스가 함께 들어오는 기기는 터치만 사용.
 - 씬 전환 = Screen Fader(ScreenFader 프리팹, Canvas 1000). 커서 = CursorController 프리팹(두 씬에 있고 첫 번째만 유지).
-- **커서 크기(결정됨, 다시 묻지 말 것)**: 하드웨어 커서 64px 원본 유지(사용자 선택). Windows 하드웨어 커서는 약 32px×화면 배율 상한이라 크게 못 함. 크기 조절이 필요해지면 UI 이미지 커서 또는 ForceSoftware(약 1프레임 지연)로 바꿔야 함.
+- 커서: 하드웨어 커서 64px 원본 유지(**결정됨, 다시 묻지 말 것**). Windows 하드웨어 커서는 약 32px×배율 상한 → 키우려면 UI 이미지 커서 또는 ForceSoftware(약 1프레임 지연).
 - 레트로 팔레트 후처리 = Rendering/TitlePalette/TitlePalettePass.cs. 모든 씬의 MainCamera 태그 카메라에 AfterRenderingPostProcessing으로 걸림(Customize는 UI 포함). 값은 Resources/TitleRetroSettings.mat, 볼륨은 씬별.
 
 ### TitleScene
@@ -38,23 +38,31 @@
 - VFX 미리보기(메뉴 EndlessBlade/VFX 미리보기 또는 Scene 뷰 "VFX" 버튼): 별도 공간, 원본 수정 없음. TrailRenderer가 미리보기에서 안 그려져 띠 메쉬를 직접 그림(실제와 다를 수 있음). 최소화 버튼은 VfxWindowChrome이 Win32로 켬(창 제목 "VFX 미리보기"로 찾음 — 제목을 바꾸면 같이). GetWindow는 최소화를 풀어 버리니 상태 확인은 Resources.FindObjectsOfTypeAll로.
 - Setup Stage 3D / Setup Part System: **플레이 중 실행 금지**. 기존 Stage가 있으면 참조만 다시 연결.
 
-### RefinementScene
-- v0.18.2: 원석 기반 형상 복원, 칼날 UV 기준 표면 보간. 화로 깊이 0.35m, 모루 상판 접근 간격 0.17m가 기본값.
+### Web 테스트 배포 (v0.19.4)
+- Unity 메뉴로 빌드하면 127.0.0.1 포트 8081 서버를 필요시 시작하고 자동 배포한다. 직접 Build() 호출과 배치 빌드는 배포하지 않는다.
+- 모바일 테스트는 프로젝트 루트에서 `pwsh -File Tools/WebDeploy/mobile.ps1` 실행. Builds/cloudflared.exe 필요. 8082 전용 서버로 최신 빌드만 공유하며 Builds/mobile-tunnel.log의 새 주소에 /test/를 붙인다. 터널 재시작 시 새 주소로 QR을 다시 만들어야 한다. 링크 소지자는 인증 없이 접근할 수 있다.
+- 재련 씬 Main Camera에서 Depth Texture와 Opaque Texture를 On으로 유지한다. Mobile 기본값으로 돌리면 타격 불똥이 사라진다. 20261214-170138-ebfd437 빌드에서 Edge로 두 차례 타격 시 불똥 확인.
+- 빌드 = 메뉴 EndlessBlade/Web 테스트 빌드 (재련 씬)(Editor/WebTestBuild.cs, 배치 모드 -executeMethod WebTestBuild.BuildFromCommandLine) → Builds/WebTest/<yyyyMMdd-HHmmss-sha>/ + build-id.txt. 씬 목록·Android 설정 안 건드림, 끝나면 원래 플랫폼 복귀. 첫 빌드 25분, 이후 12분(data 148MB Brotli 압축만 8분).
+- 배포 = `node Tools/WebDeploy/deploy.mjs [빌드] --root <문서 루트> --base-url <URL>`: builds/<rev>/ 업로드(있으면 거부) → HTTP 검증(바이트·br·wasm) → test/index.html 원자 교체(<base>로 리비전 참조 + 빌드 ID 라벨). 로컬 호스트 serve.mjs(8080), 자체 검사 selftest.mjs. 실제 HTTPS 호스팅은 미연결.
+- WebGL 빌드는 Mobile 품질만 포함한다. PC 품질까지 포함하면 추가 조명의 그림자 텍스처와 샘플러가 맞지 않아 브라우저가 메시 그리기를 거부했다. 20261214-164813-ebfd437 빌드에서 Edge로 화로·모루·작업대 표시 확인. 로컬 주소는 http://127.0.0.1:8081/test/ 이며 모바일 실기기 터치는 미검증.
 
-- v0.18.1: 작업 지점 전환 시 이동·회전 동시 보간. 가열 3초, 작업 중 완전 냉각 30초(열량 25% 하한), 최종 형태 완성부터 3초 냉각. 같은 메시로 원석에서 칼날까지 보간하며 주 조명은 소프트 그림자 사용. Edit Mode 7개 통과. Play Mode에서 재가열을 포함해 28타 완료 확인.
+### RefinementScene
+- v0.18.1~2: 가열 3초, 작업 중 완전 냉각 30초(열량 25% 하한), 완성 후 3초 냉각, 원석→칼날 같은 메시 보간(칼날 UV 기준 표면). 화로 깊이 0.35m, 모루 상판 접근 0.17m. 주 조명 소프트 그림자.
 
 - 대장간 씬. 구상도 = 프로젝트 루트 UI/가공.png. **원석 가열·타격(v0.18.0)** = Forging 오브젝트(ForgingController + 순수 로직 Core/ForgingSession·OreShapes·BladeProfile). 터치 지점·콜라이더: Props/Forge/{Touch,HeatSpot,OutSpot}, Props/Anvil/{Touch,OreSpot}, Props/Hammer/{Touch,StrikeFace}+HammerRig, Forging/Tongs(TongsRig, Grip, PH_TongsModel), Forging/Ore(OreView·HeatGlow, PH_OreModel, Touch, FinishedBlade=BladeA.glb). 원석 임시 메쉬·재질 = Art/Models/_Placeholder. HUD = Prefabs/UI/PH_ForgingHud.prefab. 테스트 = Scripts/Tests/EditMode(ForgingSessionTests).
 - 플레이 중 SwordSpot 검은 숨김(ForgingController.hideInPlay) — 사용자: 검은 에디터 값 조정용 배치.
 - Main Camera FOV 60, (0.15, 2.0, -1.55)에서 (0, 0.65, 0.4)를 내려다봄. SwordSpot(0.622, 0.667, 0.798) → **Sword(LoadoutSword, [SelectionBase], 로컬 (0,0,0.0914)) → Parts(SwordAssembly)**(v0.17.2 구조): SwordLoadout.Current(없으면 BladeA·GuardA·HandleA)를 Parts에 조립하고 길이 1.25·손잡이 원점 보정은 **Parts에만** 적용 → SwordSpot·Sword 위치·회전·크기는 씬 값이 플레이에 그대로 쓰임. **Parts 아래 파츠는 플레이 시작 때 다시 조립되므로 파츠를 직접 옮기지 말 것**(검을 옮기려면 Sword). 미리보기를 다시 만들려면 LoadoutSword.Build()를 에디터에서 호출. 칼날은 모루 상판에 닿고(틈 1mm 이내) 가드·손잡이는 모루 뒤쪽 끝 밖 — 기본 파츠 기준(다른 가드는 살짝 뜨거나 묻힐 수 있음). Directional(보라 0.35), 환경광 Flat.
-- 소품 11개 = Art/Models/Refinement/*.glb(VARCO 플로우 Refinement 386c7a59). 대부분 yaw 180(천은 0). **Anvil은 v0.17.2에서 뿔·좁은 허리·넓은 받침 모루로 교체** — 위치 (0,0,0.1), yaw 150(뿔이 화면 왼쪽), 스케일 1.25(사용자 조정). 받침 블록이 모루와 한 모델로 붙어 있음(사용자: 이번엔 사용, 다음부턴 모루·받침 따로 생성). **ArchWall_0~2는 v0.17.1에서 구멍 없는 새 모델로 교체** — 새 모델은 앞면이 로컬 +X라 yaw 90, 높이 3.42m(옛 모델 2.67m). 크기는 최대 변 1m 기준 배치 스케일(모루 1.6, 화로 2.2, 작업대 1.6, 벽 4, 기둥 3, 바닥 2, 깃발 1.5, 사슬 1.3, 통 0.8, 천 0.7, 망치 0.55).
+- **화로(v0.19.3)**: Forge.glb = 장작·불꽃 없는 숯 바닥 화로(GUID 유지). 장작 = Firewood.glb(Forge 자식, 로컬 (0,0.37,-0.025)·yaw 90·스케일 0.2, 숯 바닥 뒤편이라 원석 경로와 안 겹침). 화로 안쪽(모델 단위): 바닥 y 0.375, 폭 ±0.215, z +0.15~-0.13. Firewood 3,548 tris(+18%, 감소 시 구멍).
+- 소품 11개 = Art/Models/Refinement/*.glb(VARCO 플로우 Refinement 386c7a59). 대부분 yaw 180(천 0). **Anvil(v0.17.2)**: 뿔·받침 일체형, (0,0,0.1)·yaw 150·스케일 1.25(사용자 조정). **ArchWall_0~2(v0.17.1)**: 앞면 로컬 +X라 yaw 90, 높이 3.42m. 배치 스케일(최대 변 1m 기준): 모루 1.6, 화로 2.2, 작업대 1.6, 벽 4, 기둥 3, 바닥 2, 깃발 1.5, 사슬 1.3, 통 0.8, 천 0.7, 망치 0.55.
 - 불·빛(v0.17.0, 미완): Environment/Fx의 ForgeFlames·ForgeEmbers·CoalFlames, ForgeFire·CoalGlow 조명에 LightFlicker(v0.17.3: 밝기 intensity가 Light Intensity를 덮어씀, minScale, 주기 period 0.67초 — 이전 속도의 1/4). 불 소리 = ForgeFlames(SFX_FireMedium_L)·CoalFlames(SFX_FireSmall_L) 안의 AudioSource(Vefects 프리팹, 3D, 반복), 전체 볼륨 = Environment/Fx의 SfxVolume(플레이 중에만 적용, 소리별 비율은 각 AudioSource Volume). GlobalVolume(Art/Materials/RefinementVolume.asset, Bloom·Vignette) — 카메라 후처리는 꺼 둠.
 
 ## 다음 할 일 (우선순위 순)
+- (2026-12-14) Web 빌드 검은 화면 원인 → 모바일 터치 검증. HTTPS 호스팅 정보를 받으면 실제 배포.
 0. **재련 1인칭 개편(2026-12-14 사용자 7개 요구, 진행 중)**: ① 완성 칼날도 직전 열·색·발광 이어받아 서서히 식고 다 식으면 완료(그동안 입력 없음) ② HUD 타격 횟수 숨김(안내만) ③ 1인칭 이동·시점(모바일), 작업 지점 가까이에서만 집기·가열·타격, 집게·원석은 손을 따라옴 ④ 왼손 집게로 원석을 모루에 눌러 고정 + 오른손 망치, 손은 임시 도형 ⑤ 타격 프레임에 금속음+스파크 VFX 1회(기존 VFX 재사용, 인스턴스 재사용) ⑥ 망치 강도에 비례한 원석·집게 끝 불규칙 진동(빠른 감쇠) ⑦ 망치를 위·뒤로 크게 들어 빠르게 내려치고 짧은 반동 후 복귀, 카메라·모루 관통 금지. 검증은 1인칭으로 처음~완료 한 번에.
 1. RefinementScene 불 이펙트 문제
    - ① 화로 불꽃 파티클이 캡처에 안 보임(재생 중·66개, 뷰포트 x 0.01로 왼쪽 끝) → Scene 뷰로 위치 확인, 화로 앞쪽으로 당기기.
    - ② 불 이펙트를 넣은 뒤 캡처 화면 전체가 오돌토돌함(후처리를 꺼도 같음, 원인 미확인 — 캡처 압축일 수도) → Game 뷰에서 직접 확인.
-2. 소품 3개 교체(ArchWall은 v0.17.1 완료): Forge(뒷면 불 아치 복제)·CoalBarrel(회색 번짐·테두리)·Workbench(덧붙은 덩어리). Refinement 플로우 execution 826105c4에서 이미지 4장 완료, 3D는 생성 중에 중단됨 → get_output_downloads(glb, pivotToBottom) → 블렌더 검수(4방향 + 열린 경계 엣지 수로 구멍 확인) → 같은 이름 .glb로 덮어쓰기(GUID 유지라 씬 배치 그대로) → 크기·위치 재확인. 이 3개는 아직 옛 모델. 새 모델은 축이 옛 모델과 다를 수 있으니 메쉬 bounds로 확인하고 yaw를 맞출 것(ArchWall은 90° 달랐음).
+2. 소품 2개 교체(ArchWall v0.17.1, Forge v0.19.3 완료): CoalBarrel(회색 번짐·테두리)·Workbench(덧붙은 덩어리). 절차: 이미지 검수 → 3D → get_output_downloads(glb, pivotToBottom) → 블렌더 검수(6방향 + 열린 경계 엣지) → 같은 이름 .glb 덮어쓰기(GUID 유지) → bounds로 축·yaw 확인(ArchWall은 90° 달랐음) → 캡처.
 3. RefinementScene 구도·조명·소품 위치는 사용자 확인 대기, 가공 기능은 기획 대기. Customize → Ok → Refinement 경로는 v0.17.2 Sword 구조 변경 후 미검증(타이틀 → 재련 기본 검 경로만 플레이로 확인).
    - VARCO Refinement 플로우의 Anvil 프롬프트는 받침 포함 버전으로 바뀌어 있음(이전 프롬프트: 직사각형 돌 작업대). 다시 만들 땐 한 프롬프트에 한 오브젝트만.
 4. 미검증: UsdzImportBlocker(콘솔 에러 없는지, 더미 .usdz가 휴지통으로 가는지) / 부착 슬라이드(사용자 눈 확인) / Codex가 고친 v0.2.0 변경(바닥 따라오기·가까운 면 회전·보석 앞뒤) / 실기기 마우스·터치 입력 / 가드가 있을 때 핸들 위치.
@@ -80,4 +88,3 @@
 - BladeFit은 소켓 배열을 통째로 저장 → 공용 PartDefinition 소켓을 바꾸면 그 칼날은 다시 저장해야 반영. 파츠 크기(localScale)는 저장 안 함.
 - execute_code에서 프로젝트 타입은 Assembly-CSharp가 아니라 **EndlessBlade.Runtime** 어셈블리에 있음 → System.Type.GetType("X, Assembly-CSharp")는 null. AppDomain 어셈블리를 돌며 GetType으로 찾을 것.
 - 코드로 EditorSceneManager.OpenScene을 부르면 저장 확인 없이 현재 씬이 닫힘 → 먼저 isDirty 확인·저장. 사용자가 에디터에서 동시에 수정 중일 수 있음(2026-12-14: 작업 중 모루 스케일·천·석탄 통 위치를 사용자가 바꿈).
-- 씬에 저장된 검 미리보기가 코드 조립 결과와 다를 수 있음(v0.17.2 전: 손잡이 -1.04 vs 조립 -0.875) → 배치 계산 전 Build()로 미리보기를 다시 만들 것.

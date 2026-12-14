@@ -15,8 +15,20 @@ const types = {
 };
 
 http.createServer((req, res) => {
-  const url = decodeURIComponent(new URL(req.url, 'http://host').pathname);
+  let url;
+  try { url = decodeURIComponent(new URL(req.url, 'http://host').pathname); }
+  catch { res.writeHead(400); return res.end(); }
+  if (url.includes('\\') || url.includes('..') || url.includes('\0') || url.includes(':') ||
+      !(/^\/test\/?$/.test(url) || url === '/test/index.html' || /^\/builds\/[\w.-]+\//.test(url))) {
+    res.writeHead(404); return res.end();
+  }
   if (url === '/test') { res.writeHead(301, { Location: '/test/' }); return res.end(); }
+  if (process.argv.includes('--latest') && url.startsWith('/builds/')) {
+    const rev = url.split('/')[2];
+    if (!fs.readFileSync(path.join(root, 'test/index.html'), 'utf8').includes(`<base href="../builds/${rev}/">`)) {
+      res.writeHead(404); return res.end();
+    }
+  }
   let file = path.join(root, url);
   if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
   if (url.endsWith('/')) file = path.join(file, 'index.html');
@@ -31,4 +43,4 @@ http.createServer((req, res) => {
     res.writeHead(200, headers);
     res.end(buf);
   });
-}).listen(port, () => console.log(`serving ${root} at http://localhost:${port}/test/`));
+}).listen(port, '127.0.0.1', () => console.log(`serving ${root} at http://127.0.0.1:${port}/test/`));

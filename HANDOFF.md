@@ -2,7 +2,7 @@
 
 > 2026-12-14 정리본(해결·중복된 기록 삭제, 같은 주제는 최신 내용 하나로 합침). 정리 전 전체본은 git **0e429d1**의 HANDOFF.md, 더 이전 기록(폐기된 2D 무대·RenderTexture 방식)은 **acdb900**. 버전별 변경 요약은 CHANGELOG.md.
 
-## 현재 상태 (v0.17.0)
+## 현재 상태 (v0.17.1)
 
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.
@@ -42,14 +42,14 @@
 ### RefinementScene
 - 대장간 모루 위에 조립한 검을 눕혀 둔 씬, 조작 없음(휘두르기·찌르기는 사용자 요청으로 삭제 — 033341f에 있음). 구상도 = 프로젝트 루트 UI/가공.png.
 - Main Camera FOV 60, (0.15, 2.0, -1.55)에서 (0, 0.65, 0.4)를 내려다봄. SwordSpot(모루 윗면) → Sword(SwordAssembly + LoadoutSword, length 1.25): SwordLoadout.Current(없으면 BladeA·GuardA·HandleA)로 조립. 모루에 닿는 높이는 기본 파츠 기준(다른 가드는 살짝 뜨거나 묻힐 수 있음). Directional(보라 0.35), 환경광 Flat.
-- 소품 11개 = Art/Models/Refinement/*.glb(VARCO 플로우 Refinement 386c7a59). 대부분 yaw 180(천은 0). 크기는 최대 변 1m 기준 배치 스케일(모루 1.6, 화로 2.2, 작업대 1.6, 벽 4, 기둥 3, 바닥 2, 깃발 1.5, 사슬 1.3, 통 0.8, 천 0.7, 망치 0.55).
+- 소품 11개 = Art/Models/Refinement/*.glb(VARCO 플로우 Refinement 386c7a59). 대부분 yaw 180(천은 0). **ArchWall_0~2는 v0.17.1에서 구멍 없는 새 모델로 교체** — 새 모델은 앞면이 로컬 +X라 yaw 90, 높이 3.42m(옛 모델 2.67m). 크기는 최대 변 1m 기준 배치 스케일(모루 1.6, 화로 2.2, 작업대 1.6, 벽 4, 기둥 3, 바닥 2, 깃발 1.5, 사슬 1.3, 통 0.8, 천 0.7, 망치 0.55).
 - 불·빛(v0.17.0, 미완): Environment/Fx의 ForgeFlames·ForgeEmbers·CoalFlames, ForgeFire·CoalGlow 조명에 LightFlicker. GlobalVolume(Art/Materials/RefinementVolume.asset, Bloom·Vignette) — 카메라 후처리는 꺼 둠.
 
 ## 다음 할 일 (우선순위 순)
 1. RefinementScene 불 이펙트 문제
    - ① 화로 불꽃 파티클이 캡처에 안 보임(재생 중·66개, 뷰포트 x 0.01로 왼쪽 끝) → Scene 뷰로 위치 확인, 화로 앞쪽으로 당기기.
    - ② 불 이펙트를 넣은 뒤 캡처 화면 전체가 오돌토돌함(후처리를 꺼도 같음, 원인 미확인 — 캡처 압축일 수도) → Game 뷰에서 직접 확인.
-2. 소품 4개 교체: ArchWall(아치 안 구멍)·Forge(뒷면 불 아치 복제)·CoalBarrel(회색 번짐·테두리)·Workbench(덧붙은 덩어리). Refinement 플로우 execution 826105c4에서 이미지 4장 완료, 3D는 생성 중에 중단됨 → get_output_downloads(glb, pivotToBottom) → 블렌더 검수(4방향 + 열린 경계 엣지 수로 구멍 확인) → 같은 이름 .glb로 덮어쓰기(GUID 유지라 씬 배치 그대로) → 크기·위치 재확인. 지금 씬에는 옛 모델이 있음.
+2. 소품 3개 교체(ArchWall은 v0.17.1 완료): Forge(뒷면 불 아치 복제)·CoalBarrel(회색 번짐·테두리)·Workbench(덧붙은 덩어리). Refinement 플로우 execution 826105c4에서 이미지 4장 완료, 3D는 생성 중에 중단됨 → get_output_downloads(glb, pivotToBottom) → 블렌더 검수(4방향 + 열린 경계 엣지 수로 구멍 확인) → 같은 이름 .glb로 덮어쓰기(GUID 유지라 씬 배치 그대로) → 크기·위치 재확인. 이 3개는 아직 옛 모델. 새 모델은 축이 옛 모델과 다를 수 있으니 메쉬 bounds로 확인하고 yaw를 맞출 것(ArchWall은 90° 달랐음).
 3. RefinementScene 구도·조명·소품 위치는 사용자 확인 대기, 가공 기능은 기획 대기.
 4. 미검증: UsdzImportBlocker(콘솔 에러 없는지, 더미 .usdz가 휴지통으로 가는지) / 부착 슬라이드(사용자 눈 확인) / Codex가 고친 v0.2.0 변경(바닥 따라오기·가까운 면 회전·보석 앞뒤) / 실기기 마우스·터치 입력 / 가드가 있을 때 핸들 위치.
 5. 코드 리뷰(2026-12-10)에서 남은 주의점: SwordAnchor 미리보기 교체는 재컴파일 시 사라짐 / BladeFit을 복제된 칼날끼리 공유하면 저장 시 한쪽 값 소실(BladeEditorActions.cs:44) / SwordAnchor가 있으면 SwordPreviewView.mirrored·Orbit.Tilt 무시.

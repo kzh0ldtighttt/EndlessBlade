@@ -202,6 +202,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 82210024}
+  - component: {fileID: 82210025}
   m_Layer: 0
   m_Name: Fx
   m_TagString: Untagged
@@ -226,6 +227,19 @@ Transform:
   - {fileID: 833763961}
   m_Father: {fileID: 423924963}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &82210025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 82210023}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f842ec5c1de93e4099c49ee6a90bf84, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::SfxVolume
+  volume: 1
 --- !u!1001 &96312041
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -588,8 +602,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 86dc6746d1869ba4098e1a5b14b4200c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::LightFlicker
+  intensity: 1.5
   minScale: 0.6
-  speed: 6
+  period: 0.6666667
 --- !u!1001 &232507829
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1245,8 +1260,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 86dc6746d1869ba4098e1a5b14b4200c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::LightFlicker
+  intensity: 5
   minScale: 0.6
-  speed: 6
+  period: 0.6666667
 --- !u!1 &571529158
 GameObject:
   m_ObjectHideFlags: 0

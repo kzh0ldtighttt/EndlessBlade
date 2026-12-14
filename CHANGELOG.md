@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.17.3 — 2026-12-14
+
+### 수정
+- RefinementScene 화로·석탄 조명(LightFlicker)이 너무 빠르게 깜빡이던 문제: 흔들림 속도를 1/4로 낮춤. 인스펙터에서 **밝기(가장 밝을 때)·가장 어두울 때 배율·주기(초)**를 조절 가능, 플레이 중 바꿔도 바로 반영(주기를 바꿔도 밝기가 튀지 않음). 기존 speed 값은 period로 바뀜(ForgeFire 밝기 5, CoalGlow 1.5, 주기 0.67초)
+- RefinementScene 효과음(화로·석탄 불 소리) 볼륨을 Environment/Fx의 SfxVolume 슬라이더(0~1) 하나로 조절 가능. 각 AudioSource Volume에 곱해 소리끼리 비율 유지, 플레이 중 바로 반영(SfxVolume, Scripts/Runtime/RefinementScene/Fx)
+
 ## 0.17.2 — 2026-12-14
 
 ### 변경

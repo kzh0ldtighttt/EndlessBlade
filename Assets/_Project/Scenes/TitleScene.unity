@@ -6078,7 +6078,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d51eceaae3e15104f854e1ac1ce73370, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::TitleStart
-  nextScene: CustomizeScene
+  nextScene: RefinementScene
   startSfx: {fileID: 8300000, guid: 64120215a11489b469090fe366aabb36, type: 3}
   bgm: {fileID: 1307755155}
   fader: {fileID: 1248651176}

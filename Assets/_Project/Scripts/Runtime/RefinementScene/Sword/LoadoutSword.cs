@@ -1,12 +1,15 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>커스터마이즈에서 넘어온 검(없으면 인스펙터의 기본 파츠)을 조립하고,
-/// 정해진 길이로 맞춘 뒤 손잡이 중앙이 부모 원점에 오게 놓는다(부모 = 검을 놓을 자리).
-/// 씬에 미리 놓아 둔 검(에디터 미리보기)은 시작할 때 지우고 다시 조립한다.</summary>
-[RequireComponent(typeof(SwordAssembly))]
+/// <summary>커스터마이즈에서 넘어온 검(없으면 인스펙터의 기본 파츠)을 자식 assembly에 조립하고,
+/// 정해진 길이로 맞춘 뒤 손잡이 중앙이 이 오브젝트 원점에 오게 놓는다.
+/// 보정은 assembly(자식)에만 하므로 이 오브젝트의 위치·회전·크기는 씬에서 정한 값이 플레이에도 그대로 쓰인다.
+/// 씬에 미리 놓아 둔 파츠(에디터 미리보기)는 시작할 때 지우고 다시 조립한다.</summary>
+[SelectionBase]   // 씬에서 검 메쉬를 클릭하면 다시 조립되는 파츠 대신 이 오브젝트가 선택되게
 public class LoadoutSword : MonoBehaviour
 {
+    [Tooltip("파츠를 조립할 자식. 길이·손잡이 보정은 이 자식에만 적용한다")]
+    [SerializeField] SwordAssembly assembly;
     [Tooltip("커스터마이즈를 거치지 않고 이 씬을 바로 실행할 때 쓸 파츠(첫 번째 = 칼날). 에디터 미리보기도 이 파츠로 만든다")]
     [SerializeField] PartDefinition[] fallbackParts;
     [Tooltip("검 전체 길이(m). 모델 크기와 상관없이 이 길이로 맞춘다")]
@@ -19,13 +22,13 @@ public class LoadoutSword : MonoBehaviour
     /// <summary>자식(미리보기 포함)을 지우고 검을 조립한다. 에디터에서 부르면 기본 파츠로 미리보기를 만든다.</summary>
     public void Build()
     {
-        for (int i = transform.childCount - 1; i >= 0; i--)
+        var root = assembly.transform;
+        for (int i = root.childCount - 1; i >= 0; i--)
         {
-            var c = transform.GetChild(i).gameObject;
+            var c = root.GetChild(i).gameObject;
             c.SetActive(false);   // 바운드 계산에서 즉시 빠지도록
             if (Application.isPlaying) Destroy(c); else DestroyImmediate(c);
         }
-        var assembly = GetComponent<SwordAssembly>();
         if (Application.isPlaying && SwordLoadout.Current != null) SwordLoadout.Current.BuildInto(assembly);
         else if (fallbackParts.Length > 0)
         {
@@ -37,7 +40,7 @@ public class LoadoutSword : MonoBehaviour
 
     void Fit(SwordAssembly assembly)
     {
-        var t = transform;
+        var t = assembly.transform;
         t.localPosition = Vector3.zero;
         t.localScale = Vector3.one;
         t.rotation = Quaternion.identity;   // 월드 축에 맞춘 채 재야 렌더러 바운드가 부풀지 않는다

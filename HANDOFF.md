@@ -2,7 +2,7 @@
 
 > 2026-12-14 정리본(해결·중복된 기록 삭제, 같은 주제는 최신 내용 하나로 합침). 정리 전 전체본은 git **0e429d1**의 HANDOFF.md, 더 이전 기록(폐기된 2D 무대·RenderTexture 방식)은 **acdb900**. 버전별 변경 요약은 CHANGELOG.md.
 
-## 현재 상태 (v0.17.1)
+## 현재 상태 (v0.17.2)
 
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.
@@ -18,7 +18,7 @@
 - 레트로 팔레트 후처리 = Rendering/TitlePalette/TitlePalettePass.cs. 모든 씬의 MainCamera 태그 카메라에 AfterRenderingPostProcessing으로 걸림(Customize는 UI 포함). 값은 Resources/TitleRetroSettings.mat, 볼륨은 씬별.
 
 ### TitleScene
-- 아무 곳이나 누르면 TitleStart: clang_1 → 0.3초 → 0.7초 페이드(화면·BGM 함께) → CustomizeScene → 0.5초 밝아짐. BGM = `Title BGM`(Title.wav 반복).
+- 아무 곳이나 누르면 TitleStart: clang_1 → 0.3초 → 0.7초 페이드(화면·BGM 함께) → **RefinementScene(임시, 2026-12-14 사용자 요청 — 되돌리려면 TitleScene의 TitleStart.nextScene = CustomizeScene)** → 0.5초 밝아짐. BGM = `Title BGM`(Title.wav 반복).
 - 로고 = `Endless Blade Logo` Image(Art/UI/EndlessBladeTitleLogo.png). 짙거나 화려한 테두리 금지(금빛 테두리는 사용자가 "촌스럽다"며 취소).
 - legacy Animation이 Transform을 덮어씀: 검 부유는 `Sword Hover`(TitleSwordHoverLoop, y 0~+0.08) → 검 위치는 `Title Sword`, 메쉬 오프셋은 `TitleSword_Full`에서 수정. `Title Motion`(TitleAtmosphereLoop)의 Suspended Fragments/Stone 1~6은 클립이 위치를 정함(옮기려면 클립 수정). Orbit Comet은 `Orbit Comet Root`를 옮기고, 혜성의 씬 위치는 궤도 시작점 (1.17, 2.53, -0.06)과 같아야 트레일에 순간이동 자국이 안 남음. Gold Contacts도 같은 방식.
 - 랜턴 깜빡임 = LightPulse(최대 밝기는 Light Intensity, 폭·속도는 LightPulse). 타이틀 연출(Mandala·Fire·Trails)은 사용자 지시로 범위에서 제외.
@@ -41,8 +41,8 @@
 
 ### RefinementScene
 - 대장간 모루 위에 조립한 검을 눕혀 둔 씬, 조작 없음(휘두르기·찌르기는 사용자 요청으로 삭제 — 033341f에 있음). 구상도 = 프로젝트 루트 UI/가공.png.
-- Main Camera FOV 60, (0.15, 2.0, -1.55)에서 (0, 0.65, 0.4)를 내려다봄. SwordSpot(모루 윗면) → Sword(SwordAssembly + LoadoutSword, length 1.25): SwordLoadout.Current(없으면 BladeA·GuardA·HandleA)로 조립. 모루에 닿는 높이는 기본 파츠 기준(다른 가드는 살짝 뜨거나 묻힐 수 있음). Directional(보라 0.35), 환경광 Flat.
-- 소품 11개 = Art/Models/Refinement/*.glb(VARCO 플로우 Refinement 386c7a59). 대부분 yaw 180(천은 0). **ArchWall_0~2는 v0.17.1에서 구멍 없는 새 모델로 교체** — 새 모델은 앞면이 로컬 +X라 yaw 90, 높이 3.42m(옛 모델 2.67m). 크기는 최대 변 1m 기준 배치 스케일(모루 1.6, 화로 2.2, 작업대 1.6, 벽 4, 기둥 3, 바닥 2, 깃발 1.5, 사슬 1.3, 통 0.8, 천 0.7, 망치 0.55).
+- Main Camera FOV 60, (0.15, 2.0, -1.55)에서 (0, 0.65, 0.4)를 내려다봄. SwordSpot(0.622, 0.667, 0.798) → **Sword(LoadoutSword, [SelectionBase], 로컬 (0,0,0.0914)) → Parts(SwordAssembly)**(v0.17.2 구조): SwordLoadout.Current(없으면 BladeA·GuardA·HandleA)를 Parts에 조립하고 길이 1.25·손잡이 원점 보정은 **Parts에만** 적용 → SwordSpot·Sword 위치·회전·크기는 씬 값이 플레이에 그대로 쓰임. **Parts 아래 파츠는 플레이 시작 때 다시 조립되므로 파츠를 직접 옮기지 말 것**(검을 옮기려면 Sword). 미리보기를 다시 만들려면 LoadoutSword.Build()를 에디터에서 호출. 칼날은 모루 상판에 닿고(틈 1mm 이내) 가드·손잡이는 모루 뒤쪽 끝 밖 — 기본 파츠 기준(다른 가드는 살짝 뜨거나 묻힐 수 있음). Directional(보라 0.35), 환경광 Flat.
+- 소품 11개 = Art/Models/Refinement/*.glb(VARCO 플로우 Refinement 386c7a59). 대부분 yaw 180(천은 0). **Anvil은 v0.17.2에서 뿔·좁은 허리·넓은 받침 모루로 교체** — 위치 (0,0,0.1), yaw 150(뿔이 화면 왼쪽), 스케일 1.25(사용자 조정). 받침 블록이 모루와 한 모델로 붙어 있음(사용자: 이번엔 사용, 다음부턴 모루·받침 따로 생성). **ArchWall_0~2는 v0.17.1에서 구멍 없는 새 모델로 교체** — 새 모델은 앞면이 로컬 +X라 yaw 90, 높이 3.42m(옛 모델 2.67m). 크기는 최대 변 1m 기준 배치 스케일(모루 1.6, 화로 2.2, 작업대 1.6, 벽 4, 기둥 3, 바닥 2, 깃발 1.5, 사슬 1.3, 통 0.8, 천 0.7, 망치 0.55).
 - 불·빛(v0.17.0, 미완): Environment/Fx의 ForgeFlames·ForgeEmbers·CoalFlames, ForgeFire·CoalGlow 조명에 LightFlicker. GlobalVolume(Art/Materials/RefinementVolume.asset, Bloom·Vignette) — 카메라 후처리는 꺼 둠.
 
 ## 다음 할 일 (우선순위 순)
@@ -50,7 +50,8 @@
    - ① 화로 불꽃 파티클이 캡처에 안 보임(재생 중·66개, 뷰포트 x 0.01로 왼쪽 끝) → Scene 뷰로 위치 확인, 화로 앞쪽으로 당기기.
    - ② 불 이펙트를 넣은 뒤 캡처 화면 전체가 오돌토돌함(후처리를 꺼도 같음, 원인 미확인 — 캡처 압축일 수도) → Game 뷰에서 직접 확인.
 2. 소품 3개 교체(ArchWall은 v0.17.1 완료): Forge(뒷면 불 아치 복제)·CoalBarrel(회색 번짐·테두리)·Workbench(덧붙은 덩어리). Refinement 플로우 execution 826105c4에서 이미지 4장 완료, 3D는 생성 중에 중단됨 → get_output_downloads(glb, pivotToBottom) → 블렌더 검수(4방향 + 열린 경계 엣지 수로 구멍 확인) → 같은 이름 .glb로 덮어쓰기(GUID 유지라 씬 배치 그대로) → 크기·위치 재확인. 이 3개는 아직 옛 모델. 새 모델은 축이 옛 모델과 다를 수 있으니 메쉬 bounds로 확인하고 yaw를 맞출 것(ArchWall은 90° 달랐음).
-3. RefinementScene 구도·조명·소품 위치는 사용자 확인 대기, 가공 기능은 기획 대기.
+3. RefinementScene 구도·조명·소품 위치는 사용자 확인 대기, 가공 기능은 기획 대기. Customize → Ok → Refinement 경로는 v0.17.2 Sword 구조 변경 후 미검증(타이틀 → 재련 기본 검 경로만 플레이로 확인).
+   - VARCO Refinement 플로우의 Anvil 프롬프트는 받침 포함 버전으로 바뀌어 있음(이전 프롬프트: 직사각형 돌 작업대). 다시 만들 땐 한 프롬프트에 한 오브젝트만.
 4. 미검증: UsdzImportBlocker(콘솔 에러 없는지, 더미 .usdz가 휴지통으로 가는지) / 부착 슬라이드(사용자 눈 확인) / Codex가 고친 v0.2.0 변경(바닥 따라오기·가까운 면 회전·보석 앞뒤) / 실기기 마우스·터치 입력 / 가드가 있을 때 핸들 위치.
 5. 코드 리뷰(2026-12-10)에서 남은 주의점: SwordAnchor 미리보기 교체는 재컴파일 시 사라짐 / BladeFit을 복제된 칼날끼리 공유하면 저장 시 한쪽 값 소실(BladeEditorActions.cs:44) / SwordAnchor가 있으면 SwordPreviewView.mirrored·Orbit.Tilt 무시.
 6. 사용자 삭제 대기(MCP 삭제 차단): Assets/_Recovery(크래시 복구 씬), 빈 Data/Parts/BladeFits/BladeA_Fit.asset, Assets/Readme.asset·TutorialInfo·Screenshots. BladeB_Fit에 남은 옛 GuardA 보석 항목은 무시됨.
@@ -70,3 +71,6 @@
 - 씬 로딩 직후 첫 프레임 unscaledDeltaTime이 0.3초 이상 → ScreenFader는 프레임당 최대 1/30초로 제한.
 - 방향성 조명은 type==Directional로 찾기(FindAnyObjectByType<Light>는 랜턴을 잡음).
 - BladeFit은 소켓 배열을 통째로 저장 → 공용 PartDefinition 소켓을 바꾸면 그 칼날은 다시 저장해야 반영. 파츠 크기(localScale)는 저장 안 함.
+- execute_code에서 프로젝트 타입은 Assembly-CSharp가 아니라 **EndlessBlade.Runtime** 어셈블리에 있음 → System.Type.GetType("X, Assembly-CSharp")는 null. AppDomain 어셈블리를 돌며 GetType으로 찾을 것.
+- 코드로 EditorSceneManager.OpenScene을 부르면 저장 확인 없이 현재 씬이 닫힘 → 먼저 isDirty 확인·저장. 사용자가 에디터에서 동시에 수정 중일 수 있음(2026-12-14: 작업 중 모루 스케일·천·석탄 통 위치를 사용자가 바꿈).
+- 씬에 저장된 검 미리보기가 코드 조립 결과와 다를 수 있음(v0.17.2 전: 손잡이 -1.04 vs 조립 -0.875) → 배치 계산 전 Build()로 미리보기를 다시 만들 것.

@@ -2,17 +2,19 @@ using UnityEngine;
 
 /// <summary>원석(이 오브젝트 = 이동 피벗, 바닥 가운데, +z = 칼끝 방향). 시각 자식의 메쉬를 진행도에 따라
 /// 원석 → 납작 → 길쭉 → 칼날로 보간하고, 마지막 변형이 끝나면 같은 윤곽·위치의 완성 칼날로 바꾼다.
-/// 터치 콜라이더는 현재 형태 크기에 맞춘다.</summary>
+/// 터치 콜라이더는 현재 형태 크기에 맞추고, 표면 메쉬 콜라이더는 변형이 끝날 때마다 다시 굽는다(실제 타격점 판정).</summary>
 public class OreView : MonoBehaviour
 {
     [Tooltip("변형할 시각 메쉬. 모델을 바꿀 땐 이 MeshFilter의 메쉬만 바꾸면 된다")]
     [SerializeField] MeshFilter visual;
     [Tooltip("마지막 타격 뒤 보여 줄 완성 칼날(이 오브젝트 자식). 마지막 형태의 윤곽·바닥은 이 메쉬에서 잰다")]
     [SerializeField] MeshFilter finished;
-    [Tooltip("완성 칼날의 파츠 정의(색 톤·광택을 검과 같게). 비워 두면 머티리얼 그대로")]
+    [Tooltip("완성 칼날의 파츠 정의(색 톤·광택을 검과 같게, 원석에도 같은 값을 써서 바뀌는 순간 색이 튀지 않게). 비워 두면 머티리얼 그대로")]
     [SerializeField] PartDefinition finishedPart;
     [Tooltip("터치 콜라이더(이 오브젝트 자식, 위치·회전 0)")]
     [SerializeField] BoxCollider touch;
+    [Tooltip("실제 표면 타격점 판정용(시각 메쉬와 같은 오브젝트). 변형이 끝날 때마다 메쉬를 다시 넣는다")]
+    [SerializeField] MeshCollider surface;
     [SerializeField] HeatGlow glow;
     [Tooltip("납작해진 형태(진행 1/3)의 크기(m: 폭, 두께, 길이)")]
     [SerializeField] Vector3 flatSize = new Vector3(0.17f, 0.035f, 0.2f);
@@ -22,6 +24,10 @@ public class OreView : MonoBehaviour
     [SerializeField, Min(0.05f)] float morphSeconds = 0.5f;
     [Tooltip("칼날 윤곽을 재는 길이 방향 구간 수")]
     [SerializeField, Range(4, 64)] int profileBins = 32;
+    [Tooltip("집게가 잡는 점: 뿌리(-z) 끝에서 안쪽으로 들어온 거리(m)")]
+    [SerializeField, Min(0f)] float holdInset = 0.03f;
+    [Tooltip("망치가 칠 수 있는 범위: 뿌리 끝에서 이만큼은 집게 자리라 피함(m)")]
+    [SerializeField, Min(0f)] float tongsClearance = 0.13f;
     [Tooltip("터치 판정 여유(m)")]
     [SerializeField, Min(0f)] float touchPadding = 0.03f;
 
@@ -34,7 +40,9 @@ public class OreView : MonoBehaviour
 
     public bool IsFinished { get; private set; }
     public Collider Touch => touch;
-    public Vector3 TopCenter => transform.TransformPoint(new Vector3(_shape.center.x, _shape.max.y, _shape.center.z));
+    public Vector3 TopCenter => SurfacePoint(_shape.center);
+    /// <summary>집게가 잡는 점(뿌리 쪽 끝, 두께 가운데).</summary>
+    public Vector3 HoldPoint => transform.TransformPoint(new Vector3(_shape.center.x, _shape.center.y, Mathf.Min(_shape.center.z, _shape.min.z + holdInset)));
 
     void Awake()
     {
@@ -51,18 +59,42 @@ public class OreView : MonoBehaviour
         _floor = profile.Floor;
         _keys = OreShapes.BuildKeys(rock, flatSize, barSize, profile);
         _work = new Vector3[rock.Length];
-        if (finishedPart) PartVisuals.ApplyGloss(finished.gameObject, finishedPart);
+        if (finishedPart)
+        {
+            PartVisuals.ApplyGloss(finished.gameObject, finishedPart);
+            PartVisuals.ApplyGloss(visual.gameObject, finishedPart);
+        }
         finished.gameObject.SetActive(false);
         Apply(0f);
+        Bake();
+    }
+
+    void Bake()
+    {
+        surface.sharedMesh = null;   // 같은 메쉬를 다시 넣어야 새 모양으로 굽는다
+        surface.sharedMesh = _mesh;
     }
 
     public void SetHeat(float heat) => glow.SetHeat(heat);
 
-    /// <summary>망치가 칠 점: 누른 곳을 칼날 축 위로 옮겨 현재 형태 윗면에 둔다.</summary>
-    public Vector3 HitPoint(Vector3 world)
+    /// <summary>탭한 광선이 실제 표면에 닿은 점(이 오브젝트 로컬). 표면을 빗나가면(터치 여유 안) fallback 점.</summary>
+    public Vector3 SurfaceLocal(Ray ray, Vector3 fallbackWorld)
     {
-        float z = transform.InverseTransformPoint(world).z, half = _shape.extents.z * 0.8f;
-        return transform.TransformPoint(new Vector3(_shape.center.x, _shape.max.y, Mathf.Clamp(z, _shape.center.z - half, _shape.center.z + half)));
+        Physics.SyncTransforms();   // 진동 직후에도 콜라이더 위치가 맞게(입력 때만)
+        return transform.InverseTransformPoint(surface.Raycast(ray, out var hit, 50f) ? hit.point : fallbackWorld);
+    }
+
+    /// <summary>저장한 로컬 점 위치의 지금 형태 윗면(망치가 닿을 점). 집게 자리와 끝은 피한다.</summary>
+    public Vector3 SurfacePoint(Vector3 local)
+    {
+        float lo = Mathf.Min(_shape.center.z, _shape.min.z + tongsClearance), hi = Mathf.Max(lo, _shape.max.z - 0.05f);
+        local.x = Mathf.Clamp(local.x, _shape.center.x - _shape.extents.x * 0.8f, _shape.center.x + _shape.extents.x * 0.8f);
+        local.z = Mathf.Clamp(local.z, lo, hi);
+        local.y = _shape.max.y + 0.05f;
+        var top = transform.TransformPoint(local);
+        if (surface.Raycast(new Ray(top, -transform.up), out var hit, 0.2f)) return hit.point;
+        local.y = _shape.max.y;
+        return transform.TransformPoint(local);
     }
 
     /// <summary>현재 보이는 형태에서 progress 형태로 morphSeconds 동안 부드럽게 바꾼다.</summary>
@@ -78,7 +110,9 @@ public class OreView : MonoBehaviour
         if (_t >= 1f) return;
         _t = Mathf.Min(1f, _t + Time.deltaTime / morphSeconds);
         Apply(Mathf.Lerp(_from, _to, _t * _t * (3f - 2f * _t)));
-        if (_t >= 1f && _to >= 1f) Finish();
+        if (_t < 1f) return;
+        Bake();
+        if (_to >= 1f) Finish();
     }
 
     void Apply(float progress)
@@ -88,6 +122,7 @@ public class OreView : MonoBehaviour
         for (int i = 0; i < _work.Length; i++) _work[i] = _toMesh.MultiplyPoint3x4(_work[i]);
         _mesh.SetVertices(_work);
         _mesh.RecalculateNormals();
+        _mesh.RecalculateTangents();   // 칼날과 같은 노멀 맵 재질을 쓰므로
         _mesh.RecalculateBounds();
         touch.center = _shape.center;
         touch.size = _shape.size + Vector3.one * (touchPadding * 2f);

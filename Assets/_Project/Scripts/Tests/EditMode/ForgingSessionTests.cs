@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class ForgingSessionTests
 {
-    static ForgingSession New(int seed = 1) => new ForgingSession(10, 30, 60f, 0.25f, 1.5f, new System.Random(seed));
+    static ForgingSession New(int seed = 1) => new ForgingSession(10, 30, 60f, 0.25f, 1.5f, 3f, new System.Random(seed));
 
     static void Do(ForgingSession s, ForgeTarget t)
     {
@@ -26,7 +26,7 @@ public class ForgingSessionTests
         var s = New();
         Do(s, ForgeTarget.Tongs); Do(s, ForgeTarget.Ore); Do(s, ForgeTarget.Forge);
         HeatAndPullOut(s);
-        Do(s, ForgeTarget.Anvil); Do(s, ForgeTarget.Hammer);
+        Do(s, ForgeTarget.Anvil);
         Assert.AreEqual(ForgeTarget.Ore, s.Next);
         return s;
     }
@@ -55,6 +55,29 @@ public class ForgingSessionTests
     }
 
     [Test]
+    public void LastHit_CoolsToZeroInExactlyThreeSeconds_IgnoringInput()
+    {
+        var s = ReadyToStrike();
+        for (int i = 0; i < s.TargetHits; i++) { s.TryBegin(ForgeTarget.Ore); s.RegisterHit(); s.Finish(); }
+        Assert.AreEqual(ForgeStep.FinalCooling, s.Step);
+        Assert.IsTrue(s.IsShaped);
+        float heat = s.Heat;
+        Assert.Greater(heat, 0.25f);
+        s.Tick(1.5f);
+        Assert.AreEqual(heat * 0.5f, s.Heat, 1e-4f, "3초 동안 선형으로 식음");
+        Assert.IsFalse(s.NeedsReheat, "최종 냉각 중엔 재가열 없음");
+        Assert.AreEqual(ForgeTarget.None, s.Next);
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Forge));
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Ore));
+        s.Tick(1.49f);
+        Assert.IsFalse(s.IsDone, "2.99초엔 아직");
+        Assert.Greater(s.Heat, 0f);
+        s.Tick(0.01f);
+        Assert.IsTrue(s.IsDone, "3초에 완료");
+        Assert.AreEqual(0f, s.Heat);
+    }
+
+    [Test]
     public void EachStrike_CountsOnce_AndStopsAtTarget()
     {
         var s = ReadyToStrike();
@@ -67,7 +90,7 @@ public class ForgingSessionTests
             s.Finish();
         }
         Assert.AreEqual(s.TargetHits, s.Hits);
-        Assert.IsTrue(s.IsDone);
+        Assert.IsTrue(s.IsShaped);
         Assert.AreEqual(1f, s.Progress);
         Assert.IsFalse(s.TryBegin(ForgeTarget.Ore), "완료 후 추가 타격 없음");
         Assert.IsFalse(s.RegisterHit());
@@ -91,8 +114,8 @@ public class ForgingSessionTests
         HeatAndPullOut(s);
         Assert.AreEqual(3, s.Hits);
         Assert.AreEqual(target, s.TargetHits);
-        Assert.AreEqual(ForgeTarget.Anvil, s.Next, "재가열 후 모루 → 망치 → 원석 순서");
-        Do(s, ForgeTarget.Anvil); Do(s, ForgeTarget.Hammer);
+        Assert.AreEqual(ForgeTarget.Anvil, s.Next, "재가열 후 모루 → 원석 순서");
+        Do(s, ForgeTarget.Anvil);
         Assert.AreEqual(ForgeTarget.Ore, s.Next);
     }
 

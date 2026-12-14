@@ -1,0 +1,129 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.AI;
+
+/// <summary>1인칭 플레이어. 이 오브젝트 = 발 위치·좌우 회전, head = 눈높이 카메라·위아래 회전.
+/// 작업 지점(stand)으로 NavMesh 길을 둥글게 편 경로로 걸어가고(위치만), 시점은 드래그 또는 자동 바라보기(Focus)로만 돈다.
+/// 자동 바라보기는 방향만 부드럽게 따라가며(걷는 중에도 대상 유지), 직접 드래그하면 바로 해제된다.</summary>
+public class PlayerRig : MonoBehaviour
+{
+    const int MaxCorners = 16, MaxPoints = MaxCorners * 8;
+
+    [SerializeField] Transform head;
+    [SerializeField, Min(0.1f)] float walkSpeed = 1.6f;
+    [Tooltip("화면 높이만큼 드래그했을 때 도는 각도(도)")]
+    [SerializeField] float lookDegrees = 150f;
+    [Tooltip("위아래 시점 한계(도, 아래가 +)")]
+    [SerializeField] Vector2 pitchLimits = new Vector2(-25f, 75f);
+    [Tooltip("자동으로 대상을 바라볼 때 방향이 따라붙는 시간(초)")]
+    [SerializeField, Min(0.05f)] float focusSeconds = 0.45f;
+    [Tooltip("걷는 길의 꺾인 곳을 둥글게 펴는 횟수")]
+    [SerializeField, Range(0, 3)] int pathSmoothing = 2;
+
+    readonly Vector3[] _corners = new Vector3[MaxCorners];
+    readonly Vector3[] _path = new Vector3[MaxPoints], _swap = new Vector3[MaxPoints];
+    NavMeshPath _nav;
+    float _yaw, _pitch, _yawVel, _pitchVel;
+    bool _focusing;
+    Vector3 _focus;
+
+    /// <summary>지금 서 있는 작업 지점(걷는 중이거나 처음엔 null).</summary>
+    public Transform At { get; private set; }
+    public bool Walking { get; private set; }
+
+    void Awake()
+    {
+        _nav = new NavMeshPath();
+        _yaw = transform.eulerAngles.y;
+        _pitch = Mathf.DeltaAngle(0f, head.localEulerAngles.x);
+    }
+
+    /// <summary>드래그로 시점을 돌린다(걷는 중에도). 자동 바라보기는 해제.</summary>
+    public void Look(Vector2 deltaPixels)
+    {
+        _focusing = false;
+        float k = lookDegrees / Mathf.Max(1, Screen.height);
+        _yaw += deltaPixels.x * k;
+        _pitch = Mathf.Clamp(_pitch - deltaPixels.y * k, pitchLimits.x, pitchLimits.y);
+        Apply();
+    }
+
+    /// <summary>point 쪽으로 시선만 부드럽게 돌린다. 다음 Focus나 드래그 전까지 그 점을 계속 바라본다.</summary>
+    public void Focus(Vector3 point)
+    {
+        _focus = point;
+        _focusing = true;
+        _yawVel = _pitchVel = 0f;
+    }
+
+    void Update()
+    {
+        if (!_focusing) return;
+        var d = _focus - head.position;
+        float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        float pitch = Mathf.Clamp(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, pitchLimits.x, pitchLimits.y);
+        _yaw = Mathf.SmoothDampAngle(_yaw, yaw, ref _yawVel, focusSeconds);
+        _pitch = Mathf.SmoothDampAngle(_pitch, pitch, ref _pitchVel, focusSeconds);
+        Apply();
+    }
+
+    /// <summary>stand까지 걸어간다(막힌 곳은 돌아서, 꺾인 곳은 둥글게). 시선은 건드리지 않는다.</summary>
+    public IEnumerator WalkTo(Transform stand)
+    {
+        Walking = true;
+        At = null;
+        var goal = stand.position;
+        goal.y = transform.position.y;
+        int n = 0;
+        if (NavMesh.CalculatePath(transform.position, goal, NavMesh.AllAreas, _nav) && _nav.status == NavMeshPathStatus.PathComplete)
+            n = _nav.GetCornersNonAlloc(_corners);
+        if (n < 2) n = 2;   // 길을 못 찾으면 곧장
+        _corners[0] = transform.position;
+        _corners[n - 1] = goal;
+        for (int i = 0; i < n; i++) { _corners[i].y = goal.y; _path[i] = _corners[i]; }   // NavMesh 높이 오차로 출렁이지 않게
+        for (int k = 0; k < pathSmoothing && n * 2 <= MaxPoints; k++) n = Round(n);
+        float total = 0f;
+        for (int i = 1; i < n; i++) total += Vector3.Distance(_path[i - 1], _path[i]);
+        float seconds = Mathf.Max(0.35f, total / walkSpeed);
+        for (float t = 0f; t < 1f;)
+        {
+            t = Mathf.Min(1f, t + Time.deltaTime / seconds);
+            transform.position = Along(n, t * t * (3f - 2f * t) * total);
+            if (t < 1f) yield return null;
+        }
+        At = stand;
+        Walking = false;
+    }
+
+    /// <summary>꺾인 점마다 1/4·3/4 지점 두 개로 바꿔 모서리를 깎는다(양 끝은 그대로).</summary>
+    int Round(int n)
+    {
+        int m = 0;
+        _swap[m++] = _path[0];
+        for (int i = 0; i < n - 1; i++)
+        {
+            _swap[m++] = Vector3.Lerp(_path[i], _path[i + 1], 0.25f);
+            _swap[m++] = Vector3.Lerp(_path[i], _path[i + 1], 0.75f);
+        }
+        _swap[m++] = _path[n - 1];
+        System.Array.Copy(_swap, _path, m);
+        return m;
+    }
+
+    Vector3 Along(int n, float distance)
+    {
+        for (int i = 1; i < n; i++)
+        {
+            float d = Vector3.Distance(_path[i - 1], _path[i]);
+            if (distance <= d) return Vector3.Lerp(_path[i - 1], _path[i], d > 1e-5f ? distance / d : 1f);
+            distance -= d;
+        }
+        return _path[n - 1];
+    }
+
+    void Apply()
+    {
+        transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
+        head.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+    }
+}

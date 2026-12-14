@@ -1,48 +1,103 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>집게(이 오브젝트 = 이동 피벗). 시각 모델·터치 콜라이더·집는 점(grip)은 자식으로 분리돼 있어 모델만 바꿀 수 있다.
-/// 집는 점이 대상 지점에 오도록 카메라 반대쪽을 향해 숙여 옮기고, 든 원석은 집는 점을 따라온다.</summary>
+/// <summary>왼손 집게(이 오브젝트 = 이동 피벗, 자식: 시각 모델·왼손·터치 콜라이더·집는 점 grip).
+/// 작업대에 놓임(Rest) → 카메라 왼쪽 아래에 들림(Carry, 집은 원석이 집게 방향으로 끝을 물린 채 따라옴) → 원석의 잡는 점을 따라가며 누름(Follow).
+/// 자세가 바뀔 땐 moveSeconds 동안 부드럽게 옮긴다. 원석 진동(OreShake)보다 늦게 갱신해 집게 끝이 원석에서 떨어지지 않는다.</summary>
+[DefaultExecutionOrder(100)]
 public class TongsRig : MonoBehaviour
 {
-    [Tooltip("원석을 집는 점(집게 끝). 원석 피벗(바닥 가운데)이 이 점에 온다")]
+    enum Mode { Rest, Carry, Follow }
+
+    [Tooltip("원석을 집는 점(집게 끝)")]
     [SerializeField] Transform grip;
     [SerializeField] Collider touch;
-    [Tooltip("집게가 이 카메라 반대쪽을 향한다")]
+    [Tooltip("1인칭 카메라")]
     [SerializeField] Transform viewer;
-    [Tooltip("집게가 아래로 숙이는 각도(도)")]
-    [SerializeField, Range(0f, 80f)] float pitch = 35f;
-    [Tooltip("한 번 옮기는 시간(초)")]
-    [SerializeField, Min(0.05f)] float moveSeconds = 0.6f;
-    [Tooltip("옮길 때 위로 볼록하게 뜨는 높이(m)")]
-    [SerializeField, Min(0f)] float arc = 0.2f;
-    [Tooltip("선택했을 때 들어 올리는 높이(m)")]
-    [SerializeField, Min(0f)] float selectLift = 0.08f;
+    [Tooltip("들고 있을 때 카메라 기준 위치(m)")]
+    [SerializeField] Vector3 carryPosition = new Vector3(-0.13f, -0.26f, 0.42f);
+    [Tooltip("들고 있을 때 카메라 기준 회전(도)")]
+    [SerializeField] Vector3 carryEuler = new Vector3(25f, 12f, 0f);
+    [Tooltip("원석을 누를 때 집게가 시선보다 오른쪽으로 향하는 각도(도). 손잡이는 왼쪽 아래로 빠진다")]
+    [SerializeField, Range(-90f, 90f)] float pressYaw = 30f;
+    [Tooltip("원석을 누를 때 아래로 숙인 각도(도)")]
+    [SerializeField, Range(0f, 80f)] float pressPitch = 40f;
+    [SerializeField, Min(0.05f)] float moveSeconds = 0.45f;
 
-    Vector3 _restPos;
-    Quaternion _restRot;
-    Transform _held;
+    Mode _mode;
+    OreView _ore;
+    Quaternion _oreFrom;   // Carry 시작 때 원석 자세(집게 방향으로 서서히 돌림)
+    bool _attached;        // Follow: 이미 잡고 있던 원석(옮기는 동안 집게 끝을 붙인 채 돌기만)
+    Pose _from, _rest;
+    float _blend = 1f;
 
     public Collider Touch => touch;
 
-    void Awake() { _restPos = transform.position; _restRot = transform.rotation; }
+    void Awake() { _rest = new Pose(transform.position, transform.rotation); }
 
-    public IEnumerator Select() => PoseTween.Move(transform, _restPos + Vector3.up * selectLift, _restRot, moveSeconds * 0.5f, 0f);
-
-    public IEnumerator GoRest() => PoseTween.Move(transform, _restPos, _restRot, moveSeconds, arc);
-
-    /// <summary>집는 점을 target으로 옮긴다. 든 원석은 heldRot 자세로 돌며 따라온다.</summary>
-    public IEnumerator MoveTo(Vector3 target, Quaternion heldRot)
+    /// <summary>손에 든다. 원석을 잡고 있으면 잡는 점을 집게 끝에 둔 채 함께 든다.</summary>
+    public IEnumerator Carry()
     {
-        var flat = target - viewer.position;
-        flat.y = 0f;
-        flat = flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector3.forward;
-        float rad = pitch * Mathf.Deg2Rad;
-        var rot = Quaternion.LookRotation(flat * Mathf.Cos(rad) + Vector3.down * Mathf.Sin(rad), Vector3.up);
-        var gripOffset = rot * Vector3.Scale(transform.InverseTransformPoint(grip.position), transform.lossyScale);
-        return PoseTween.Move(transform, target - gripOffset, rot, moveSeconds, arc, _held, grip, heldRot);
+        if (_ore) _oreFrom = _ore.transform.rotation;
+        return Blend(Mode.Carry);
     }
 
-    public void Hold(Transform ore) => _held = ore;
-    public void Release() => _held = null;
+    /// <summary>원석의 잡는 점을 따라가며 누른다(원석은 다른 쪽에서 움직인다).</summary>
+    public IEnumerator Follow(OreView ore)
+    {
+        _attached = ore == _ore;
+        _ore = ore;
+        return Blend(Mode.Follow);
+    }
+
+    /// <summary>원석을 놓는다(Follow 중이면 그 자리에 그대로 둔다).</summary>
+    public void Release() => _ore = null;
+
+    IEnumerator Blend(Mode mode)
+    {
+        _from = new Pose(transform.position, transform.rotation);
+        _mode = mode;
+        _blend = 0f;
+        while (_blend < 1f) yield return null;
+    }
+
+    void LateUpdate()
+    {
+        var to = Target();
+        float s = 1f;
+        if (_blend < 1f)
+        {
+            _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);
+            s = _blend * _blend * (3f - 2f * _blend);
+            var rot = Quaternion.Slerp(_from.rotation, to.rotation, s);
+            to = new Pose(_mode == Mode.Follow && _attached ? _ore.HoldPoint - rot * GripOffset : Vector3.Lerp(_from.position, to.position, s), rot);
+        }
+        transform.SetPositionAndRotation(to.position, to.rotation);
+        if (_mode != Mode.Carry || !_ore) return;
+        _ore.transform.rotation = Quaternion.Slerp(_oreFrom, grip.rotation, s);
+        _ore.transform.position += grip.position - _ore.HoldPoint;
+    }
+
+    Pose Target()
+    {
+        switch (_mode)
+        {
+            case Mode.Carry: return new Pose(viewer.TransformPoint(carryPosition), viewer.rotation * Quaternion.Euler(carryEuler));
+            case Mode.Follow when _ore: return Aim(_ore.HoldPoint);
+            default: return _rest;
+        }
+    }
+
+    /// <summary>집는 점이 point에 오고, 카메라 왼쪽 아래에서 뻗어 나온 자세.</summary>
+    Pose Aim(Vector3 point)
+    {
+        var flat = point - viewer.position;
+        flat.y = 0f;
+        flat = Quaternion.AngleAxis(pressYaw, Vector3.up) * (flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector3.forward);
+        float rad = pressPitch * Mathf.Deg2Rad;
+        var rot = Quaternion.LookRotation(flat * Mathf.Cos(rad) + Vector3.down * Mathf.Sin(rad), Vector3.up);
+        return new Pose(point - rot * GripOffset, rot);
+    }
+
+    Vector3 GripOffset => Vector3.Scale(grip.localPosition, transform.lossyScale);
 }

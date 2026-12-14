@@ -43,7 +43,7 @@ public class HeatGlow : MonoBehaviour
 
     public void SetHeat(float heat)
     {
-        if (Mathf.Abs(heat - _heat) < 0.002f) return;   // 거의 안 바뀌면 건너뜀
+        if (heat == _heat || (heat > 0f && Mathf.Abs(heat - _heat) < 0.002f)) return;   // 거의 안 바뀌면 건너뜀(다 식은 0은 꼭 칠함)
         if (_block == null) Init();   // 모든 Awake(파츠 색 톤 적용) 뒤에 원래 색을 읽도록 처음 칠할 때
         _heat = heat;
         for (int i = 0; i < targets.Length; i++)

@@ -4,7 +4,8 @@ using UnityEngine;
 /// <summary>한 손(장갑 루트). 빈손 = 카메라 기준 아래쪽 자세(편 손).
 /// Grab: 도구 손잡이 점(anchor = 기존 PH_HandL·PH_HandR)의 파지 자세로 편 손을 뻗고, 닿으면 손가락을 손잡이 굵기에 맞춰 오므린 뒤 도구를 따라간다.
 /// Release: 손가락을 펴고 빈손 자세로 돌아온다. 도구 리그(실행 순서 100)가 움직인 뒤 자세를 정한다.
-/// 파지 자세: 엄지 쪽 = 손잡이 축(도구 머리·집게 입 방향), 손등 = backHint, 손바닥 중심이 손잡이 표면에 닿음.</summary>
+/// 파지 자세: 엄지 쪽 = 손잡이 축(도구 머리·집게 입 방향), 손목 → 같은 쪽 어깨(몸통이 화면 가운데라 가정, 손목이 안팎으로 꺾이지 않게 매 프레임 손잡이 축 둘레로 맞춤),
+/// 손바닥 중심이 손잡이 표면에 닿음.</summary>
 [DefaultExecutionOrder(200)]
 public class HandReach : MonoBehaviour
 {
@@ -23,10 +24,8 @@ public class HandReach : MonoBehaviour
     [SerializeField] Transform anchor;
     [Tooltip("손잡이 축(anchor 로컬). 도구 머리·집게 입 쪽 = 엄지 방향")]
     [SerializeField] Vector3 handleAxis = Vector3.forward;
-    [Tooltip("손등이 향할 방향(anchor 로컬, 손잡이 축에 수직으로 맞춤)")]
-    [SerializeField] Vector3 backHint = Vector3.up;
-    [Tooltip("손등 방향을 손잡이 축으로 더 돌리는 각도(도)")]
-    [SerializeField, Range(-180f, 180f)] float gripRoll;
+    [Tooltip("같은 쪽 어깨 위치(카메라 기준, m). 쥔 손의 손목이 이 점을 향한다")]
+    [SerializeField] Vector3 shoulder = new Vector3(-0.22f, -0.4f, -0.1f);
     [Tooltip("손잡이 반지름(m). 집게는 두 고삐를 함께 감싼 굵기")]
     [SerializeField, Min(0.001f)] float handleRadius = 0.02f;
     [Tooltip("손바닥 중심(첫 마디 높이)에서 손잡이 표면까지(m)")]
@@ -42,15 +41,13 @@ public class HandReach : MonoBehaviour
     [SerializeField, Min(0f)] float reachArc = 0.06f;
 
     Mode _mode;
-    Pose _from, _grip;
+    Pose _from;
     float _blend = 1f;
-
-    void Start() => _grip = GripOffset();   // GloveFingers.Awake(바인드 자세 측정) 뒤
 
     /// <summary>편 손으로 손잡이까지 뻗은 뒤 손가락을 오므려 쥔다. 이후 도구를 따라간다.</summary>
     public IEnumerator Grab()
     {
-        fingers.Open();
+        fingers.Ready();   // 다가가는 동안 손가락을 모으고 살짝 굽힘
         yield return Blend(Mode.Held);
         fingers.Grip(anchor.position, anchor.rotation * handleAxis, handleRadius);
         while (fingers.Moving) yield return null;
@@ -75,7 +72,7 @@ public class HandReach : MonoBehaviour
     void LateUpdate()
     {
         var to = _mode == Mode.Held
-            ? new Pose(anchor.position + anchor.rotation * _grip.position, anchor.rotation * _grip.rotation)
+            ? GripPose()
             : new Pose(viewer.TransformPoint(idlePosition), viewer.rotation * Quaternion.Euler(idleEuler));
         if (_blend < 1f)
         {
@@ -86,13 +83,15 @@ public class HandReach : MonoBehaviour
         transform.SetPositionAndRotation(to.position, to.rotation);
     }
 
-    /// <summary>anchor 기준(크기 무시) 장갑 루트 자세.</summary>
-    Pose GripOffset()
+    /// <summary>손잡이를 쥔 장갑 루트 자세(월드). 엄지 = 손잡이 축, 손목(손가락 반대쪽) = 어깨 쪽.</summary>
+    Pose GripPose()
     {
-        var axis = handleAxis.normalized;
-        var up = Quaternion.AngleAxis(gripRoll, axis) * Vector3.ProjectOnPlane(backHint, axis).normalized;
-        var rot = Quaternion.LookRotation(axis, up) * Quaternion.Inverse(Quaternion.LookRotation(fingers.ThumbLocal, fingers.BackLocal));
-        var palm = rot * Vector3.Scale(fingers.PalmLocal + fingers.FingerLocal * fingerShift, transform.localScale);
-        return new Pose(axis * slide + up * (handleRadius + palmGap) - palm, rot);
+        var axis = (anchor.rotation * handleAxis).normalized;
+        var wrist = Vector3.ProjectOnPlane(viewer.TransformPoint(shoulder) - anchor.position, axis);
+        if (wrist.sqrMagnitude < 1e-6f) wrist = Vector3.ProjectOnPlane(-viewer.up, axis);
+        var rot = Quaternion.LookRotation(axis, wrist) * Quaternion.Inverse(Quaternion.LookRotation(fingers.ThumbLocal, -fingers.FingerLocal));
+        var back = rot * fingers.BackLocal;
+        var palm = rot * Vector3.Scale(fingers.PalmLocal + fingers.FingerLocal * fingerShift, transform.lossyScale);
+        return new Pose(anchor.position + axis * slide + back * (handleRadius + palmGap) - palm, rot);
     }
 }

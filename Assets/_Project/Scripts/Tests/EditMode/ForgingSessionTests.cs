@@ -55,31 +55,41 @@ public class ForgingSessionTests
     }
 
     [Test]
-    public void LastHit_CoolsToZeroInExactlyThreeSeconds_IgnoringInput()
+    public void LastHit_WaitsHotForQuench_ThenCoolsInOilAndCompletesOnlyAfterLiftOut()
     {
         var s = ReadyToStrike();
         for (int i = 0; i < s.TargetHits; i++) { s.TryBegin(ForgeTarget.Ore); s.RegisterHit(); s.Finish(); }
-        Assert.AreEqual(ForgeStep.FinalCooling, s.Step);
-        Assert.IsTrue(s.IsShaped);
+        Assert.AreEqual(ForgeStep.ToQuench, s.Step);
         float heat = s.Heat;
         Assert.Greater(heat, 0.25f);
-        s.Tick(0.25f, shapeReady: false);
-        Assert.AreEqual(heat, s.Heat, "마지막 형태 변형이 끝날 때까지 열량 유지");
-        Assert.AreEqual(0f, s.FinalCoolProgress, "변형이 끝나기 전엔 외형 전환 시작 안 함");
-        s.Tick(1.5f);
-        Assert.AreEqual(0.5f, s.FinalCoolProgress, 1e-4f, "외형 전환은 냉각과 같은 진행");
-        Assert.AreEqual(heat * 0.5f, s.Heat, 1e-4f, "3초 동안 선형으로 식음");
-        Assert.IsFalse(s.NeedsReheat, "최종 냉각 중엔 재가열 없음");
-        Assert.AreEqual(ForgeTarget.None, s.Next);
+        s.Tick(20f);
+        Assert.AreEqual(heat, s.Heat, "담금질 전까지 뜨거운 채로 유지");
+        Assert.IsFalse(s.NeedsReheat);
+        Assert.AreEqual(ForgeTarget.Quench, s.Next);
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Ore), "형태 완성 뒤 추가 타격 없음");
         Assert.IsFalse(s.TryBegin(ForgeTarget.Forge));
-        Assert.IsFalse(s.TryBegin(ForgeTarget.Ore));
-        s.Tick(1.49f);
-        Assert.IsFalse(s.IsDone, "2.99초엔 아직");
-        Assert.Greater(s.Heat, 0f);
-        s.Tick(0.01f);
-        Assert.IsTrue(s.IsDone, "3초에 완료");
-        Assert.AreEqual(1f, s.FinalCoolProgress, "완료 = 칼날만");
+        Assert.IsTrue(s.TryBegin(ForgeTarget.Quench));
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Quench), "담금질 중 중복 입력 막힘");
+        s.Tick(1f);
+        Assert.AreEqual(heat, s.Heat, "수면에 닿기 전엔 식지 않음");
+        s.BeginQuench();
+        Assert.AreEqual(ForgeStep.Quenching, s.Step);
+        s.Tick(0.25f, shapeReady: false);
+        Assert.AreEqual(0f, s.FinalCoolProgress, "마지막 변형이 끝나기 전엔 냉각 시작 안 함");
+        s.Tick(1.5f);
+        Assert.AreEqual(0.5f, s.FinalCoolProgress, 1e-4f);
+        Assert.AreEqual(heat * 0.5f, s.Heat, 1e-4f, "3초 동안 선형으로 식음");
+        s.Finish();
+        Assert.IsFalse(s.IsDone, "다 식기 전에 꺼내도 완료 아님");
+        Assert.IsTrue(s.Busy);
+        s.Tick(1.5f);
+        Assert.IsTrue(s.IsQuenched);
         Assert.AreEqual(0f, s.Heat);
+        Assert.IsFalse(s.IsDone, "꺼내기 전엔 완료 아님");
+        s.Finish();
+        Assert.IsTrue(s.IsDone);
+        Assert.AreEqual(1f, s.FinalCoolProgress);
+        Assert.AreEqual(ForgeTarget.None, s.Next);
     }
 
     [Test]

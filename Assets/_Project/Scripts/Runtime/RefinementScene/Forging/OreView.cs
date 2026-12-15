@@ -39,6 +39,8 @@ public class OreView : MonoBehaviour
     [Tooltip("터치 판정 여유(m)")]
     [SerializeField, Min(0f)] float touchPadding = 0.03f;
 
+    static readonly int OreTextureId = Shader.PropertyToID("baseColorTexture");
+
     Mesh _mesh;
     OreSurfaceBlend _surfaceBlend;
     Vector3[][] _keys;
@@ -58,6 +60,8 @@ public class OreView : MonoBehaviour
     /// <summary>progress 타격이 두드리는 지점의 윗면, 이 오브젝트 로컬.</summary>
     public Vector3 FrontLocal(float progress) => OreShapes.PointAt(_pivot, _u, OreShapes.StrikeU(progress, timing), 0.03f);
     public Collider Touch => touch;
+    /// <summary>지금 형태의 칼끝(+z 끝, 폭·두께 가운데), 이 오브젝트 로컬.</summary>
+    public Vector3 TipLocal => new Vector3(_shape.center.x, _shape.center.y, _shape.max.z);
     public float WorldBottom
     {
         get
@@ -91,6 +95,7 @@ public class OreView : MonoBehaviour
         var bladeRenderer = finished.GetComponent<MeshRenderer>();
         if (heatMaterial) bladeRenderer.sharedMaterial = heatMaterial;
         var rockRenderer = _rock = visual.GetComponent<MeshRenderer>();
+        var oreTexture = rockRenderer.sharedMaterial ? rockRenderer.sharedMaterial.GetTexture(OreTextureId) : null;   // 광석 모델 자체 색 텍스처(UV0)
         rockRenderer.sharedMaterials = bladeRenderer.sharedMaterials;
         if (finishedPart)
         {
@@ -98,7 +103,7 @@ public class OreView : MonoBehaviour
             PartVisuals.ApplyGloss(finished.gameObject, finishedPart);
         }
         glow.AddFinishedRenderer(bladeRenderer);
-        _surfaceBlend = new OreSurfaceBlend(rockRenderer, _mesh, _keys[OreShapes.KeyCount - 1], blade, finished.sharedMesh.uv);
+        _surfaceBlend = new OreSurfaceBlend(rockRenderer, _mesh, _keys[OreShapes.KeyCount - 1], blade, finished.sharedMesh.uv, oreTexture);
         finished.gameObject.SetActive(false);
         if (fadeMaterial)   // 외형 전환 때 칼날이 원석 안에서 시작할 형태(미리 한 번 계산)
         {

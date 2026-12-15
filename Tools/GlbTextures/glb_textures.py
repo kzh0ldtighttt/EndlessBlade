@@ -7,6 +7,9 @@
       가로세로가 --from인 이미지만 --to로 줄여 같은 파일에 덮어쓴다. 형식(PNG/JPEG)과 알파 채널은 유지하고,
       JSON의 메시·UV·머티리얼·텍스처 연결은 그대로 두며 bufferView 오프셋/길이만 다시 계산한다.
       --expect 파일명=개수 가 주어지면 개수가 다를 때 아무 파일도 쓰지 않고 실패한다. .meta는 건드리지 않는다.
+  python Tools/GlbTextures/glb_textures.py compare <원본.glb> <수정.glb>
+      bufferView 위치·길이와 버퍼 길이를 뺀 JSON(메시·UV 접근자·머티리얼·텍스처 연결)이 같은지,
+      이미지가 아닌 bufferView(정점·인덱스·UV 데이터)와 바뀌지 않은 이미지의 바이트가 같은지 검사한다.
 """
 import io, json, os, shutil, struct, sys
 from PIL import Image
@@ -125,6 +128,22 @@ def main(argv):
             write_glb(f, doc, rebuild(doc, bin_, rep))
             print(f"{f}: image{hits} {src}->{dst}, {before} -> {os.path.getsize(f)} B")
         return 0
+    if cmd == "compare":
+        (d0, b0), (d1, b1) = read_glb(files[0]), read_glb(files[1])
+        img_views = {im["bufferView"] for im in d0.get("images", []) if "bufferView" in im}
+        def strip(d):
+            d = json.loads(json.dumps(d))
+            for v in d.get("bufferViews", []): v.pop("byteOffset", None); v.pop("byteLength", None)
+            for b in d.get("buffers", []): b.pop("byteLength", None)
+            return d
+        same_json = strip(d0) == strip(d1)
+        def view(d, b, k):
+            v = d["bufferViews"][k]; o = v.get("byteOffset", 0); return b[o:o + v["byteLength"]]
+        geo_diff = [k for k in range(len(d0["bufferViews"])) if k not in img_views and view(d0, b0, k) != view(d1, b1, k)]
+        img_changed = [i for i, im in enumerate(d0.get("images", [])) if view(d0, b0, im["bufferView"]) != view(d1, b1, im["bufferView"])]
+        ok = same_json and not geo_diff
+        print(f"{os.path.basename(files[1])}: JSON동일={same_json} 비이미지bufferView차이={geo_diff} 바뀐이미지={img_changed} -> {'OK' if ok else 'FAIL'}")
+        return 0 if ok else 3
     print(__doc__); return 1
 
 

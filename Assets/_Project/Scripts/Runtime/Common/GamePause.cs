@@ -41,6 +41,7 @@ public class GamePause : MonoBehaviour
             if (!_waitRelease) screen.Hide();
             return;
         }
+        if (SceneTransition.Active) return;   // 전환이 끝날 때까지 정지에 들어가지 않는다
         var keyboard = Keyboard.current;
         if ((keyboard != null && keyboard.escapeKey.wasPressedThisFrame) || PressedOnButton()) Pause();
     }

@@ -14,10 +14,12 @@ public class HeatGlow : MonoBehaviour
     }
 
     [SerializeField] Target[] targets;
-    [Tooltip("가장 뜨거울 때 색(원래 색에서 이 색으로 섞임)")]
-    [SerializeField] Color hotColor = new Color(1f, 0.12f, 0.02f);
-    [Tooltip("가장 뜨거울 때 발광(HDR). 열량의 제곱으로 줄어 식을수록 빛이 먼저 사라진다")]
-    [SerializeField, ColorUsage(false, true)] Color hotEmission = new Color(2.4f, 0.25f, 0.02f);
+    [Tooltip("열량(0~1)별 가열색. 강철 가열색 차트(Wikipedia 'Red heat') 기준: 어두운 빨강 → 체리 레드 → 주황 → 최고 가열에서 노랑")]
+    [SerializeField] Gradient heatColor = DefaultHeatColor();
+    [Tooltip("표면 색이 가열색으로 덮이는 최대 비율(열량 1일 때). 낮을수록 원래 표면 디테일이 남는다")]
+    [SerializeField, Range(0f, 1f)] float tintStrength = 0.8f;
+    [Tooltip("가장 뜨거울 때 발광 세기(가열색에 곱함). 열량의 제곱으로 줄어 식을수록 빛이 먼저 사라진다. 너무 크면 하얗게 날아감")]
+    [SerializeField, Min(0f)] float emissionIntensity = 1.6f;
     [Tooltip("원석의 색. 타격 진행도에 따라 칼날 재질의 원래 색으로 정돈된다")]
     [SerializeField] Color oreTint = new Color(0.43f, 0.36f, 0.30f);
 
@@ -29,7 +31,24 @@ public class HeatGlow : MonoBehaviour
     Color[] _base;
     Vector3[] _finish;
     int[] _colorId, _emissionId;
-    float _heat = -1f, _progress = -1f;
+    float _heat = -1f, _progress = -1f, _oreAlpha = 1f;
+    int _finishedIndex = -1;
+
+    // 출처: Wikipedia "Red heat"의 Chapman 표(Workshop Technology, 1972) — 어두운 빨강 705~814°C, 체리 815~870, 밝은 체리 871~981, 주황 982~1092, 노랑 1093~1258.
+    // 열량 0 ≈ 600°C, 0.25 ≈ 800, 0.5 ≈ 900, 0.75 ≈ 1000, 1 ≈ 1100°C(노랑, 흰빛 직전)로 잡았다.
+    static Gradient DefaultHeatColor()
+    {
+        var g = new Gradient();
+        g.SetKeys(new[]
+        {
+            new GradientColorKey(new Color(0.30f, 0.02f, 0.01f), 0f),     // 어두운 빨강(~600°C)
+            new GradientColorKey(new Color(0.62f, 0.05f, 0.02f), 0.25f),  // 어두운 체리 레드(~800°C)
+            new GradientColorKey(new Color(0.90f, 0.15f, 0.03f), 0.5f),   // 체리 레드(~900°C)
+            new GradientColorKey(new Color(1.00f, 0.45f, 0.05f), 0.75f),  // 주황(~1000°C)
+            new GradientColorKey(new Color(1.00f, 0.82f, 0.22f), 1f),     // 노랑(~1100°C)
+        }, new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+        return g;
+    }
 
     public void AddFinishedRenderer(Renderer renderer)
     {
@@ -37,6 +56,7 @@ public class HeatGlow : MonoBehaviour
         target.renderer = renderer;
         System.Array.Resize(ref targets, targets.Length + 1);
         targets[targets.Length - 1] = target;
+        _finishedIndex = targets.Length - 1;
     }
 
     void Init()
@@ -61,19 +81,24 @@ public class HeatGlow : MonoBehaviour
     float ReadFloat(Material mat, int id, float fallback)
         => _block.HasFloat(id) ? _block.GetFloat(id) : mat.HasProperty(id) ? mat.GetFloat(id) : fallback;
 
-    public void SetSurface(float heat, float progress)
+    /// <summary>oreAlpha = 원석(완성 칼날이 아닌 대상)의 불투명도. 최종 냉각 동안 원석이 사라지고 칼날이 드러난다.</summary>
+    public void SetSurface(float heat, float progress, float oreAlpha = 1f)
     {
-        if (progress == _progress && (heat == _heat || (heat > 0f && Mathf.Abs(heat - _heat) < 0.002f))) return;
+        if (progress == _progress && oreAlpha == _oreAlpha && (heat == _heat || (heat > 0f && Mathf.Abs(heat - _heat) < 0.002f))) return;
         if (_block == null) Init();   // 모든 Awake(파츠 색 톤 적용) 뒤에 원래 색을 읽도록 처음 칠할 때
         _heat = heat;
         _progress = progress;
+        _oreAlpha = oreAlpha;
+        var glowColor = heatColor.Evaluate(heat);
         for (int i = 0; i < targets.Length; i++)
         {
             var r = targets[i].renderer;
             r.GetPropertyBlock(_block);
             var surface = Color.Lerp(oreTint, _base[i], progress);
-            _block.SetColor(_colorId[i], Color.Lerp(surface, hotColor, heat));
-            _block.SetColor(_emissionId[i], hotEmission * (heat * heat));
+            var c = Color.Lerp(surface, glowColor, heat * tintStrength);
+            c.a = i == _finishedIndex ? 1f : oreAlpha;
+            _block.SetColor(_colorId[i], c);
+            _block.SetColor(_emissionId[i], glowColor * (emissionIntensity * heat * heat));
             _block.SetFloat(Roughness, Mathf.Lerp(1f, _finish[i].x, progress));
             _block.SetFloat(Metallic, Mathf.Lerp(0f, _finish[i].y, progress));
             _block.SetFloat(NormalScale, Mathf.Lerp(_finish[i].z * 0.15f, _finish[i].z, progress));

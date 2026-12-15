@@ -21,7 +21,7 @@ public class TitleStart : MonoBehaviour
 
     void Update()
     {
-        if (_started || Pointer.current == null || !Pointer.current.press.wasPressedThisFrame) return;
+        if (_started || Pointer.current == null || !Pointer.current.press.wasPressedThisFrame || !SceneTransition.TryBegin()) return;
         _started = true;
         StartCoroutine(Run());
     }

@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.20.1 — 2026-12-15
+
+### 수정
+- 일시 정지 중 씬 전환 차단: SceneTransition 추가. 정지 중에는 타이틀 시작·Ok 전환이 시작되지 않고, 전환 중(효과음·밀려나기·페이드 포함, 다음 씬이 다 밝아질 때까지)에는 Esc·버튼으로 정지되지 않음.
+- PartThumbnailRenderer: 프리팹·렌더러가 없는 파츠에서 예외 대신 빈 칸 표시, 실패도 캐시해 재렌더 없음, 임시 리그는 항상 제거. 썸네일 없는 파츠를 집으면 커서 썸네일을 숨김.
+
+### 변경
+- Assets/Screenshots·Assets/_Recovery를 Archive/Screenshots·Archive/Recovery로 이동(.meta 포함, 참조 없음 확인).
+- 에디터 메뉴 EndlessBlade/누락 참조 검사(MissingReferenceAudit) 추가.
+
+## 0.20.0 — 2026-12-15
+
+### 추가
+- 공통 일시 정지(CustomizeScene·RefinementScene, 타이틀 제외): Esc 또는 오른쪽 위 버튼으로 정지, 새 키·클릭·터치로 재개. 정지 중 25% 검정 오버레이 + pause 글자. 정지·재개 입력은 게임 조작으로 이어지지 않음.
+- Tools/GlbTextures(GLB 내장 텍스처 조회·축소·비교), Tools/BuildSize(빌드 용량 측정).
+- CLAUDE.md에 검증 도구 사용 규칙(필수) 추가.
+
+### 변경
+- Forge·Workbench·Anvil(2장)·Chain·DrapedCloth·FloorTile·HandleA.glb의 2048 텍스처를 1024로 축소(1K 이미지·메시·UV·머티리얼·.meta 유지). WebGL 용량 비교는 생략.
+
 ## 0.19.4 — 2026-12-14
 
 ### 추가

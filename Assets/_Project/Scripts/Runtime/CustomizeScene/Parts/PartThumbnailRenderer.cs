@@ -14,6 +14,7 @@ public class PartThumbnailRenderer : MonoBehaviour
     readonly Dictionary<PartDefinition, RenderTexture> _cache = new Dictionary<PartDefinition, RenderTexture>();
     Sprite _nicheSprite, _shadowSprite;   // 모든 썸네일이 함께 쓰고 OnDestroy에서 해제
 
+    /// <summary>썸네일. 프리팹이나 렌더러가 없으면 null(빈 칸으로 표시). 실패도 캐시해 같은 파츠를 다시 렌더하지 않는다.</summary>
     public RenderTexture Get(PartDefinition def)
     {
         if (_cache.TryGetValue(def, out var rt)) return rt;
@@ -24,8 +25,19 @@ public class PartThumbnailRenderer : MonoBehaviour
 
     RenderTexture Render(PartDefinition def)
     {
+        if (def.prefab == null) { Debug.LogWarning($"[PartThumbnailRenderer] {def.partId}: 프리팹 없음 — 빈 칸으로 표시", def); return null; }
         int layer = assembly.gameObject.layer;
         var rig = new GameObject("ThumbRig") { layer = layer };
+        try { return RenderIn(rig, def, layer); }
+        finally
+        {
+            rig.SetActive(false);   // Destroy는 프레임 끝에 일어나므로 다음 렌더에 겹치지 않게 즉시 끈다
+            Destroy(rig);
+        }
+    }
+
+    RenderTexture RenderIn(GameObject rig, PartDefinition def, int layer)
+    {
         rig.transform.position = new Vector3(0, -3000, 0);
         var inst = Instantiate(def.prefab, rig.transform);
         inst.transform.localScale = def.scale;
@@ -35,6 +47,7 @@ public class PartThumbnailRenderer : MonoBehaviour
         PartVisuals.ApplyGloss(inst, def);
 
         var rs = inst.GetComponentsInChildren<Renderer>();
+        if (rs.Length == 0) { Debug.LogWarning($"[PartThumbnailRenderer] {def.partId}: 렌더러 없음 — 빈 칸으로 표시", def); return null; }
         var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
 
         var camGo = new GameObject("ThumbCam") { layer = layer };
@@ -59,8 +72,6 @@ public class PartThumbnailRenderer : MonoBehaviour
         cam.targetTexture = rt;
         cam.Render();
         cam.targetTexture = null;
-        rig.SetActive(false);   // Destroy는 프레임 끝에 일어나므로 다음 렌더에 겹치지 않게 즉시 끈다
-        Destroy(rig);
         return rt;
     }
 

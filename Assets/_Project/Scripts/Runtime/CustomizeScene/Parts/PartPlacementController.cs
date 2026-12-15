@@ -159,6 +159,7 @@ public class PartPlacementController : MonoBehaviour
             _cursorThumb.rectTransform.sizeDelta = Vector2.one * cursorThumbSize;
         }
         _cursorThumb.texture = tex;
+        _cursorThumb.enabled = tex != null;   // 썸네일이 없는 파츠는 흰 사각형 대신 숨긴다
         _cursorThumb.transform.SetAsLastSibling();
     }
 

@@ -16,6 +16,10 @@ public class OreView : MonoBehaviour
     [Tooltip("실제 표면 타격점 판정용(시각 메쉬와 같은 오브젝트). 변형이 끝날 때마다 메쉬를 다시 넣는다")]
     [SerializeField] MeshCollider surface;
     [SerializeField] HeatGlow glow;
+    [Tooltip("최종 냉각 동안 원석에 씌울 투명 재질(완성 칼날 재질의 Transparent 사본). 에셋이어야 빌드에 투명 변형이 포함된다")]
+    [SerializeField] Material fadeMaterial;
+    [Tooltip("전환 시작 때 원석 밖으로 나온 칼날 부분을 원석 표면 안쪽으로 넣어 둘 간격(m). 두 표면이 이만큼 떨어져 깊이가 겹치지 않는다")]
+    [SerializeField, Min(0.0005f)] float fadeGap = 0.003f;
     [Tooltip("납작해진 형태(진행 1/3)의 크기(m: 폭, 두께, 길이)")]
     [SerializeField] Vector3 flatSize = new Vector3(0.17f, 0.035f, 0.2f);
     [Tooltip("길쭉해진 형태(진행 2/3)의 크기(m: 폭, 두께, 길이)")]
@@ -37,7 +41,9 @@ public class OreView : MonoBehaviour
     Vector3[] _work;
     Matrix4x4 _toMesh;
     Bounds _shape;
-    float _floor, _shown, _from, _to, _t = 1f;
+    float _floor, _shown, _from, _to, _t = 1f, _alpha = 1f;
+    MeshRenderer _rock;
+    OreFade _fade;
 
     public bool IsFinished { get; private set; }
     public Collider Touch => touch;
@@ -71,7 +77,7 @@ public class OreView : MonoBehaviour
         _keys = OreShapes.BuildKeys(rock, flatSize, barSize, profile);
         _work = new Vector3[rock.Length];
         var bladeRenderer = finished.GetComponent<MeshRenderer>();
-        var rockRenderer = visual.GetComponent<MeshRenderer>();
+        var rockRenderer = _rock = visual.GetComponent<MeshRenderer>();
         rockRenderer.sharedMaterials = bladeRenderer.sharedMaterials;
         if (finishedPart)
         {
@@ -88,6 +94,7 @@ public class OreView : MonoBehaviour
     void OnDestroy()
     {
         _surfaceBlend?.Dispose();
+        _fade?.Dispose();
         Destroy(_mesh);
     }
 
@@ -97,7 +104,16 @@ public class OreView : MonoBehaviour
         surface.sharedMesh = _mesh;
     }
 
-    public void SetHeat(float heat) => glow.SetSurface(heat, _shown);
+    public void SetHeat(float heat) => glow.SetSurface(heat, _shown, _alpha);
+
+    /// <summary>원석 → 칼날 외형 전환(0 = 원석만, 1 = 칼날만). 형태가 완성된 뒤에만 의미가 있다.</summary>
+    public void SetFade(float progress)
+    {
+        if (_fade == null) return;
+        progress = Mathf.Clamp01(progress);
+        _alpha = 1f - progress;
+        _fade.Apply(progress);
+    }
 
     /// <summary>탭한 광선이 실제 표면에 닿은 점(이 오브젝트 로컬). 표면을 빗나가면(터치 여유 안) fallback 점.</summary>
     public Vector3 SurfaceLocal(Ray ray, Vector3 fallbackWorld)
@@ -134,12 +150,16 @@ public class OreView : MonoBehaviour
         Apply(Mathf.Lerp(_from, _to, _t * _t * (3f - 2f * _t)));
         if (_t < 1f) return;
         Bake();
-        if (_to >= 1f)
-        {
-            finished.gameObject.SetActive(true);
-            visual.GetComponent<MeshRenderer>().enabled = false;
-            IsFinished = true;
-        }
+        if (_to >= 1f) BeginFade();
+    }
+
+    /// <summary>형태 완성: 칼날을 켜고 최종 냉각 동안 원석에서 칼날로 외형을 넘긴다(재질이 없으면 예전처럼 바로 교체).</summary>
+    void BeginFade()
+    {
+        finished.gameObject.SetActive(true);
+        IsFinished = true;
+        if (fadeMaterial) _fade = new OreFade(finished, visual, fadeMaterial, fadeGap);
+        else _rock.enabled = false;
     }
 
     void Apply(float progress)

@@ -80,6 +80,7 @@ public class ForgingController : MonoBehaviour
     void Update()
     {
         if (_session.Tick(Time.deltaTime, ore.IsFinished)) StartCoroutine(PullOut());
+        ore.SetFade(_session.FinalCoolProgress);   // 최종 냉각 동안 원석 외형이 사라지고 칼날이 드러남
         ore.SetHeat(_session.Heat);
         int key = FocusKey();
         if (!_session.Busy && !player.Walking && key != _focusKey) { _focusKey = key; FocusNext(); }

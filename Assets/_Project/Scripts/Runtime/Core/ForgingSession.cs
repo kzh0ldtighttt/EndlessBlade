@@ -25,6 +25,8 @@ public sealed class ForgingSession
     /// <summary>최종 냉각까지 끝나 완료.</summary>
     public bool IsDone => Step == ForgeStep.Done;
     public float Progress => (float)Hits / TargetHits;
+    /// <summary>최종 냉각 진행(0 = 냉각 전·마지막 타격 직후, 1 = 완료). 원석 → 칼날 외형 전환에 쓴다.</summary>
+    public float FinalCoolProgress => Step == ForgeStep.Done ? 1f : Step == ForgeStep.FinalCooling ? Math.Min(1f, _finalTime / _finalSeconds) : 0f;
     /// <summary>한 번 달군 뒤 열량이 하한까지 식음 → 화로로 다시 달궈야 함(형태 완성 뒤에는 없음).</summary>
     public bool NeedsReheat => _cooling && !IsShaped && Heat <= _minHeat;
 

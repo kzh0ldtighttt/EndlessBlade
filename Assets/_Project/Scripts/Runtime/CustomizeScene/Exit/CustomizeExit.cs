@@ -23,7 +23,7 @@ public class CustomizeExit : MonoBehaviour
 
     public void Play()
     {
-        if (_started) return;
+        if (_started || !SceneTransition.TryBegin()) return;   // 일시 정지 중이면 전환하지 않는다
         _started = true;
         SwordLoadout.Current = SwordLoadout.From(assembly, placement.StartPart);
         foreach (var b in disableOnExit) if (b) b.enabled = false;

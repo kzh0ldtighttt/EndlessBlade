@@ -65,7 +65,9 @@ public class ForgingSessionTests
         Assert.Greater(heat, 0.25f);
         s.Tick(0.25f, shapeReady: false);
         Assert.AreEqual(heat, s.Heat, "마지막 형태 변형이 끝날 때까지 열량 유지");
+        Assert.AreEqual(0f, s.FinalCoolProgress, "변형이 끝나기 전엔 외형 전환 시작 안 함");
         s.Tick(1.5f);
+        Assert.AreEqual(0.5f, s.FinalCoolProgress, 1e-4f, "외형 전환은 냉각과 같은 진행");
         Assert.AreEqual(heat * 0.5f, s.Heat, 1e-4f, "3초 동안 선형으로 식음");
         Assert.IsFalse(s.NeedsReheat, "최종 냉각 중엔 재가열 없음");
         Assert.AreEqual(ForgeTarget.None, s.Next);
@@ -76,6 +78,7 @@ public class ForgingSessionTests
         Assert.Greater(s.Heat, 0f);
         s.Tick(0.01f);
         Assert.IsTrue(s.IsDone, "3초에 완료");
+        Assert.AreEqual(1f, s.FinalCoolProgress, "완료 = 칼날만");
         Assert.AreEqual(0f, s.Heat);
     }
 

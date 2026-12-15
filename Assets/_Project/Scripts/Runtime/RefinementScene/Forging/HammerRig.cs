@@ -69,6 +69,11 @@ public class HammerRig : MonoBehaviour
 
     public IEnumerator Carry() => Blend(Mode.Carry);
 
+    /// <summary>작업대 원래 자리로 내려놓는다.</summary>
+    public IEnumerator PutDown() => Blend(Mode.Rest);
+
+    public Vector3 RestPosition => _rest.position;
+
     /// <summary>contact 위 대기 자세로 옮긴다.</summary>
     public IEnumerator Ready(Vector3 contact)
     {

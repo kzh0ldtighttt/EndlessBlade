@@ -12,6 +12,9 @@ public class ForgingController : MonoBehaviour
     [SerializeField] PlayerRig player;
     [SerializeField] TongsRig tongs;
     [SerializeField] HammerRig hammer;
+    [Tooltip("왼손(집게)·오른손(망치) 장갑. 비우면 도구만 움직임")]
+    [SerializeField] HandReach leftHand;
+    [SerializeField] HandReach rightHand;
     [SerializeField] OreView ore;
     [SerializeField] OreShake oreShake;
     [SerializeField] StrikeSparks sparks;
@@ -67,7 +70,7 @@ public class ForgingController : MonoBehaviour
     PointerGesture _gesture;
     Vector3 _strikeLocal, _strikePoint;
     int _focusKey;
-    bool _released;
+    bool _released, _returning, _hammerHome;
 
     void OnValidate() => maxHits = Mathf.Max(minHits, maxHits);
 
@@ -109,10 +112,11 @@ public class ForgingController : MonoBehaviour
 
     void OnTap(Vector2 screen)
     {
-        if (_session.Busy || player.Walking) return;
+        if (_session.Busy || player.Walking || _returning) return;
         var ray = view.ScreenPointToRay(screen);
         var action = Pick(ray, out var point, out var stand);
         if (stand == null) return;
+        if (_session.IsDone && stand == benchStand && !_hammerHome) { StartCoroutine(ReturnHammer()); return; }   // 완료 후 작업대: 망치만 원래 자리로(집게는 계속 듦)
         bool pinned = _session.OreOnAnvil && !_session.IsDone;   // 집게로 모루에 누르고 있는 동안은 떠나지 않음
         if (pinned && stand != anvilStand && action != ForgeTarget.Forge) return;
         bool strike = action == ForgeTarget.Ore && _session.OreOnAnvil;
@@ -164,7 +168,7 @@ public class ForgingController : MonoBehaviour
         if (player.At != stand) yield return player.WalkTo(stand, LookTarget(stand));
         switch (action)
         {
-            case ForgeTarget.Tongs: yield return Both(tongs.Carry(), hammer.Carry()); break;   // 왼손 집게, 오른손 망치
+            case ForgeTarget.Tongs: yield return Both(Take(leftHand, () => tongs.Carry()), Take(rightHand, () => hammer.Carry())); break;   // 왼손 집게, 오른손 망치(각자 자기 쪽)
             case ForgeTarget.Ore when _session.Step == ForgeStep.PickOre:
                 yield return tongs.Follow(ore);
                 yield return tongs.Carry();
@@ -193,6 +197,23 @@ public class ForgingController : MonoBehaviour
         yield return PoseTween.Move(ore.transform, heatSpot.position, heatSpot.rotation, placeSeconds, 0f);
         yield return tongs.Carry();
         _session.Finish();
+    }
+
+    /// <summary>손을 뻗어 쥔 뒤 도구를 든다.</summary>
+    static IEnumerator Take(HandReach hand, System.Func<IEnumerator> carry)
+    {
+        if (hand) yield return hand.Grab();
+        yield return carry();
+    }
+
+    IEnumerator ReturnHammer()
+    {
+        _returning = true;
+        if (player.At != benchStand) yield return player.WalkTo(benchStand, hammer.RestPosition);
+        yield return hammer.PutDown();
+        if (rightHand) yield return rightHand.Release();
+        _hammerHome = true;
+        _returning = false;
     }
 
     IEnumerator Both(IEnumerator a, IEnumerator b)

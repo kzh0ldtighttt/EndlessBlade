@@ -83,9 +83,12 @@ public class ForgingController : MonoBehaviour
         ore.SetHeat(_session.Heat);
         int key = FocusKey();
         if (!_session.Busy && !player.Walking && key != _focusKey) { _focusKey = key; FocusNext(); }
-        _gesture.Poll(out bool tap, out Vector2 drag);
-        if (tap) OnTap(_gesture.Position);
-        else if (drag != Vector2.zero) player.Look(drag);
+        if (!GamePause.BlocksInput)
+        {
+            _gesture.Poll(out bool tap, out Vector2 drag);
+            if (tap) OnTap(_gesture.Position);
+            else if (drag != Vector2.zero) player.Look(drag);
+        }
         if (_session.IsDone && !_released)   // 다 식으면 집게를 떼고 손으로
         {
             _released = true;

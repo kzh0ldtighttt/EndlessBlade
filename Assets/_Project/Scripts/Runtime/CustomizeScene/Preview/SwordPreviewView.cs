@@ -80,7 +80,7 @@ public class SwordPreviewView : MonoBehaviour
         // 줌 한계를 Pivot z(-2 ~ -9)로 정의하고, 기본 거리 대비 배율로 바꿔 OrbitState에 넘긴다.
         Orbit.MinZoom = BaseDistance / Mathf.Max(0.1f, CameraToPivot + zoomOutLimitZ);
         Orbit.MaxZoom = BaseDistance / Mathf.Max(0.1f, CameraToPivot + zoomInLimitZ);
-        Orbit.SmoothStep(Time.unscaledDeltaTime, zoomSmoothing, resetSmoothing);
+        Orbit.SmoothStep(Time.deltaTime, zoomSmoothing, resetSmoothing);   // 일시 정지 중엔 부드러운 이동도 멈춤
         // 시안: 칼끝이 아래로 향하고 고정 기울기. 먼저 검 축(Y)으로 회전하고 그 위에 기울기를 적용한다.
         // 기준점이 있으면 그 회전이 기본 자세(Spin = DefaultSpin일 때), 축 회전은 그 위에 검 축(Y)으로 더한다.
         var baseRot = anchor ? anchor.transform.localRotation * Quaternion.Euler(0f, -OrbitState.DefaultSpin, 0f)

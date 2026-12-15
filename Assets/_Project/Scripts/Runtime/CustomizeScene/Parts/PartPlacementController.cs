@@ -78,7 +78,7 @@ public class PartPlacementController : MonoBehaviour
 
     void Update()
     {
-        if (_held == null) return;
+        if (_held == null || GamePause.BlocksInput) return;
         if (_slide.Active) { TickSlide(); return; }
         if (_pointer == null || !_pointer.added) { Cancel(); return; }
         ReadPointer(out var screen, out bool pressedNow, out bool releasedNow);

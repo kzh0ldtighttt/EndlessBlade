@@ -36,7 +36,7 @@ public class InventorySlotView : MonoBehaviour, IPointerDownHandler, IPointerUpH
     void Update()
     {
         if (!_pending) return;
-        _held += Time.unscaledDeltaTime;
+        _held += Time.deltaTime;   // 일시 정지 중엔 길게 누르기도 멈춤
         if (_held < touchHoldSeconds) return;
         _pending = false;
         Pressed?.Invoke(Index, _device, _touchId);

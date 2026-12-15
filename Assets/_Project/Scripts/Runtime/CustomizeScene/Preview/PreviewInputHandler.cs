@@ -22,6 +22,7 @@ public class PreviewInputHandler : MonoBehaviour, IPointerDownHandler, IPointerU
 
     public void OnDrag(PointerEventData e)
     {
+        if (GamePause.BlocksInput) return;   // 정지 전에 시작한 드래그가 정지 중에 검을 돌리지 않게
         _moved = true;
         if (e.button == PointerEventData.InputButton.Right) { view.PanByScreen(e.delta); return; }   // PC: 우클릭 드래그=이동
         if (!_pointers.TryGetValue(e.pointerId, out var prev)) return;

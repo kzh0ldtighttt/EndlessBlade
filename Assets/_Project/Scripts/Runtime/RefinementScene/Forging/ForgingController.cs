@@ -36,6 +36,8 @@ public class ForgingController : MonoBehaviour
     [Tooltip("기름 담금질 통(CoalBarrel)과 그 앞 설 자리")]
     [SerializeField] QuenchBarrel barrel;
     [SerializeField] Transform barrelStand;
+    [Tooltip("완료 때 칼날을 내려놓을 작업대 위 지점(칼날 피벗 위치·자세)")]
+    [SerializeField] Transform benchSpot;
     [Tooltip("플레이할 때 숨길 오브젝트(에디터에서 값 조정용으로 놓아 둔 검 등)")]
     [SerializeField] GameObject[] hideInPlay;
 
@@ -43,6 +45,10 @@ public class ForgingController : MonoBehaviour
     [Tooltip("목표 타격 수 범위(양 끝 포함, 작업 시작 때 한 번 뽑음, 화면에는 안 보임)")]
     [SerializeField, Min(1)] int minHits = 10;
     [SerializeField, Min(1)] int maxHits = 30;
+    [Tooltip("형태 완성 뒤 후속 가공(가열 → 담금질 → 모루 타격) 한 사이클의 타격 수, 완료를 고를 수 있는 사이클·최대 사이클")]
+    [SerializeField, Min(1)] int cycleHits = 3;
+    [SerializeField, Min(1)] int minCycles = 3;
+    [SerializeField, Min(1)] int maxCycles = 5;
     [SerializeField] AudioSource sfx;
     [Tooltip("망치가 닿을 때 하나를 골라 재생")]
     [SerializeField] AudioClip[] clangs;
@@ -59,8 +65,10 @@ public class ForgingController : MonoBehaviour
     [Tooltip("원석을 화로에 넣거나 모루에 올리는 시간(초)")]
     [SerializeField, Min(0.05f)] float placeSeconds = 0.5f;
 
-    [Tooltip("화로 입구에서 불쪽으로 밀어 넣는 거리(m)")]
+    [Tooltip("화로 입구에서 불쪽으로 밀어 넣는 거리(m, 원석 칼끝 기준 — 긴 칼날도 칼끝 쪽만 이만큼 들어감)")]
     [SerializeField, Min(0f)] float forgeDepth = 0.35f;
+    [Tooltip("화로에 넣기 전·꺼낸 뒤 칼끝을 입구 앞에 둘 거리(m). 여기서 곧게 밀어 넣고 빼 화로 벽을 피함")]
+    [SerializeField, Min(0f)] float forgeApproach = 0.12f;
     [Tooltip("모루 위에서 회전하기 전에 소재를 띄울 간격(m)")]
     [SerializeField, Min(0.02f)] float anvilClearance = 0.17f;
 
@@ -73,17 +81,27 @@ public class ForgingController : MonoBehaviour
     PointerGesture _gesture;
     Vector3 _strikeLocal, _strikePoint;
     int _focusKey;
+    float _rawTip;   // 처음 원석의 칼끝(로컬 z). 칼날이 길어진 만큼 화로 앞쪽에 둠
     bool _returning, _hammerHome;
 
-    void OnValidate() => maxHits = Mathf.Max(minHits, maxHits);
+    void OnValidate()
+    {
+        maxHits = Mathf.Max(minHits, maxHits);
+        maxCycles = Mathf.Max(minCycles, maxCycles);
+    }
 
     void Awake()
     {
         foreach (var go in hideInPlay) if (go) go.SetActive(false);
-        _session = new ForgingSession(minHits, maxHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, new System.Random());
+        _session = new ForgingSession(minHits, maxHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, new System.Random(), cycleHits, minCycles, maxCycles);
         _gesture = new PointerGesture(dragThreshold);
         _focusKey = FocusKey();
     }
+
+    void Start() => _rawTip = ore.TipLocal.z;   // OreView.Awake(형태 계산) 뒤
+
+    /// <summary>화로 안 원석 피벗 위치(depth = 입구에서 들어간 칼끝 거리, 음수면 입구 앞). 길어진 칼날은 칼끝만 같은 깊이로.</summary>
+    Vector3 HeatPoint(float depth) => heatSpot.position + heatSpot.forward * (depth - (ore.TipLocal.z - _rawTip));
 
     void Update()
     {
@@ -92,7 +110,8 @@ public class ForgingController : MonoBehaviour
         ore.SetHeat(_session.Heat);
         if (guide)
         {
-            if (_session.Next == ForgeTarget.Ore && _session.OreOnAnvil) guide.Show((_session.Hits + 0.5f) / _session.TargetHits);
+            if (_session.Next == ForgeTarget.Ore && _session.OreOnAnvil)   // 후속 가공은 몸통을 앞에서 뒤로
+                guide.Show(_session.IsShaped ? 0.62f + 0.36f * (_session.CycleHits + 0.5f) / cycleHits : (_session.Hits + 0.5f) / _session.TargetHits);
             else guide.Hide();
         }
         int key = FocusKey();
@@ -114,7 +133,7 @@ public class ForgingController : MonoBehaviour
         if (stand == null) return;
         if (_session.IsDone && stand == benchStand && !_hammerHome) { StartCoroutine(ReturnHammer()); return; }   // 완료 후 작업대: 망치만 원래 자리로(집게는 계속 듦)
         bool pinned = _session.OreOnAnvil && !_session.IsDone;   // 집게로 모루에 누르고 있는 동안은 떠나지 않음
-        if (pinned && stand != anvilStand && action != ForgeTarget.Forge && action != ForgeTarget.Quench) return;
+        if (pinned && stand != anvilStand && action != ForgeTarget.Forge && action != ForgeTarget.Complete) return;
         bool strike = action == ForgeTarget.Ore && _session.OreOnAnvil;
         if (strike && guide && !guide.Accepts(ore.transform.TransformPoint(ore.SurfaceLocal(ray, point)))) return;   // 표시 근처만 타격
         if (action != ForgeTarget.None && _session.TryBegin(action))
@@ -141,7 +160,7 @@ public class ForgingController : MonoBehaviour
             ForgeTarget t;
             Transform s;
             if (c == ore.Touch && (onBench || _session.OreOnAnvil)) { t = ForgeTarget.Ore; s = _session.OreOnAnvil ? anvilStand : benchStand; }
-            else if (c == benchTouch || (_session.Step == ForgeStep.SelectTongs && (c == tongs.Touch || c == hammer.Touch))) { t = c == benchTouch ? ForgeTarget.None : ForgeTarget.Tongs; s = benchStand; }
+            else if (c == benchTouch || (_session.Step == ForgeStep.SelectTongs && (c == tongs.Touch || c == hammer.Touch))) { t = c != benchTouch ? ForgeTarget.Tongs : _session.CanComplete || _session.Next == ForgeTarget.Complete ? ForgeTarget.Complete : ForgeTarget.None; s = benchStand; }
             else if (c == forgeTouch) { t = ForgeTarget.Forge; s = forgeStand; }
             else if (c == anvilTouch) { t = ForgeTarget.Anvil; s = anvilStand; }
             else if (barrel && c == barrel.Touch) { t = ForgeTarget.Quench; s = barrelStand; }
@@ -157,7 +176,7 @@ public class ForgingController : MonoBehaviour
 
     IEnumerator Run(ForgeTarget action, Transform stand)
     {
-        if ((action == ForgeTarget.Forge || action == ForgeTarget.Quench) && _session.OreOnAnvil)   // 모루에서 들어 올려 들고 감
+        if ((action == ForgeTarget.Forge || action == ForgeTarget.Complete) && _session.OreOnAnvil)   // 모루에서 충분히 들어 올린 뒤 들고 감
         {
             yield return PoseTween.Move(ore.transform, ore.transform.position + Vector3.up * anvilClearance, ore.transform.rotation, placeSeconds, 0f);
             yield return Both(tongs.Carry(anvilSpot.position.y + 0.02f), hammer.Carry());
@@ -175,8 +194,8 @@ public class ForgingController : MonoBehaviour
                 yield return hammer.Strike(_strikePoint, OnContact);
                 break;
             case ForgeTarget.Forge:
-                yield return Both(tongs.Follow(ore), PoseTween.Move(ore.transform, heatSpot.position, heatSpot.rotation, placeSeconds, 0.05f));
-                yield return PoseTween.Move(ore.transform, heatSpot.position + heatSpot.forward * forgeDepth, heatSpot.rotation, placeSeconds, 0f);
+                yield return Both(tongs.Follow(ore), PoseTween.Move(ore.transform, HeatPoint(-forgeApproach), heatSpot.rotation, placeSeconds, 0.05f));   // 입구 앞에 정렬
+                yield return PoseTween.Move(ore.transform, HeatPoint(forgeDepth), heatSpot.rotation, placeSeconds, 0f);                                   // 곧게 밀어 넣음
                 break;
             case ForgeTarget.Anvil:
                 var aboveAnvil = anvilSpot.position + Vector3.up * anvilClearance;
@@ -185,8 +204,14 @@ public class ForgingController : MonoBehaviour
                 yield return PoseTween.Move(ore.transform, anvilSpot.position, anvilSpot.rotation, placeSeconds, 0f);
                 yield return hammer.Ready(ore.TopCenter);
                 break;
-            case ForgeTarget.Quench:   // 통 위로 옮겨 칼끝부터 담그고, 다 식으면 꺼내 듦
+            case ForgeTarget.Quench:   // 통 입구 위로 옮겨 칼끝부터 수직으로 담그고, 다 식으면 입구 위까지 수직으로 꺼낸 뒤 듦
                 yield return Both(tongs.Follow(ore), barrel.Dip(ore, view.transform, _session.BeginQuench, () => _session.IsQuenched));
+                yield return tongs.Carry();
+                break;
+            case ForgeTarget.Complete:   // 작업대 위에 칼날을 내려놓고 집게를 뗌
+                yield return Both(tongs.Follow(ore), PoseTween.Move(ore.transform, benchSpot.position + Vector3.up * anvilClearance, benchSpot.rotation, placeSeconds, 0.05f));
+                yield return PoseTween.Move(ore.transform, benchSpot.position, benchSpot.rotation, placeSeconds, 0f);
+                tongs.Release();
                 yield return tongs.Carry();
                 break;
         }
@@ -195,7 +220,7 @@ public class ForgingController : MonoBehaviour
 
     IEnumerator PullOut()
     {
-        yield return PoseTween.Move(ore.transform, heatSpot.position, heatSpot.rotation, placeSeconds, 0f);
+        yield return PoseTween.Move(ore.transform, HeatPoint(-forgeApproach), heatSpot.rotation, placeSeconds, 0f);   // 칼끝이 입구를 빠져나올 때까지 곧게 뺌
         yield return tongs.Carry();
         _session.Finish();
     }
@@ -231,7 +256,7 @@ public class ForgingController : MonoBehaviour
         if (clangs.Length > 0) sfx.PlayOneShot(clangs[Random.Range(0, clangs.Length)], Mathf.Lerp(0.6f, 1f, strength));
         sparks.Play(_strikePoint, strength);
         oreShake.Kick(strength);
-        ore.MorphTo(_session.Progress);
+        if (!ore.IsFinished) ore.MorphTo(_session.Progress);   // 후속 가공은 완성 형태 그대로
     }
 
     int FocusKey() => (int)_session.Step * 2 + (_session.NeedsReheat ? 1 : 0);
@@ -241,6 +266,7 @@ public class ForgingController : MonoBehaviour
         if (stand == forgeStand) return heatSpot.position;
         if (stand == anvilStand) return anvilSpot.position;
         if (stand == barrelStand) return barrel.Surface;
+        if (stand == benchStand && _session.IsShaped) return benchSpot.position;
         return _session.Step == ForgeStep.SelectTongs ? tongs.transform.position : ore.transform.position;
     }
 
@@ -254,7 +280,8 @@ public class ForgingController : MonoBehaviour
             case ForgeStep.ToForge: player.Focus(heatSpot.position); break;        // 원석을 집으면 화로
             case ForgeStep.ToAnvil: player.Focus(anvilSpot.position); break;       // 다 달구면 모루
             case ForgeStep.Strike: player.Focus(ore.TopCenter); break;             // 모루에 고정하면(망치는 이미 듦) 칠 소재
-            case ForgeStep.ToQuench: player.Focus(barrel.Surface); break; // 다 두드리면 기름통
+            case ForgeStep.ToQuench: player.Focus(barrel.Surface); break;          // 후속 가공 가열 뒤 기름통
+            case ForgeStep.NextCycle: player.Focus(_session.Next == ForgeTarget.Complete ? benchSpot.position : heatSpot.position); break;
         }
     }
 }

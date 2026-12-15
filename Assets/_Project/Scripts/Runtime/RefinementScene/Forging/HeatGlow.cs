@@ -21,7 +21,9 @@ public class HeatGlow : MonoBehaviour
     [Tooltip("가장 뜨거울 때 발광 세기(가열색 × 열량에 곱함, 어두워지는 건 가열색 키가 맡음). 너무 크면 하얗게 날아가 표면 디테일이 묻힘(모바일 LDR)")]
     [SerializeField, Min(0f)] float emissionIntensity = 0.85f;
     [Tooltip("원석의 색. 타격 진행도에 따라 칼날 재질의 원래 색으로 정돈된다")]
-    [SerializeField] Color oreTint = new Color(0.43f, 0.36f, 0.30f);
+    [SerializeField, ColorUsage(false, true)] Color oreTint = new Color(0.43f, 0.36f, 0.30f);   // 1 넘으면 원석 텍스처를 밝힘
+    [Tooltip("원석일 때 거칠기(1 = 무광). 낮추면 작업대·도구 위에서 광택으로 구분됨")]
+    [SerializeField, Range(0f, 1f)] float oreRoughness = 1f;
 
     static readonly int Roughness = Shader.PropertyToID("roughnessFactor");
     static readonly int Metallic = Shader.PropertyToID("metallicFactor");
@@ -99,7 +101,7 @@ public class HeatGlow : MonoBehaviour
             c.a = i == _finishedIndex ? 1f : oreAlpha;
             _block.SetColor(_colorId[i], c);
             _block.SetColor(_emissionId[i], glowColor * (emissionIntensity * heat));
-            _block.SetFloat(Roughness, Mathf.Lerp(1f, _finish[i].x, progress));
+            _block.SetFloat(Roughness, Mathf.Lerp(oreRoughness, _finish[i].x, progress));
             _block.SetFloat(Metallic, Mathf.Lerp(0f, _finish[i].y, progress));
             _block.SetFloat(NormalScale, Mathf.Lerp(_finish[i].z * 0.15f, _finish[i].z, progress));
             r.SetPropertyBlock(_block);

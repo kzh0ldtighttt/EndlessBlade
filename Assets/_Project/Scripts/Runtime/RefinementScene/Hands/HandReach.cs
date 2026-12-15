@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>한 손(장갑 루트). 빈손 = 카메라 기준 아래쪽 자세(편 손).
 /// Grab: 도구 손잡이 점(anchor = 기존 PH_HandL·PH_HandR)의 파지 자세로 편 손을 뻗고, 닿으면 손가락을 손잡이 굵기에 맞춰 오므린 뒤 도구를 따라간다.
 /// Release: 손가락을 펴고 빈손 자세로 돌아온다. 도구 리그(실행 순서 100)가 움직인 뒤 자세를 정한다.
-/// 파지 자세: 엄지 쪽 = 손잡이 축(도구 머리·집게 입 방향), 손목 → 같은 쪽 어깨(몸통이 화면 가운데라 가정, 손목이 안팎으로 꺾이지 않게 매 프레임 손잡이 축 둘레로 맞춤),
+/// 파지 자세: 엄지 쪽 = 손잡이 축(도구 머리·집게 입 방향), 손목 → 같은 쪽 팔꿈치(몸통이 화면 가운데라 가정, 손목이 안팎으로 꺾이지 않게 매 프레임 손잡이 축 둘레로 맞춤),
 /// 손바닥 중심이 손잡이 표면에 닿음.</summary>
 [DefaultExecutionOrder(200)]
 public class HandReach : MonoBehaviour
@@ -24,8 +24,8 @@ public class HandReach : MonoBehaviour
     [SerializeField] Transform anchor;
     [Tooltip("손잡이 축(anchor 로컬). 도구 머리·집게 입 쪽 = 엄지 방향")]
     [SerializeField] Vector3 handleAxis = Vector3.forward;
-    [Tooltip("같은 쪽 어깨 위치(카메라 기준, m). 쥔 손의 손목이 이 점을 향한다")]
-    [SerializeField] Vector3 shoulder = new Vector3(-0.22f, -0.4f, -0.1f);
+    [Tooltip("같은 쪽 팔꿈치 위치(카메라 수평 방향 기준, m: 옆, 아래, 앞). 쥔 손의 손목이 이 점을 향한다")]
+    [SerializeField] Vector3 elbow = new Vector3(-0.2f, -0.55f, 0.05f);
     [Tooltip("손잡이 반지름(m). 집게는 두 고삐를 함께 감싼 굵기")]
     [SerializeField, Min(0.001f)] float handleRadius = 0.02f;
     [Tooltip("손바닥 중심(첫 마디 높이)에서 손잡이 표면까지(m)")]
@@ -83,11 +83,12 @@ public class HandReach : MonoBehaviour
         transform.SetPositionAndRotation(to.position, to.rotation);
     }
 
-    /// <summary>손잡이를 쥔 장갑 루트 자세(월드). 엄지 = 손잡이 축, 손목(손가락 반대쪽) = 어깨 쪽.</summary>
+    /// <summary>손잡이를 쥔 장갑 루트 자세(월드). 엄지 = 손잡이 축, 손목(손가락 반대쪽) = 팔꿈치 쪽.</summary>
     Pose GripPose()
     {
         var axis = (anchor.rotation * handleAxis).normalized;
-        var wrist = Vector3.ProjectOnPlane(viewer.TransformPoint(shoulder) - anchor.position, axis);
+        var heading = Quaternion.Euler(0f, viewer.eulerAngles.y, 0f);   // 고개를 숙여도 팔꿈치는 몸 기준
+        var wrist = Vector3.ProjectOnPlane(viewer.position + heading * elbow - anchor.position, axis);
         if (wrist.sqrMagnitude < 1e-6f) wrist = Vector3.ProjectOnPlane(-viewer.up, axis);
         var rot = Quaternion.LookRotation(axis, wrist) * Quaternion.Inverse(Quaternion.LookRotation(fingers.ThumbLocal, -fingers.FingerLocal));
         var back = rot * fingers.BackLocal;

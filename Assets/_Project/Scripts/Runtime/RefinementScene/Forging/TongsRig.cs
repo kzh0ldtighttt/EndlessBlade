@@ -24,6 +24,12 @@ public class TongsRig : MonoBehaviour
     [SerializeField, Range(-90f, 90f)] float pressYaw = 30f;
     [Tooltip("원석을 누를 때 아래로 숙인 각도(도)")]
     [SerializeField, Range(0f, 80f)] float pressPitch = 40f;
+    [Tooltip("완성 칼날을 들고 다닐 때 길이 축으로 세우는 각도(도). 90 = 날이 위")]
+    [SerializeField, Range(-180f, 180f)] float bladeCarryRoll = 90f;
+    [Tooltip("완성 칼날을 들 때 몸(수평 방향) 기준 위치(m). 고개를 숙여도 그대로라 통·모루를 찌르지 않는다")]
+    [SerializeField] Vector3 bladeCarryPosition = new Vector3(-0.3f, -0.3f, 0.55f);
+    [Tooltip("완성 칼날을 들 때 몸 기준 회전(도). y 90 = 칼날이 몸 앞을 가로질러 오른쪽으로(앞 소품으로 튀어나오지 않게)")]
+    [SerializeField] Vector3 bladeCarryEuler = new Vector3(0f, 90f, 0f);
     [SerializeField, Min(0.05f)] float moveSeconds = 0.45f;
 
     Mode _mode;
@@ -52,7 +58,7 @@ public class TongsRig : MonoBehaviour
     {
         _attached = ore == _ore;
         _ore = ore;
-        if (jaw) { jaw.SetHeld(true); if (!_attached) { jaw.Open(); _gripped = -1f; } }   // 물기 직전에 벌림
+        if (jaw) { jaw.SetHeld(true); if (!_attached) { jaw.Open(ore.HoldThickness); _gripped = -1f; } }   // 물기 직전에 두께만큼만 벌림
         return Blend(Mode.Follow);
     }
 
@@ -89,8 +95,10 @@ public class TongsRig : MonoBehaviour
             _gripped = _ore.HoldThickness;
             jaw.Grip(_gripped);
         }
+        if (jaw && _ore && (_attached || _mode == Mode.Carry)) jaw.SetRollOffset(BiteRoll());
         if (_mode != Mode.Carry || !_ore) return;
-        _ore.transform.rotation = Quaternion.Slerp(_oreFrom, grip.rotation, s);
+        var carried = _ore.IsFinished ? grip.rotation * Quaternion.AngleAxis(bladeCarryRoll, Vector3.forward) : grip.rotation;   // 칼날은 날이 위
+        _ore.transform.rotation = Quaternion.Slerp(_oreFrom, carried, s);
         _ore.transform.position += grip.position - _ore.HoldPoint;
         float lift = Mathf.Max(0f, _carryFloor - _ore.WorldBottom);
         transform.position += Vector3.up * lift;
@@ -101,6 +109,9 @@ public class TongsRig : MonoBehaviour
     {
         switch (_mode)
         {
+            case Mode.Carry when _ore && _ore.IsFinished:   // 긴 칼날은 몸 기준으로 가로질러 듦
+                var body = Quaternion.Euler(0f, viewer.eulerAngles.y, 0f);
+                return new Pose(viewer.position + body * bladeCarryPosition, body * Quaternion.Euler(bladeCarryEuler));
             case Mode.Carry: return new Pose(viewer.TransformPoint(carryPosition), viewer.rotation * Quaternion.Euler(carryEuler));
             case Mode.Follow when _ore: return Aim(_ore.HoldPoint);
             default: return _rest;
@@ -116,6 +127,15 @@ public class TongsRig : MonoBehaviour
         float rad = pressPitch * Mathf.Deg2Rad;
         var rot = Quaternion.LookRotation(flat * Mathf.Cos(rad) + Vector3.down * Mathf.Sin(rad), Vector3.up);
         return new Pose(point - rot * GripOffset, rot);
+    }
+
+    /// <summary>소재 두께 방향(로컬 y)이 집게 위쪽에서 길이 축으로 돌아간 각도(도, -90~90: 턱은 위아래 어느 쪽으로 물어도 같음).</summary>
+    float BiteRoll()
+    {
+        var axis = grip.forward;
+        float a = Vector3.SignedAngle(Vector3.ProjectOnPlane(transform.up, axis), Vector3.ProjectOnPlane(_ore.transform.up, axis), axis);
+        a = Mathf.Repeat(a + 90f, 180f) - 90f;
+        return Mathf.Round(a);   // 매 프레임 미세 변화로 턱이 계속 깨어나지 않게
     }
 
     Vector3 GripOffset => Vector3.Scale(grip.localPosition, transform.lossyScale);

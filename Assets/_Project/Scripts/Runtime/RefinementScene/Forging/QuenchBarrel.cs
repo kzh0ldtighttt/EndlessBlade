@@ -2,8 +2,9 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-/// <summary>기름 담금질 통(CoalBarrel). 집게로 든 칼날을 통 위로 옮겨 칼끝부터 비스듬히 담그고, 다 식으면 꺼낸다(PoseTween 재사용, 일시 정지 땐 멈춤).
-/// 칼끝이 기름 수면(별도 오브젝트)에 닿는 순간 잔물결·연기·치익 소리를 한 번 낸다.</summary>
+/// <summary>기름 담금질 통(CoalBarrel). 집게로 든 칼날을 통 입구 위에 칼끝을 아래로 정렬한 뒤(옆 이동은 여기서만) 수직으로 담그고,
+/// 다 식으면 날 전체가 입구를 빠져나올 때까지 수직으로 꺼낸다(PoseTween 재사용, 일시 정지 땐 멈춤).
+/// 칼끝이 기름 수면(별도 오브젝트)에 처음 닿는 순간 잔물결·연기·치익 소리를 한 번 낸다.</summary>
 public class QuenchBarrel : MonoBehaviour
 {
     [Tooltip("통 터치 콜라이더")]
@@ -16,10 +17,14 @@ public class QuenchBarrel : MonoBehaviour
     [SerializeField] AudioClip sizzle;
     [Tooltip("칼날이 수직에서 기운 각도(도). 손잡이 쪽이 플레이어 쪽")]
     [SerializeField, Range(0f, 80f)] float tilt = 15f;
-    [Tooltip("담그기 전 칼끝을 수면 위로 띄울 높이(m)")]
-    [SerializeField, Min(0f)] float hover = 0.12f;
     [Tooltip("칼끝이 수면 아래로 들어가는 깊이(m, 통 바닥보다 얕게)")]
     [SerializeField, Min(0f)] float depth = 0.35f;
+    [Tooltip("수면에서 통 입구 가장자리 꼭대기까지 높이(m)")]
+    [SerializeField, Min(0f)] float rimHeight = 0.16f;
+    [Tooltip("옆으로 옮길 때 칼끝을 입구 가장자리보다 띄울 높이(m)")]
+    [SerializeField, Min(0f)] float rimClearance = 0.06f;
+    [Tooltip("소리 볼륨(0~1)")]
+    [SerializeField, Range(0f, 1f)] float sizzleVolume = 1f;
     [Tooltip("칼끝을 수면 가운데에서 플레이어 반대쪽으로 둘 거리(m). 비스듬한 칼날이 통 벽에 닿지 않게")]
     [SerializeField] float tipOffset = 0.05f;
     [Tooltip("통 위로 옮기는 시간(초)")]
@@ -41,19 +46,34 @@ public class QuenchBarrel : MonoBehaviour
         var rot = Quaternion.LookRotation(tipDir, away);
         var tip = rot * ore.TipLocal;
         Vector3 At(float height) => oil.position + away * tipOffset + Vector3.up * height - tip;
-        yield return PoseTween.Move(t, At(hover), rot, moveSeconds, 0.08f);
-        yield return PoseTween.Move(t, At(0f), rot, dipSeconds * 0.3f, 0f);
+        float above = rimHeight + rimClearance;
+        float speed = depth / dipSeconds;   // 수직 이동 속도(m/초)
+        yield return PoseTween.Move(t, At(above), rot, moveSeconds, 0.1f);    // 입구 위 정렬
+        yield return Straight(t, At(0f), above / speed);                       // 수직으로 내려 수면에 닿음
         Splash(oil.position + away * tipOffset);
         onSurface();
-        yield return PoseTween.Move(t, At(-depth), rot, dipSeconds, 0f);
+        yield return Straight(t, At(-depth), dipSeconds);
         while (!cooled()) yield return null;
-        yield return PoseTween.Move(t, At(hover), rot, dipSeconds, 0f);
+        yield return Straight(t, At(above), (depth + above) / speed);          // 날 전체가 입구를 빠져나올 때까지 수직
+    }
+
+    /// <summary>자세는 그대로 두고 일정한 속도로 곧게 옮긴다(닿는 순간이 정확히 끝 프레임).</summary>
+    static IEnumerator Straight(Transform t, Vector3 to, float seconds)
+    {
+        var from = t.position;
+        for (float k = 0f; ;)
+        {
+            k = Mathf.Min(1f, k + Time.deltaTime / Mathf.Max(0.01f, seconds));
+            t.position = Vector3.Lerp(from, to, k);
+            if (k >= 1f) yield break;   // 도착 프레임에 바로 다음 동작(수면 접촉 소리)으로
+            yield return null;
+        }
     }
 
     void Splash(Vector3 point)
     {
-        if (ripple) { ripple.transform.position = point + Vector3.up * 0.01f;   // 수면 원판 윗면(두께 0.005) 위 ripple.Play(true); }
+        if (ripple) { ripple.transform.position = point + Vector3.up * 0.01f; /* 수면 원판 윗면(두께 0.005) 위 */ ripple.Play(true); }
         if (smoke) { smoke.transform.position = point; smoke.Play(true); }
-        if (sfx && sizzle) sfx.PlayOneShot(sizzle);
+        if (sfx && sizzle) sfx.PlayOneShot(sizzle, sizzleVolume);
     }
 }

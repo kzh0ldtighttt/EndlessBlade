@@ -654,7 +654,8 @@ MonoBehaviour:
     m_NumAlphaKeys: 2
   tintStrength: 0.45
   emissionIntensity: 0.85
-  oreTint: {r: 1, g: 1, b: 1, a: 1}
+  oreTint: {r: 1.7, g: 1.35, b: 1.1, a: 1}
+  oreRoughness: 0.55
 --- !u!4 &152107211
 Transform:
   m_ObjectHideFlags: 0
@@ -7434,10 +7435,13 @@ MonoBehaviour:
   touch: {fileID: 288906539}
   jaw: {fileID: 1005527154}
   viewer: {fileID: 1327036953}
-  carryPosition: {x: -0.028480686, y: -0.17108841, z: 0.65270984}
+  carryPosition: {x: -0.1, y: -0.171, z: 0.653}
   carryEuler: {x: 349.56302, y: 17.8787, z: -0.00000010851714}
   pressYaw: 30
   pressPitch: 40
+  bladeCarryRoll: 90
+  bladeCarryPosition: {x: -0.3, y: -0.3, z: 0.55}
+  bladeCarryEuler: {x: 0, y: 90, z: 0}
   moveSeconds: 0.6
 --- !u!4 &837228363
 Transform:
@@ -7808,6 +7812,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 923352806}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &926850021
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 926850022}
+  m_Layer: 0
+  m_Name: BenchBladeSpot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &926850022
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 926850021}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.6087614, z: -0, w: 0.7933533}
+  m_LocalPosition: {x: 1.1, y: 0.673, z: 1.72}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 938783881}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &938783878
 GameObject:
   m_ObjectHideFlags: 0
@@ -7860,10 +7895,14 @@ MonoBehaviour:
   anvilSpot: {fileID: 617206649}
   barrel: {fileID: 1509227711}
   barrelStand: {fileID: 1780512785}
+  benchSpot: {fileID: 926850022}
   hideInPlay:
   - {fileID: 1813559641}
   minHits: 10
   maxHits: 30
+  cycleHits: 3
+  minCycles: 3
+  maxCycles: 5
   sfx: {fileID: 938783880}
   clangs:
   - {fileID: 8300000, guid: 62df54b6dc825994aa6c008785fcfae0, type: 3}
@@ -7876,6 +7915,7 @@ MonoBehaviour:
   finalCoolSeconds: 3
   placeSeconds: 0.5
   forgeDepth: 0.35
+  forgeApproach: 0.12
   anvilClearance: 0.17
   dragThreshold: 0.015
 --- !u!82 &938783880
@@ -7994,6 +8034,7 @@ Transform:
   - {fileID: 1373583816}
   - {fileID: 2046223355}
   - {fileID: 1666587467}
+  - {fileID: 926850022}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &938783882
@@ -8465,9 +8506,11 @@ MonoBehaviour:
   armA: {fileID: 29357714}
   armB: {fileID: 877400115}
   heldRoll: 90
+  minAngle: -10
   openAngle: 28
-  gripRadius: 0.16
-  closedHalfGap: 0.0015
+  openClearance: 0.01
+  gripRadius: 0.138
+  closedHalfGap: 0.0188
   flip: 0
   degreesPerSecond: 160
 --- !u!1001 &1033572527
@@ -9191,7 +9234,7 @@ MonoBehaviour:
   idleEuler: {x: 30, y: 180, z: -70}
   anchor: {fileID: 751758959}
   handleAxis: {x: 0, y: 0, z: 1}
-  shoulder: {x: -0.22, y: -0.4, z: -0.1}
+  elbow: {x: -0.2, y: -0.55, z: 0.05}
   handleRadius: 0.02
   palmGap: 0.02
   fingerShift: 0.03
@@ -10369,7 +10412,7 @@ MonoBehaviour:
   idleEuler: {x: 30, y: 180, z: 70}
   anchor: {fileID: 30571951}
   handleAxis: {x: 0.110077076, y: -0.08005606, z: 0.99069375}
-  shoulder: {x: 0.22, y: -0.4, z: -0.1}
+  elbow: {x: 0.2, y: -0.55, z: 0.05}
   handleRadius: 0.03
   palmGap: 0.02
   fingerShift: 0.03
@@ -10636,8 +10679,10 @@ MonoBehaviour:
   sfx: {fileID: 1509227712}
   sizzle: {fileID: 8300000, guid: f4abb729224acb643b34cabdcbaccb58, type: 3}
   tilt: 15
-  hover: 0.12
   depth: 0.35
+  rimHeight: 0.16
+  rimClearance: 0.06
+  sizzleVolume: 1
   tipOffset: 0.05
   moveSeconds: 0.6
   dipSeconds: 0.7
@@ -12849,7 +12894,7 @@ MonoBehaviour:
   face: {fileID: 409555409}
   touch: {fileID: 1158966026}
   viewer: {fileID: 1327036953}
-  carryPosition: {x: 0.13448024, y: -0.28366923, z: 0.32379782}
+  carryPosition: {x: 0.2, y: -0.284, z: 0.324}
   carryEuler: {x: 326.62982, y: 187.10251, z: 77.23629}
   handleYaw: -45
   hand: {fileID: 30571951}
@@ -12896,6 +12941,29 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 938783881}
     m_Modifications:
+    - target: {fileID: 1916539009884727412, guid: aaa3c8b2895b4cd439da08f6cb62becd, type: 3}
+      propertyPath: messages.Array.size
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 1916539009884727412, guid: aaa3c8b2895b4cd439da08f6cb62becd, type: 3}
+      propertyPath: 'messages.Array.data[8]'
+      value: "\uAE30\uB984\uD1B5\uC744 \uD130\uCE58\uD574 \uB2F4\uAE08\uC9C8\uD558\uC138\uC694"
+      objectReference: {fileID: 0}
+    - target: {fileID: 1916539009884727412, guid: aaa3c8b2895b4cd439da08f6cb62becd, type: 3}
+      propertyPath: 'messages.Array.data[9]'
+      value: "\uD654\uB85C\uB97C \uD130\uCE58\uD574 \uB2E4\uC2DC \uB2EC\uAD6C\uC138\uC694
+        ({0}/{1})"
+      objectReference: {fileID: 0}
+    - target: {fileID: 1916539009884727412, guid: aaa3c8b2895b4cd439da08f6cb62becd, type: 3}
+      propertyPath: 'messages.Array.data[10]'
+      value: "\uD654\uB85C: \uD55C \uBC88 \uB354 \xB7 \uC791\uC5C5\uB300: \uC644\uB8CC
+        ({0}/{1})"
+      objectReference: {fileID: 0}
+    - target: {fileID: 1916539009884727412, guid: aaa3c8b2895b4cd439da08f6cb62becd, type: 3}
+      propertyPath: 'messages.Array.data[11]'
+      value: "\uC791\uC5C5\uB300\uB97C \uD130\uCE58\uD574 \uC644\uB8CC\uD558\uC138\uC694
+        ({0}/{1})"
+      objectReference: {fileID: 0}
     - target: {fileID: 3654422191844188762, guid: aaa3c8b2895b4cd439da08f6cb62becd, type: 3}
       propertyPath: m_Name
       value: PH_ForgingHud

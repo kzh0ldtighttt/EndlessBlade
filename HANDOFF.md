@@ -20,12 +20,12 @@
 
 - **일시 정지(v0.20.0~1)**: PauseOverlay.prefab(Overlay 999)을 Customize·Refinement에 하나씩(**타이틀 제외 — 사용자 결정**). Esc 또는 PH_PauseButton → GamePause.Pause()(timeScale 0 + AudioListener.pause), 새 키·클릭·터치로 재개. 화면 = 25% 검정 Dim + pause 글자(흑백 방식 폐기). 재개 누름을 뗄 때까지 GamePause.BlocksInput → 게임 입력 무시, UI는 투명 CanvasGroup이 막음. 씬 언로드 시 시간·소리 복원.
 - **씬 전환(v0.20.1)** = SceneTransition(static): TitleStart·CustomizeExit가 TryBegin()(정지 중이면 거절) → 실행 중 ScreenFader가 다음 씬을 다 밝힌 뒤 End(). Active 동안 GamePause는 정지에 안 들어감. 새 전환 코드는 반드시 TryBegin을 거칠 것.
-- 도구: Tools/GlbTextures/glb_textures.py(GLB 텍스처 list/downscale/compare), Tools/BuildSize/build_size.py(빌드·.data 크기), 메뉴 EndlessBlade/누락 참조 검사(Editor/MissingReferenceAudit — 빌드 씬·_Project 프리팹, 현재 기존 누락 7개 = RefinementScene VFX Lights·Sparkles 파티클 메시/재질). 사용법은 각 파일 상단.
+- 도구: Tools/BlenderEdit(블렌더 보정 절차·스크립트, README 먼저), Tools/ModelInspect/inspect_glb.py(GLB 검수), Tools/GlbTextures/glb_textures.py(GLB 텍스처 list/downscale/compare), Tools/BuildSize/build_size.py(빌드·.data 크기), 메뉴 EndlessBlade/누락 참조 검사(Editor/MissingReferenceAudit — 빌드 씬·_Project 프리팹, 현재 기존 누락 7개 = RefinementScene VFX Lights·Sparkles 파티클 메시/재질). 사용법은 각 파일 상단.
 
 ### TitleScene
 - 아무 곳이나 누르면 TitleStart: clang_1 → 0.3초 → 0.7초 페이드(화면·BGM) → **RefinementScene(임시, 12-14 사용자 요청 — 되돌리려면 TitleStart.nextScene = CustomizeScene)** → 0.5초 밝아짐. BGM = `Title BGM`.
 - 로고 = `Endless Blade Logo` Image(Art/UI/EndlessBladeTitleLogo.png). 짙거나 화려한 테두리 금지("촌스럽다"며 취소).
-- legacy Animation이 Transform을 덮어씀: 검 부유는 `Sword Hover`(TitleSwordHoverLoop, y 0~+0.08) → 검 위치는 `Title Sword`, 메쉬 오프셋은 `TitleSword_Full`에서 수정. `Title Motion`(TitleAtmosphereLoop)의 Suspended Fragments/Stone 1~6은 클립이 위치를 정함(옮기려면 클립 수정). Orbit Comet은 `Orbit Comet Root`를 옮기고, 혜성의 씬 위치는 궤도 시작점 (1.17, 2.53, -0.06)과 같아야 트레일에 순간이동 자국이 안 남음. Gold Contacts도 같은 방식.
+- legacy Animation이 Transform을 덮어씀: 검 위치는 `Title Sword`, 메쉬 오프셋은 `TitleSword_Full`, 부유 = `Sword Hover`(TitleSwordHoverLoop). Suspended Fragments/Stone 1~6은 TitleAtmosphereLoop 클립이 위치를 정함. Orbit Comet은 `Orbit Comet Root`를 옮기고 혜성 씬 위치 = 궤도 시작점 (1.17, 2.53, -0.06)(트레일 순간이동 방지). Gold Contacts도 같음.
 - 랜턴 깜빡임 = LightPulse(최대 밝기는 Light Intensity, 폭·속도는 LightPulse). 타이틀 연출(Mandala·Fire·Trails)은 사용자 지시로 범위에서 제외.
 
 ### CustomizeScene (2.5D)
@@ -59,7 +59,7 @@
 - 불·빛(v0.17.0, 미완): Environment/Fx의 ForgeFlames·ForgeEmbers·CoalFlames + ForgeFire·CoalGlow 조명 LightFlicker(intensity가 Light Intensity를 덮어씀, period 0.67초). 불 소리 = 각 Vefects 프리팹의 AudioSource, 전체 볼륨 = Environment/Fx의 SfxVolume(플레이 중에만). GlobalVolume(RefinementVolume.asset) — 카메라 후처리는 꺼 둠.
 - 텍스처(v0.20.0): Forge·Workbench·Anvil·Chain·DrapedCloth·FloorTile·HandleA.glb 2K→1K(원본 git 0413e00). 나머지 VARCO GLB 21개는 노멀 맵이 아직 2K(VARCO는 textureSize와 무관하게 노멀을 2048로 냄).
 - **냉각 전환·가열색(v0.21.0)**: 최종 냉각 진행도(FinalCoolProgress)로 원석 투명화(OreFade, fadeMaterial=OreFade.mat) + 칼날이 원석 안쪽 시작점(BladeReveal, fadeGap 3mm)에서 펴짐. 가열색 = HeatGlow.heatColor Gradient(Chapman 1972 열색 차트, 0≈600°C~1≈1100°C), tintStrength 0.45, emissionIntensity 0.85(씬 값). 발광은 _EMISSIVE가 켜진 OreHeat.mat에서만 보임.
-- **CoalBarrel(v0.21.0)**: 빈 열린 통(2,000 tri, 1K×2, 안쪽 바닥 높이 8%, 안쪽 깊이 약 0.8m). 기름·담금질은 후속.
+- **CoalBarrel(v0.21.1)**: 빈 열린 통 1,964 tri. 바깥 = VARCO(material_0), 안쪽 벽·바닥 = 블렌더로 새로 만든 원통 + barrel_inner(판자 1K 타일, 안쪽 판자 홈을 바깥 홈 20개 각도에 맞춤). 석탄 불꽃·조명은 삭제됨. 남은 흠: 테두리 안쪽 가장자리 몇 군데 작은 들쭉날쭉(VARCO 테두리 형상). 기름·담금질은 후속.
 
 ## 다음 할 일 (우선순위 순)
 - 추가 구현 뒤 WebGL 빌드(사용자 예정): 가열색·냉각 전환(v0.21.0), GLB 축소 효과(.data 전후)·모바일 웹 인벤토리 첫 표시 시간·실기기 터치·일시 정지 버튼 확인. HTTPS 호스팅 정보를 받으면 실제 배포. PH_PauseButton은 최종 이미지로 교체 필요.

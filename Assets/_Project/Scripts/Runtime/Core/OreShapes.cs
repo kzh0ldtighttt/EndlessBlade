@@ -1,24 +1,31 @@
+using System;
 using UnityEngine;
 
 /// <summary>원석 형태 키 4개(원석 → 납작 → 길쭉 → 칼날)를 만들고 진행도(0~1)로 보간한다.
-/// 좌표는 원석 피벗 기준(+z = 칼끝, +y = 위, x = 폭). 바닥면은 항상 칼날 바닥(floor) 높이에 맞춘다.</summary>
+/// 좌표는 원석 피벗 기준(+z = 칼끝, +y = 위, x = 폭). 바닥면은 항상 칼날 바닥(floor) 높이에 맞춘다.
+/// 단조 순서(ForgeTiming): ① 초반 — 전체가 조금씩 납작·길어짐(덩어리감 유지) ② 중반 — 끝부분만 좁아져 칼끝이 잡힘(길이는 그대로)
+/// ③ 후반 — 칼끝을 유지한 채 전체가 목표 길이로 늘고, 칼끝 쪽부터 몸통 쪽으로 날 단면이 잡힘. 단면(x·y)과 길이(z)의 진행을 따로 둔다.
 public static class OreShapes
 {
     public const int KeyCount = 4;
 
-    public static Vector3[][] BuildKeys(Vector3[] rock, Vector3 flatSize, Vector3 barSize, BladeProfile blade)
+    public static Vector3[][] BuildKeys(Vector3[] rock, Vector3 flatSize, Vector3 barSize, BladeProfile blade) => BuildKeys(rock, flatSize, barSize, blade, out _);
+
+    /// <param name="lengthU">꼭짓점별 길이 비율(0 = 뿌리, 1 = 칼끝). 길이 방향 순위로 고르게 나눠 칼끝에도 꼭짓점이 충분히 간다.</param>
+    public static Vector3[][] BuildKeys(Vector3[] rock, Vector3 flatSize, Vector3 barSize, BladeProfile blade, out float[] lengthU)
     {
         var keys = new Vector3[KeyCount][];
         for (int k = 0; k < KeyCount; k++) keys[k] = new Vector3[rock.Length];
         var b = new Bounds(rock[0], Vector3.zero);
         foreach (var p in rock) b.Encapsulate(p);
         var ext = Vector3.Max(b.extents, Vector3.one * 1e-5f);
+        lengthU = RankU(rock, b.center.z, ext.z);
         float zc = blade.CenterZ;
         for (int i = 0; i < rock.Length; i++)
         {
             var d = rock[i] - b.center;
             var n = new Vector3(d.x / ext.x, d.y / ext.y, d.z / ext.z);
-            float u = 1f - Mathf.Acos(Mathf.Clamp(n.z, -1f, 1f)) / Mathf.PI;
+            float u = lengthU[i];
             float r = Mathf.Sqrt(Mathf.Max(1e-4f, 1f - n.z * n.z));
             float sx = Mathf.Clamp(n.x / r, -1f, 1f), sy = Mathf.Clamp(n.y / r, -1f, 1f);
 
@@ -32,23 +39,79 @@ public static class OreShapes
         return keys;
     }
 
-    /// <summary>진행도의 형태를 into에 쓰고(바닥 = floor) 그 범위를 돌려준다. 키 사이는 부드럽게(smoothstep) 잇는다.</summary>
+    /// <summary>길이(z) 순위로 0~1을 고르게 배정. 같은 z(UV 이음매로 겹친 꼭짓점)는 같은 값이라 틈이 생기지 않는다.</summary>
+    static float[] RankU(Vector3[] rock, float zc, float ez)
+    {
+        int n = rock.Length;
+        var order = new int[n];
+        for (int i = 0; i < n; i++) order[i] = i;
+        Array.Sort(order, (a, c) => rock[a].z.CompareTo(rock[c].z));
+        var u = new float[n];
+        for (int s = 0; s < n;)
+        {
+            int e = s;
+            while (e + 1 < n && rock[order[e + 1]].z == rock[order[s]].z) e++;
+            float v = n > 1 ? (s + e) * 0.5f / (n - 1) : 0.5f;
+            for (int j = s; j <= e; j++) u[order[j]] = v;
+            s = e + 1;
+        }
+        return u;
+    }
+
+    /// <summary>모든 꼭짓점이 같은 진행도인 형태(단계 구분 없음).</summary>
     public static Bounds Evaluate(Vector3[][] keys, float progress, float floor, Vector3[] into)
     {
         float s = Mathf.Clamp01(progress) * (KeyCount - 1);
-        int k = Mathf.Min((int)s, KeyCount - 2);
-        float t = s - k;
-        t = t * t * (3f - 2f * t);
-        Vector3[] a = keys[k], c = keys[k + 1];
-        var min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
-        var max = -min;
+        for (int i = 0; i < into.Length; i++) into[i] = At(keys, i, s);
+        return SitOnFloor(into, floor);
+    }
+
+    /// <summary>단조 순서(timing)대로 진행도의 형태를 into에 쓰고(바닥 = floor) 그 범위를 돌려준다.</summary>
+    public static Bounds Evaluate(Vector3[][] keys, float[] lengthU, float progress, ForgeTiming timing, float floor, Vector3[] into)
+    {
+        progress = Mathf.Clamp01(progress);
+        float last = KeyCount - 1;
+        float rough = timing.roughStage * Smooth(progress / Mathf.Max(1e-4f, timing.roughEnd));
+        float tip = Phase(progress, timing.roughEnd, timing.tipEnd), body = Phase(progress, timing.tipEnd, 1f);
+        float sz = Mathf.Lerp(rough, last, body);   // 길이: 후반에 전체가 함께 늘어남
         for (int i = 0; i < into.Length; i++)
         {
-            var v = Vector3.LerpUnclamped(a[i], c[i], t);
-            into[i] = v;
-            min = Vector3.Min(min, v);
-            max = Vector3.Max(max, v);
+            float u = lengthU[i];
+            Vector2 roughXY = At(keys, i, rough), bladeXY = keys[KeyCount - 1][i];
+            float wt = tip * Smooth((u - timing.tipStart) / Mathf.Max(1e-4f, 1f - timing.tipStart));
+            var tipXY = Vector2.Lerp(roughXY, bladeXY, wt);   // 칼끝: 막대 단계를 거치지 않고 지금 단면에서 바로 칼날 단면으로 좁아짐
+            float lp = LocalProgress(body, u, timing.frontWidth);   // 후반 단면: 칼끝 쪽 → 몸통 쪽
+            var bodyXY = Vector2.Lerp((Vector2)At(keys, i, Mathf.Lerp(rough, last, lp)), bladeXY, wt);   // 잡힌 칼끝은 그대로
+            var xy = Vector2.Lerp(tipXY, bodyXY, lp);
+            into[i] = new Vector3(xy.x, xy.y, At(keys, i, sz).z);
         }
+        return SitOnFloor(into, floor);
+    }
+
+    /// <summary>progress 타격이 두드릴 길이 비율: 초반 몸통 가운데 근처, 중반 끝부분, 후반 칼끝 쪽 → 몸통 쪽.</summary>
+    public static float StrikeU(float progress, ForgeTiming timing)
+    {
+        progress = Mathf.Clamp01(progress);
+        if (progress < timing.roughEnd) return 0.5f + 0.12f * Mathf.Sin(progress * 37f);
+        if (progress < timing.tipEnd) return Mathf.Lerp(0.95f, Mathf.Max(0.5f, timing.tipStart + 0.1f), Phase(progress, timing.roughEnd, timing.tipEnd));
+        return Mathf.Min(timing.tipStart, FrontU(Phase(progress, timing.tipEnd, 1f), timing.frontWidth));
+    }
+
+    static float Phase(float p, float from, float to) => Mathf.Clamp01((p - from) / Mathf.Max(1e-4f, to - from));
+    static float Smooth(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
+
+    /// <summary>키 단계 s(0 ~ KeyCount-1) 사이를 부드럽게 이은 i번 꼭짓점.</summary>
+    static Vector3 At(Vector3[][] keys, int i, float s)
+    {
+        int k = Mathf.Clamp((int)s, 0, KeyCount - 2);
+        return Vector3.LerpUnclamped(keys[k][i], keys[k + 1][i], Smooth(s - k));
+    }
+
+    static Bounds SitOnFloor(Vector3[] into, float floor)
+    {
+        var min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+        var max = -min;
+        foreach (var v in into) { min = Vector3.Min(min, v); max = Vector3.Max(max, v); }
         float dy = floor - min.y;
         for (int i = 0; i < into.Length; i++) into[i].y += dy;
         min.y += dy; max.y += dy;
@@ -56,4 +119,50 @@ public static class OreShapes
         bounds.SetMinMax(min, max);
         return bounds;
     }
+
+    /// <summary>길이 비율 u 위치의 진행도. 칼끝(u = 1)은 progress = width/(1+width)에 완성, 뿌리(u = 0)는 1에 완성.</summary>
+    public static float LocalProgress(float progress, float u, float width) =>
+        width <= 0f ? Mathf.Clamp01(progress) : Mathf.Clamp01((Mathf.Clamp01(progress) * (1f + width) - (1f - u)) / width);
+
+    /// <summary>progress에서 성형 중인 전선 가운데의 길이 비율(이 위치를 두드림).</summary>
+    public static float FrontU(float progress, float width) => Mathf.Clamp01(1f - Mathf.Clamp01(progress) * (1f + width) + width * 0.5f);
+
+    /// <summary>길이 비율 u 근처(±band) 점들의 가운데 x·z와 가장 높은 y(윗면). 점이 없으면 전체 가운데.</summary>
+    public static Vector3 PointAt(Vector3[] points, float[] lengthU, float u, float band)
+    {
+        float x = 0f, z = 0f, top = float.MinValue;
+        int count = 0;
+        for (int i = 0; i < points.Length; i++)
+        {
+            if (Mathf.Abs(lengthU[i] - u) > band) continue;
+            x += points[i].x; z += points[i].z; top = Mathf.Max(top, points[i].y);
+            count++;
+        }
+        return count > 0 ? new Vector3(x / count, top, z / count) : PointAt(points, lengthU, u, band * 2f + 0.01f);
+    }
+
+    /// <summary>z 근처(±band) 점들의 두께(y 범위). 집게가 물 두께.</summary>
+    public static float ThicknessNear(Vector3[] points, float z, float band)
+    {
+        float lo = float.MaxValue, hi = float.MinValue;
+        foreach (var p in points)
+        {
+            if (Mathf.Abs(p.z - z) > band) continue;
+            lo = Mathf.Min(lo, p.y); hi = Mathf.Max(hi, p.y);
+        }
+        return hi > lo ? hi - lo : 0f;
+    }
+}
+
+/// <summary>단조 단계 구간(진행도 0~1 기준).</summary>
+[Serializable]
+public struct ForgeTiming
+{
+    [Tooltip("초반(덩어리 → 납작·조금 길어짐)이 끝나는 진행도")] [Range(0.05f, 0.9f)] public float roughEnd;
+    [Tooltip("중반(끝부분 칼끝 잡기)이 끝나는 진행도")] [Range(0.1f, 0.95f)] public float tipEnd;
+    [Tooltip("초반이 끝났을 때 형태 단계(0 원석, 1 납작, 2 길쭉, 3 칼날). 이전 구현의 같은 시점 ≈ 1")] [Range(0f, 2f)] public float roughStage;
+    [Tooltip("칼끝으로 좁히는 구간의 시작(길이 비율, 1 = 끝)")] [Range(0.3f, 0.95f)] public float tipStart;
+    [Tooltip("후반 날 단면이 잡히는 전선 폭(길이 비율)")] [Range(0.05f, 1f)] public float frontWidth;
+
+    public static ForgeTiming Default => new ForgeTiming { roughEnd = 0.35f, tipEnd = 0.6f, roughStage = 1.05f, tipStart = 0.7f, frontWidth = 0.4f };
 }

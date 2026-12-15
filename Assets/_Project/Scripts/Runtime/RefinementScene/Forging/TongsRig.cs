@@ -12,6 +12,8 @@ public class TongsRig : MonoBehaviour
     [Tooltip("원석을 집는 점(집게 끝)")]
     [SerializeField] Transform grip;
     [SerializeField] Collider touch;
+    [Tooltip("집게 두 팔 개폐(없으면 고정)")]
+    [SerializeField] TongsJaw jaw;
     [Tooltip("1인칭 카메라")]
     [SerializeField] Transform viewer;
     [Tooltip("들고 있을 때 카메라 기준 위치(m)")]
@@ -30,7 +32,7 @@ public class TongsRig : MonoBehaviour
     float _carryFloor = float.NegativeInfinity;
     bool _attached;        // Follow: 이미 잡고 있던 원석(옮기는 동안 집게 끝을 붙인 채 돌기만)
     Pose _from, _rest;
-    float _blend = 1f;
+    float _blend = 1f, _gripped = -1f;
 
     public Collider Touch => touch;
 
@@ -41,6 +43,7 @@ public class TongsRig : MonoBehaviour
     {
         _carryFloor = floor;
         if (_ore) _oreFrom = _ore.transform.rotation;
+        if (jaw) jaw.SetHeld(true);
         return Blend(Mode.Carry);
     }
 
@@ -49,11 +52,16 @@ public class TongsRig : MonoBehaviour
     {
         _attached = ore == _ore;
         _ore = ore;
+        if (jaw) { jaw.SetHeld(true); if (!_attached) { jaw.Open(); _gripped = -1f; } }   // 물기 직전에 벌림
         return Blend(Mode.Follow);
     }
 
     /// <summary>원석을 놓는다(Follow 중이면 그 자리에 그대로 둔다).</summary>
-    public void Release() => _ore = null;
+    public void Release()
+    {
+        _ore = null;
+        if (jaw) jaw.Open();
+    }
 
     IEnumerator Blend(Mode mode)
     {
@@ -61,6 +69,7 @@ public class TongsRig : MonoBehaviour
         _mode = mode;
         _blend = 0f;
         while (_blend < 1f) yield return null;
+        if (_mode == Mode.Follow) _attached = true;   // 닿음 → 이제부터 문 채로 따라감
     }
 
     void LateUpdate()
@@ -75,6 +84,11 @@ public class TongsRig : MonoBehaviour
             to = new Pose(_mode == Mode.Follow && _attached ? _ore.HoldPoint - rot * GripOffset : Vector3.Lerp(_from.position, to.position, s), rot);
         }
         transform.SetPositionAndRotation(to.position, to.rotation);
+        if (jaw && _ore && (_attached || _mode == Mode.Carry) && _ore.HoldThickness != _gripped)   // 닿으면 닫고, 두드려 얇아지면 따라 조임
+        {
+            _gripped = _ore.HoldThickness;
+            jaw.Grip(_gripped);
+        }
         if (_mode != Mode.Carry || !_ore) return;
         _ore.transform.rotation = Quaternion.Slerp(_oreFrom, grip.rotation, s);
         _ore.transform.position += grip.position - _ore.HoldPoint;

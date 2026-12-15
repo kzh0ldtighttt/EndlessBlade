@@ -15,6 +15,8 @@ public class ForgingController : MonoBehaviour
     [SerializeField] OreView ore;
     [SerializeField] OreShake oreShake;
     [SerializeField] StrikeSparks sparks;
+    [Tooltip("다음 타격 위치 표시(칼끝 → 몸통). 비우면 탭한 곳을 침")]
+    [SerializeField] StrikeGuide guide;
     [SerializeField] ForgingHud hud;
     [Tooltip("작업대(집게·망치·원석이 놓인 곳) 터치 콜라이더")]
     [SerializeField] Collider benchTouch;
@@ -82,6 +84,11 @@ public class ForgingController : MonoBehaviour
         if (_session.Tick(Time.deltaTime, ore.IsFinished)) StartCoroutine(PullOut());
         ore.SetFade(_session.FinalCoolProgress);   // 최종 냉각 동안 원석 외형이 사라지고 칼날이 드러남
         ore.SetHeat(_session.Heat);
+        if (guide)
+        {
+            if (_session.Next == ForgeTarget.Ore && _session.OreOnAnvil) guide.Show((_session.Hits + 0.5f) / _session.TargetHits);
+            else guide.Hide();
+        }
         int key = FocusKey();
         if (!_session.Busy && !player.Walking && key != _focusKey) { _focusKey = key; FocusNext(); }
         if (!GamePause.BlocksInput)
@@ -108,9 +115,11 @@ public class ForgingController : MonoBehaviour
         if (stand == null) return;
         bool pinned = _session.OreOnAnvil && !_session.IsDone;   // 집게로 모루에 누르고 있는 동안은 떠나지 않음
         if (pinned && stand != anvilStand && action != ForgeTarget.Forge) return;
+        bool strike = action == ForgeTarget.Ore && _session.OreOnAnvil;
+        if (strike && guide && !guide.Accepts(ore.transform.TransformPoint(ore.SurfaceLocal(ray, point)))) return;   // 표시 근처만 타격
         if (action != ForgeTarget.None && _session.TryBegin(action))
         {
-            if (action == ForgeTarget.Ore && _session.OreOnAnvil) _strikeLocal = ore.SurfaceLocal(ray, point);
+            if (strike) _strikeLocal = guide ? guide.StrikeLocal : ore.SurfaceLocal(ray, point);
             StartCoroutine(Run(action, stand));
             return;
         }

@@ -162,4 +162,59 @@ public class ForgingSessionTests
         Assert.AreEqual(1f, end.size.z, 0.05f, "마지막 형태 길이 = 칼날 길이");
         Assert.LessOrEqual(end.size.x, 0.1f + 1e-4f);
     }
+
+    [Test]
+    public void OreShapes_RoughThenTipThenBody()
+    {
+        var bladePts = new Vector3[400];
+        for (int i = 0; i < bladePts.Length; i++)
+        {
+            float u = i / 399f;
+            bladePts[i] = new Vector3((i % 2 == 0 ? -1f : 1f) * 0.05f * (1f - u * u), (i % 4 < 2 ? 0f : 0.02f) + 0.01f, (u - 0.5f));
+        }
+        var profile = BladeProfile.Measure(bladePts, 16);
+        var rock = new Vector3[200];
+        for (int i = 0; i < rock.Length; i++)
+        {
+            float angle = i * 2.399963f;
+            float y = 2f * i / (rock.Length - 1) - 1f;
+            float r = Mathf.Sqrt(1f - y * y);
+            rock[i] = new Vector3(Mathf.Cos(angle) * r, Mathf.Sin(angle) * r, y) * 0.07f;   // 길이(z) 방향으로 고르게
+        }
+        var keys = OreShapes.BuildKeys(rock, new Vector3(0.16f, 0.03f, 0.2f), new Vector3(0.1f, 0.03f, 0.7f), profile, out var u01);
+        var timing = ForgeTiming.Default;
+        var work = new Vector3[rock.Length];
+        var start = OreShapes.Evaluate(keys, u01, 0f, timing, profile.Floor, work);
+        var early = OreShapes.Evaluate(keys, u01, 1f / 16f, timing, profile.Floor, work);
+        Assert.Greater(early.size.y, start.size.y * 0.8f, "첫 타격 뒤에도 두께 대부분 유지");
+        Assert.Less(early.size.z, start.size.z * 1.3f, "첫 타격 뒤 길이도 조금만 늘어남");
+        var rough = OreShapes.Evaluate(keys, u01, timing.roughEnd, timing, profile.Floor, work);
+        var tipped = OreShapes.Evaluate(keys, u01, timing.tipEnd, timing, profile.Floor, new Vector3[rock.Length]);
+        Assert.AreEqual(rough.size.z, tipped.size.z, 1e-4f, "칼끝 잡는 동안 길이는 그대로");
+        float tipWidth = 0f, bodyWidth = 0f;
+        var tipPts = new Vector3[rock.Length];
+        OreShapes.Evaluate(keys, u01, timing.tipEnd, timing, profile.Floor, tipPts);
+        for (int i = 0; i < tipPts.Length; i++)
+        {
+            if (u01[i] > 0.97f) tipWidth = Mathf.Max(tipWidth, Mathf.Abs(tipPts[i].x));
+            if (Mathf.Abs(u01[i] - 0.5f) < 0.03f) bodyWidth = Mathf.Max(bodyWidth, Mathf.Abs(tipPts[i].x));
+        }
+        Assert.Less(tipWidth, bodyWidth * 0.5f, "중반 끝에 끝부분이 뾰족해짐");
+        float roughTip = 0f;
+        var roughPts = new Vector3[rock.Length];
+        OreShapes.Evaluate(keys, u01, timing.roughEnd, timing, profile.Floor, roughPts);
+        for (int i = 0; i < roughPts.Length; i++) if (u01[i] > 0.85f) roughTip = Mathf.Max(roughTip, Mathf.Abs(roughPts[i].x));
+        float midTip = 0f;
+        OreShapes.Evaluate(keys, u01, (timing.roughEnd + timing.tipEnd) * 0.5f, timing, profile.Floor, roughPts);
+        for (int i = 0; i < roughPts.Length; i++) if (u01[i] > 0.85f) midTip = Mathf.Max(midTip, Mathf.Abs(roughPts[i].x));
+        Assert.Less(midTip, roughTip, "칼끝 타격 동안 끝부분 폭이 줄어듦(넓어지지 않음)");
+        Assert.Greater(OreShapes.StrikeU(0.5f, timing), 0.8f, "중반엔 끝부분을 침");
+        Assert.Greater(OreShapes.StrikeU(0.7f, timing), OreShapes.StrikeU(0.95f, timing), "후반엔 칼끝 쪽 → 몸통 쪽");
+        var front = OreShapes.Evaluate(keys, u01, 1f, timing, profile.Floor, work);
+        var uniform = OreShapes.Evaluate(keys, 1f, profile.Floor, new Vector3[rock.Length]);
+        Assert.AreEqual(uniform.size.z, front.size.z, 1e-4f, "마지막 타격 뒤 형태 = 칼날 형태");
+        int tip = 0;
+        foreach (float v in u01) if (v > 0.9f) tip++;
+        Assert.GreaterOrEqual(tip, rock.Length / 12, "칼끝 구간에도 꼭짓점이 고르게 배정됨");
+    }
 }

@@ -26,10 +26,12 @@ public class OreView : MonoBehaviour
     [SerializeField] Vector3 flatSize = new Vector3(0.17f, 0.035f, 0.2f);
     [Tooltip("길쭉해진 형태(진행 2/3)의 크기(m: 폭, 두께, 길이)")]
     [SerializeField] Vector3 barSize = new Vector3(0.12f, 0.03f, 0.75f);
-    [Tooltip("한 번 맞을 때 다음 형태로 바뀌는 시간(초). 망치가 돌아가는 동안 이어진다")]
-    [SerializeField, Min(0.05f)] float morphSeconds = 0.5f;
+    [Tooltip("망치가 닿은 순간 형태가 바뀌는 시간(초). 짧을수록 충격처럼 보이고, 끝나면 다음 타격까지 그대로")]
+    [SerializeField, Range(0f, 0.2f)] float morphSeconds = 0.06f;
     [Tooltip("칼날 윤곽을 재는 길이 방향 구간 수")]
     [SerializeField, Range(4, 64)] int profileBins = 32;
+    [Tooltip("단조 순서: 초반 납작·조금 길어짐 → 중반 칼끝 → 후반 몸통 연장")]
+    [SerializeField] ForgeTiming timing = ForgeTiming.Default;
     [Tooltip("집게가 잡는 점: 뿌리(-z) 끝에서 안쪽으로 들어온 거리(m)")]
     [SerializeField, Min(0f)] float holdInset = 0.03f;
     [Tooltip("망치가 칠 수 있는 범위: 뿌리 끝에서 이만큼은 집게 자리라 피함(m)")]
@@ -40,15 +42,21 @@ public class OreView : MonoBehaviour
     Mesh _mesh;
     OreSurfaceBlend _surfaceBlend;
     Vector3[][] _keys;
-    Vector3[] _work;
+    Vector3[] _work, _pivot;   // _pivot: 피벗 좌표의 지금 형태(성형 지점·집게 두께 계산용)
+    float[] _u;
     Matrix4x4 _toMesh;
     Bounds _shape;
-    float _floor, _shown, _from, _to, _t = 1f, _alpha = 1f;
+    float _floor, _shown, _from, _to, _t = 1f, _alpha = 1f, _holdThickness;
     MeshRenderer _rock;
     OreFade _fade;
     Vector3[] _revealStart;
 
     public bool IsFinished { get; private set; }
+    public bool IsMorphing => _t < 1f;
+    /// <summary>집게가 무는 자리의 지금 두께(m, 원석 로컬 y).</summary>
+    public float HoldThickness => _holdThickness;
+    /// <summary>progress 타격이 두드리는 지점의 윗면, 이 오브젝트 로컬.</summary>
+    public Vector3 FrontLocal(float progress) => OreShapes.PointAt(_pivot, _u, OreShapes.StrikeU(progress, timing), 0.03f);
     public Collider Touch => touch;
     public float WorldBottom
     {
@@ -77,8 +85,9 @@ public class OreView : MonoBehaviour
         for (int i = 0; i < blade.Length; i++) blade[i] = bladeToPivot.MultiplyPoint3x4(blade[i]);
         var profile = BladeProfile.Measure(blade, profileBins);
         _floor = profile.Floor;
-        _keys = OreShapes.BuildKeys(rock, flatSize, barSize, profile);
+        _keys = OreShapes.BuildKeys(rock, flatSize, barSize, profile, out _u);
         _work = new Vector3[rock.Length];
+        _pivot = new Vector3[rock.Length];
         var bladeRenderer = finished.GetComponent<MeshRenderer>();
         if (heatMaterial) bladeRenderer.sharedMaterial = heatMaterial;
         var rockRenderer = _rock = visual.GetComponent<MeshRenderer>();
@@ -147,19 +156,25 @@ public class OreView : MonoBehaviour
         return transform.TransformPoint(local);
     }
 
-    /// <summary>현재 보이는 형태에서 progress 형태로 morphSeconds 동안 부드럽게 바꾼다.</summary>
+    /// <summary>망치가 닿은 순간 호출: 그 프레임에 바로 변형을 시작해 morphSeconds 안에 끝내고, 다음 타격까지 그 형태를 유지한다.</summary>
     public void MorphTo(float progress)
     {
         _from = _shown;
         _to = Mathf.Clamp01(progress);
         _t = 0f;
+        Step(Time.deltaTime);   // 접촉 프레임에 첫 변형(코루틴은 Update 뒤에 돌아 이 프레임 Update는 이미 지남)
     }
 
     void Update()
     {
-        if (_t >= 1f) return;
-        _t = Mathf.Min(1f, _t + Time.deltaTime / morphSeconds);
-        Apply(Mathf.Lerp(_from, _to, _t * _t * (3f - 2f * _t)));
+        if (_t < 1f) Step(Time.deltaTime);
+    }
+
+    void Step(float dt)
+    {
+        _t = morphSeconds > 0f ? Mathf.Min(1f, _t + dt / morphSeconds) : 1f;
+        float e = 1f - (1f - _t) * (1f - _t);   // 충격처럼 처음에 크게
+        Apply(Mathf.Lerp(_from, _to, e));
         if (_t < 1f) return;
         Bake();
         if (_to >= 1f) BeginFade();
@@ -178,7 +193,9 @@ public class OreView : MonoBehaviour
     {
         _shown = progress;
         _surfaceBlend.Apply(progress);
-        _shape = OreShapes.Evaluate(_keys, progress, _floor, _work);
+        _shape = OreShapes.Evaluate(_keys, _u, progress, timing, _floor, _work);
+        System.Array.Copy(_work, _pivot, _work.Length);
+        _holdThickness = OreShapes.ThicknessNear(_pivot, Mathf.Min(_shape.center.z, _shape.min.z + holdInset), 0.02f);
         for (int i = 0; i < _work.Length; i++) _work[i] = _toMesh.MultiplyPoint3x4(_work[i]);
         _mesh.SetVertices(_work);
         _mesh.RecalculateNormals();

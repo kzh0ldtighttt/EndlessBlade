@@ -73,13 +73,14 @@ public static class OreShapes
         float last = KeyCount - 1;
         float rough = timing.roughStage * Smooth(progress / Mathf.Max(1e-4f, timing.roughEnd));
         float tip = Phase(progress, timing.roughEnd, timing.tipEnd), body = Phase(progress, timing.tipEnd, 1f);
-        float sz = Mathf.Lerp(rough, last, body);   // 길이: 후반에 전체가 함께 늘어남
+        float sz = body < 0.85f ? Mathf.Lerp(rough, 2f, body / 0.85f) : Mathf.Lerp(2f, last, (body - 0.85f) / 0.15f);   // 길이: 후반 타격마다 고르게 늘어남(길쭉 단계까지 길이 대부분이 늘어서 그 구간을 넓게)
         for (int i = 0; i < into.Length; i++)
         {
             float u = lengthU[i];
             Vector2 roughXY = At(keys, i, rough), bladeXY = keys[KeyCount - 1][i];
-            float wt = tip * Smooth((u - timing.tipStart) / Mathf.Max(1e-4f, 1f - timing.tipStart));
-            var tipXY = Vector2.Lerp(roughXY, bladeXY, wt);   // 칼끝: 막대 단계를 거치지 않고 지금 단면에서 바로 칼날 단면으로 좁아짐
+            float t = Mathf.Clamp01((u - timing.tipStart) / Mathf.Max(1e-4f, 1f - timing.tipStart));   // 끝 구간 안 위치(0 시작, 1 끝)
+            float wt = Smooth(t);
+            var tipXY = new Vector2(roughXY.x * (1f - tip * t), roughXY.y * (1f - 0.4f * tip * t));   // 칼끝: 지금 길이 그대로, 끝 구간을 창끝처럼 곧게 좁히고 조금 얇게
             float lp = LocalProgress(body, u, timing.frontWidth);   // 후반 단면: 칼끝 쪽 → 몸통 쪽
             var bodyXY = Vector2.Lerp((Vector2)At(keys, i, Mathf.Lerp(rough, last, lp)), bladeXY, wt);   // 잡힌 칼끝은 그대로
             var xy = Vector2.Lerp(tipXY, bodyXY, lp);

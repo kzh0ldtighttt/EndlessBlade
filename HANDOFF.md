@@ -4,7 +4,7 @@
 
 ## 현재 상태 (v0.21.0)
 
-> 진행 중(v0.22.0): 집게 VARCO 교체 + 개폐(TongsJaw), 칼끝부터 단조(OreShapes 3단계 + StrikeGuide 표식), 접촉 순간 변형(OreView.morphSeconds 0.06), 장갑 GloveL/R.glb(펼친 손, 2,500 tri, **씬 미배치 — PH_HandL/R 그대로**, 쥐는 자세는 애니메이션 예정). 작업 파일: 스크래치패드 tongs/(arm·rivet·glove_process.py).
+> 진행 중(v0.22.0): 집게 VARCO 교체 + 개폐(TongsJaw), 칼끝부터 단조(OreShapes 3단계 + StrikeGuide 표식), 접촉 순간 변형(OreView.morphSeconds 0.06), 장갑 GloveL/R.glb(2,500 tri, 손가락 뼈 리깅 Tools/BlenderEdit/rig_glove.py, Forging/Hands에 배치 — HandReach·GloveFingers, PH 주먹은 비활성). 작업 파일: 스크래치패드 tongs/(arm·rivet·glove_process.py).
 
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.

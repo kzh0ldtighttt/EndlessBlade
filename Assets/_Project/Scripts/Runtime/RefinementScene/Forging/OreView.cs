@@ -16,7 +16,9 @@ public class OreView : MonoBehaviour
     [Tooltip("실제 표면 타격점 판정용(시각 메쉬와 같은 오브젝트). 변형이 끝날 때마다 메쉬를 다시 넣는다")]
     [SerializeField] MeshCollider surface;
     [SerializeField] HeatGlow glow;
-    [Tooltip("최종 냉각 동안 원석에 씌울 투명 재질(완성 칼날 재질의 Transparent 사본). 에셋이어야 빌드에 투명 변형이 포함된다")]
+    [Tooltip("원석·칼날에 쓸 발광 재질(완성 칼날 재질 사본 + _EMISSIVE). 비우면 칼날 재질 그대로(가열 발광 안 보임)")]
+    [SerializeField] Material heatMaterial;
+    [Tooltip("최종 냉각 동안 원석에 씌울 투명 재질(발광 재질의 Transparent 사본). 에셋이어야 빌드에 투명 변형이 포함된다")]
     [SerializeField] Material fadeMaterial;
     [Tooltip("전환 시작 때 원석 밖으로 나온 칼날 부분을 원석 표면 안쪽으로 넣어 둘 간격(m). 두 표면이 이만큼 떨어져 깊이가 겹치지 않는다")]
     [SerializeField, Min(0.0005f)] float fadeGap = 0.003f;
@@ -44,6 +46,7 @@ public class OreView : MonoBehaviour
     float _floor, _shown, _from, _to, _t = 1f, _alpha = 1f;
     MeshRenderer _rock;
     OreFade _fade;
+    Vector3[] _revealStart;
 
     public bool IsFinished { get; private set; }
     public Collider Touch => touch;
@@ -77,6 +80,7 @@ public class OreView : MonoBehaviour
         _keys = OreShapes.BuildKeys(rock, flatSize, barSize, profile);
         _work = new Vector3[rock.Length];
         var bladeRenderer = finished.GetComponent<MeshRenderer>();
+        if (heatMaterial) bladeRenderer.sharedMaterial = heatMaterial;
         var rockRenderer = _rock = visual.GetComponent<MeshRenderer>();
         rockRenderer.sharedMaterials = bladeRenderer.sharedMaterials;
         if (finishedPart)
@@ -87,6 +91,14 @@ public class OreView : MonoBehaviour
         glow.AddFinishedRenderer(bladeRenderer);
         _surfaceBlend = new OreSurfaceBlend(rockRenderer, _mesh, _keys[OreShapes.KeyCount - 1], blade, finished.sharedMesh.uv);
         finished.gameObject.SetActive(false);
+        if (fadeMaterial)   // 외형 전환 때 칼날이 원석 안에서 시작할 형태(미리 한 번 계산)
+        {
+            var rockFinal = new Vector3[rock.Length];
+            OreShapes.Evaluate(_keys, 1f, _floor, rockFinal);
+            _revealStart = BladeReveal.InsideStart(blade, rockFinal, _mesh.triangles, fadeGap);
+            var pivotToBlade = bladeToPivot.inverse;
+            for (int i = 0; i < _revealStart.Length; i++) _revealStart[i] = pivotToBlade.MultiplyPoint3x4(_revealStart[i]);
+        }
         Apply(0f);
         Bake();
     }
@@ -158,7 +170,7 @@ public class OreView : MonoBehaviour
     {
         finished.gameObject.SetActive(true);
         IsFinished = true;
-        if (fadeMaterial) _fade = new OreFade(finished, visual, fadeMaterial, fadeGap);
+        if (fadeMaterial) _fade = new OreFade(finished, _rock, fadeMaterial, _revealStart);
         else _rock.enabled = false;
     }
 

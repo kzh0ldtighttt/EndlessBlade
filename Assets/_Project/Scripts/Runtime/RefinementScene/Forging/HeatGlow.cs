@@ -17,9 +17,9 @@ public class HeatGlow : MonoBehaviour
     [Tooltip("열량(0~1)별 가열색. 강철 가열색 차트(Wikipedia 'Red heat') 기준: 어두운 빨강 → 체리 레드 → 주황 → 최고 가열에서 노랑")]
     [SerializeField] Gradient heatColor = DefaultHeatColor();
     [Tooltip("표면 색이 가열색으로 덮이는 최대 비율(열량 1일 때). 낮을수록 원래 표면 디테일이 남는다")]
-    [SerializeField, Range(0f, 1f)] float tintStrength = 0.8f;
-    [Tooltip("가장 뜨거울 때 발광 세기(가열색에 곱함). 열량의 제곱으로 줄어 식을수록 빛이 먼저 사라진다. 너무 크면 하얗게 날아감")]
-    [SerializeField, Min(0f)] float emissionIntensity = 1.6f;
+    [SerializeField, Range(0f, 1f)] float tintStrength = 0.45f;
+    [Tooltip("가장 뜨거울 때 발광 세기(가열색 × 열량에 곱함, 어두워지는 건 가열색 키가 맡음). 너무 크면 하얗게 날아가 표면 디테일이 묻힘(모바일 LDR)")]
+    [SerializeField, Min(0f)] float emissionIntensity = 0.85f;
     [Tooltip("원석의 색. 타격 진행도에 따라 칼날 재질의 원래 색으로 정돈된다")]
     [SerializeField] Color oreTint = new Color(0.43f, 0.36f, 0.30f);
 
@@ -45,7 +45,7 @@ public class HeatGlow : MonoBehaviour
             new GradientColorKey(new Color(0.62f, 0.05f, 0.02f), 0.25f),  // 어두운 체리 레드(~800°C)
             new GradientColorKey(new Color(0.90f, 0.15f, 0.03f), 0.5f),   // 체리 레드(~900°C)
             new GradientColorKey(new Color(1.00f, 0.45f, 0.05f), 0.75f),  // 주황(~1000°C)
-            new GradientColorKey(new Color(1.00f, 0.82f, 0.22f), 1f),     // 노랑(~1100°C)
+            new GradientColorKey(new Color(0.95f, 0.95f, 0.08f), 1f),     // 노랑(~1100°C, 화면에서 hue 약 50)
         }, new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
         return g;
     }
@@ -98,7 +98,7 @@ public class HeatGlow : MonoBehaviour
             var c = Color.Lerp(surface, glowColor, heat * tintStrength);
             c.a = i == _finishedIndex ? 1f : oreAlpha;
             _block.SetColor(_colorId[i], c);
-            _block.SetColor(_emissionId[i], glowColor * (emissionIntensity * heat * heat));
+            _block.SetColor(_emissionId[i], glowColor * (emissionIntensity * heat));
             _block.SetFloat(Roughness, Mathf.Lerp(1f, _finish[i].x, progress));
             _block.SetFloat(Metallic, Mathf.Lerp(0f, _finish[i].y, progress));
             _block.SetFloat(NormalScale, Mathf.Lerp(_finish[i].z * 0.15f, _finish[i].z, progress));

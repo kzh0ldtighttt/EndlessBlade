@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 0.21.0 — 2026-12-15
+
+### 추가
+- 마지막 타격 후 최종 냉각 동안 원석이 서서히 투명해지며 칼날로 전환(ForgingSession.FinalCoolProgress → OreView.SetFade, OreFade). 칼날은 원석 안쪽에서 시작해 제 모양으로 펴짐(Core/BladeReveal) → 튀어나옴·z-fighting 없음. 일시 정지하면 멈추고 재개하면 이어짐.
+- Tools/ModelInspect/inspect_glb.py: GLB 검수(오브젝트 수·삼각형·크기·열린 경계 엣지·속 빈 형태·이미지 해상도·6방향 밝은 배경 렌더, 높이 맞춤 + 바닥 가운데 피벗 내보내기).
+- CLAUDE.md: 검증 원칙 교체, VARCO 3D 반입 절차(텍스처 전부 1K 이하, 폴리곤 1/2) 추가.
+
+### 변경
+- HeatGlow 가열색: 강철 열색 차트(Wikipedia "Red heat" — Chapman, *Workshop Technology* 1972)를 따라 검붉음 → 체리 → 주황 → 선명한 노랑 Gradient, 발광은 열에 비례(흰색으로 날아가지 않음).
+- CoalBarrel.glb를 속이 빈 열린 통으로 교체(GUID·메시 fileID 유지): VARCO 재생성(4,000 tri) → 바닥 관통 틈 2줄을 아래 판으로 막음 → 2,000 tri → 텍스처 1K+1K(노멀 2K→1K) → 바닥 폭 0.752m에 맞춤(높이 0.877m, 피벗 바닥 가운데).
+
+### 수정
+- 칼날 재질(BladeA.glb)의 _EMISSIVE 키워드가 꺼져 가열 발광이 보이지 않던 문제: 키워드를 켠 OreHeat(불투명)·OreFade(투명) 머티리얼을 OreView에 연결.
+
+### 알려진 문제
+- 칼끝 쪽 원석 최종 형태가 접혀 있어 칼날 정점 약 170개가 최대 3.5mm 원석 밖에서 시작. BladeReveal 계산이 Awake에서 약 250ms(에디터 측정, 모바일 미측정).
+- WebGL에서 가열색·전환 미확인(빌드 생략).
+
 ## 0.20.1 — 2026-12-15
 
 ### 수정

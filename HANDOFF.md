@@ -2,7 +2,7 @@
 
 > 2026-12-15 정리(해결·중복 기록 삭제, 버전별 상세는 CHANGELOG.md). 이전 전체본은 git **0e429d1**, 더 이전(폐기된 2D 무대)은 **acdb900**.
 
-## 현재 상태 (v0.20.1)
+## 현재 상태 (v0.21.0)
 
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.
@@ -13,10 +13,10 @@
 - 3D 모델 형식은 FBX/GLB만(USDZ는 hook + UsdzImportBlocker로 차단).
 
 ### 공용
-- 터치 효과 TouchRipple(Prefabs/UI/TouchRipple.prefab, Overlay Canvas 정렬 1001, 씬마다 하나): 링 모양·색·투명도(0.275) = 자식 `Ring` Image(비활성 템플릿, 켜서 미리보기 가능), 크기 40→160·0.35초·풀 8개 = 인스펙터. 이미지 Art/UI/Sprites/touch_ripple.png(Hovl Circle2 흰색 사본, 원본은 그대로). 터치와 마우스가 함께 들어오는 기기는 터치만 사용.
+- 터치 효과 TouchRipple(Prefabs/UI/TouchRipple.prefab, Canvas 1001, 씬마다 하나): 링 모양·색 = 자식 `Ring` Image(비활성 템플릿), 크기·시간·풀 = 인스펙터. 터치·마우스 동시 기기는 터치만.
 - 씬 전환 = Screen Fader(ScreenFader 프리팹, Canvas 1000). 커서 = CursorController 프리팹(두 씬에 있고 첫 번째만 유지).
 - 커서: 하드웨어 커서 64px 원본 유지(**결정됨, 다시 묻지 말 것**). Windows 하드웨어 커서는 약 32px×배율 상한 → 키우려면 UI 이미지 커서 또는 ForceSoftware(약 1프레임 지연).
-- 레트로 팔레트 후처리 = Rendering/TitlePalette/TitlePalettePass.cs. 모든 씬의 MainCamera 태그 카메라에 AfterRenderingPostProcessing으로 걸림(Customize는 UI 포함). 값은 Resources/TitleRetroSettings.mat, 볼륨은 씬별.
+- 레트로 팔레트 후처리 = Rendering/TitlePalette/TitlePalettePass.cs(MainCamera 태그 카메라, 값 Resources/TitleRetroSettings.mat).
 
 - **일시 정지(v0.20.0~1)**: PauseOverlay.prefab(Overlay 999)을 Customize·Refinement에 하나씩(**타이틀 제외 — 사용자 결정**). Esc 또는 PH_PauseButton → GamePause.Pause()(timeScale 0 + AudioListener.pause), 새 키·클릭·터치로 재개. 화면 = 25% 검정 Dim + pause 글자(흑백 방식 폐기). 재개 누름을 뗄 때까지 GamePause.BlocksInput → 게임 입력 무시, UI는 투명 CanvasGroup이 막음. 씬 언로드 시 시간·소리 복원.
 - **씬 전환(v0.20.1)** = SceneTransition(static): TitleStart·CustomizeExit가 TryBegin()(정지 중이면 거절) → 실행 중 ScreenFader가 다음 씬을 다 밝힌 뒤 End(). Active 동안 GamePause는 정지에 안 들어감. 새 전환 코드는 반드시 TryBegin을 거칠 것.
@@ -57,35 +57,36 @@
 - **화로(v0.19.3)**: Forge.glb = 숯 바닥 화로(GUID 유지) + 자식 Firewood.glb(로컬 (0,0.37,-0.025)·yaw 90·스케일 0.2). 화로 안쪽(모델 단위) 바닥 y 0.375, 폭 ±0.215, z +0.15~-0.13.
 - 소품 11개 = Art/Models/Refinement/*.glb(VARCO 플로우 Refinement 386c7a59). 대부분 yaw 180(천 0). **Anvil(v0.17.2)**: 뿔·받침 일체형, (0,0,0.1)·yaw 150·스케일 1.25(사용자 조정). **ArchWall_0~2(v0.17.1)**: 앞면 로컬 +X라 yaw 90, 높이 3.42m. 배치 스케일(최대 변 1m 기준): 모루 1.6, 화로 2.2, 작업대 1.6, 벽 4, 기둥 3, 바닥 2, 깃발 1.5, 사슬 1.3, 통 0.8, 천 0.7, 망치 0.55.
 - 불·빛(v0.17.0, 미완): Environment/Fx의 ForgeFlames·ForgeEmbers·CoalFlames + ForgeFire·CoalGlow 조명 LightFlicker(intensity가 Light Intensity를 덮어씀, period 0.67초). 불 소리 = 각 Vefects 프리팹의 AudioSource, 전체 볼륨 = Environment/Fx의 SfxVolume(플레이 중에만). GlobalVolume(RefinementVolume.asset) — 카메라 후처리는 꺼 둠.
-- 텍스처(v0.20.0): Forge·Workbench·Anvil·Chain·DrapedCloth·FloorTile·HandleA.glb의 2K 이미지를 1K로 축소(원본 git 0413e00). WebGL 용량 비교는 생략됨.
+- 텍스처(v0.20.0): Forge·Workbench·Anvil·Chain·DrapedCloth·FloorTile·HandleA.glb 2K→1K(원본 git 0413e00). 나머지 VARCO GLB 21개는 노멀 맵이 아직 2K(VARCO는 textureSize와 무관하게 노멀을 2048로 냄).
+- **냉각 전환·가열색(v0.21.0)**: 최종 냉각 진행도(FinalCoolProgress)로 원석 투명화(OreFade, fadeMaterial=OreFade.mat) + 칼날이 원석 안쪽 시작점(BladeReveal, fadeGap 3mm)에서 펴짐. 가열색 = HeatGlow.heatColor Gradient(Chapman 1972 열색 차트, 0≈600°C~1≈1100°C), tintStrength 0.45, emissionIntensity 0.85(씬 값). 발광은 _EMISSIVE가 켜진 OreHeat.mat에서만 보임.
+- **CoalBarrel(v0.21.0)**: 빈 열린 통(2,000 tri, 1K×2, 안쪽 바닥 높이 8%, 안쪽 깊이 약 0.8m). 기름·담금질은 후속.
 
 ## 다음 할 일 (우선순위 순)
-- 추가 구현 뒤 WebGL 빌드(사용자 예정): GLB 축소 효과(.data 전후)·모바일 웹 인벤토리 첫 표시 시간·실기기 터치·일시 정지 버튼 확인. HTTPS 호스팅 정보를 받으면 실제 배포. PH_PauseButton은 최종 이미지로 교체 필요.
+- 추가 구현 뒤 WebGL 빌드(사용자 예정): 가열색·냉각 전환(v0.21.0), GLB 축소 효과(.data 전후)·모바일 웹 인벤토리 첫 표시 시간·실기기 터치·일시 정지 버튼 확인. HTTPS 호스팅 정보를 받으면 실제 배포. PH_PauseButton은 최종 이미지로 교체 필요.
 0. **재련 1인칭 개편(2026-12-14 사용자 7개 요구, 진행 중)**: ① 완성 칼날도 직전 열·색·발광 이어받아 서서히 식고 다 식으면 완료(그동안 입력 없음) ② HUD 타격 횟수 숨김(안내만) ③ 1인칭 이동·시점(모바일), 작업 지점 가까이에서만 집기·가열·타격, 집게·원석은 손을 따라옴 ④ 왼손 집게로 원석을 모루에 눌러 고정 + 오른손 망치, 손은 임시 도형 ⑤ 타격 프레임에 금속음+스파크 VFX 1회(기존 VFX 재사용, 인스턴스 재사용) ⑥ 망치 강도에 비례한 원석·집게 끝 불규칙 진동(빠른 감쇠) ⑦ 망치를 위·뒤로 크게 들어 빠르게 내려치고 짧은 반동 후 복귀, 카메라·모루 관통 금지. 검증은 1인칭으로 처음~완료 한 번에.
 1. RefinementScene 불 이펙트 문제
    - ① 화로 불꽃 파티클이 캡처에 안 보임(재생 중·66개, 뷰포트 x 0.01로 왼쪽 끝) → Scene 뷰로 위치 확인, 화로 앞쪽으로 당기기.
    - ② 불 이펙트를 넣은 뒤 캡처 화면 전체가 오돌토돌함(후처리를 꺼도 같음, 원인 미확인 — 캡처 압축일 수도) → Game 뷰에서 직접 확인.
-2. 소품 2개 교체(ArchWall v0.17.1, Forge v0.19.3 완료): CoalBarrel(회색 번짐·테두리)·Workbench(덧붙은 덩어리). 절차: 이미지 검수 → 3D → get_output_downloads(glb, pivotToBottom) → 블렌더 검수(6방향 + 열린 경계 엣지) → 같은 이름 .glb 덮어쓰기(GUID 유지) → bounds로 축·yaw 확인(ArchWall은 90° 달랐음) → 캡처.
+2. 소품 교체: Workbench(덧붙은 덩어리) 남음. 절차 = CLAUDE.md "VARCO 3D 모델 반입 절차". 담금질 통 기름·담금질 기능은 후속(통은 v0.21.0에 교체).
 3. RefinementScene 구도·조명·소품 위치는 사용자 확인 대기, 가공 기능은 기획 대기. Customize → Ok → Refinement 경로는 v0.17.2 Sword 구조 변경 후 미검증(타이틀 → 재련 기본 검 경로만 플레이로 확인).
-   - VARCO Refinement 플로우 Anvil 프롬프트는 받침 포함 버전. 한 프롬프트에 한 오브젝트만.
 4. 미검증: UsdzImportBlocker(콘솔 에러 없는지, 더미 .usdz가 휴지통으로 가는지) / 부착 슬라이드(사용자 눈 확인) / Codex가 고친 v0.2.0 변경(바닥 따라오기·가까운 면 회전·보석 앞뒤) / 실기기 마우스·터치 입력 / 가드가 있을 때 핸들 위치.
-5. 코드 리뷰(2026-12-10)에서 남은 주의점: SwordAnchor 미리보기 교체는 재컴파일 시 사라짐 / BladeFit을 복제된 칼날끼리 공유하면 저장 시 한쪽 값 소실(BladeEditorActions.cs:44) / SwordAnchor가 있으면 SwordPreviewView.mirrored·Orbit.Tilt 무시.
+5. 코드 리뷰(12-10) 남은 주의점: SwordAnchor 미리보기 교체는 재컴파일 시 사라짐 / 복제 칼날끼리 BladeFit 공유 시 값 소실(BladeEditorActions.cs:44) / SwordAnchor가 있으면 mirrored·Orbit.Tilt 무시.
 6. 사용자 삭제 대기(MCP 삭제 차단): 빈 Data/Parts/BladeFits/BladeA_Fit.asset, Assets/Readme.asset·TutorialInfo. BladeB_Fit의 옛 GuardA 보석 항목은 무시됨.
 7. 나중: 벽·바닥 텍스처 VARCO 재생성, 그림자 재도입 여부, 기획 남은 것(능력치 계산·재단조·연마·저장·훈련 정산).
 
 ## 주의 (실수했던 것)
+- (12-15) 블렌더로 GLB를 다시 내보내면 메시 이름이 Mesh_0이 되어 Unity 하위 에셋 fileID가 바뀜 → 씬 MeshFilter 참조가 끊김. 원본처럼 meshes[].name을 지울 것. 감면(Decimate) 전엔 remove_doubles로 UV 이음매 꼭짓점을 합칠 것(안 하면 열린 엣지 1천여 개). VARCO 3D는 열린 엣지 0이어도 관통 틈이 있을 수 있음 → 위에서 격자 광선으로 확인.
 - (12-15) 빌드를 delayCall로 예약했는데 Unity 비활성이라 안 돌아 Build()를 또 직접 호출 → 첫 빌드 취소 뒤 남은 예약이 두 번째 빌드를 시작함. **예약과 직접 호출을 섞지 말 것.** 긴 작업은 MCP가 120초 타임아웃 나도 Unity에서 계속 돎. 실패한 빌드는 Assets/Resources에 PerformanceTestRun*.json을 남김(Resources.meta는 git 추적 — 지우지 말 것).
 - 스크립트 수정·Refresh 직후 바로 플레이하면 플레이 중 도메인 리로드가 한 번 더 일어나 비직렬화 필드(ForgingController._session)가 null → NRE 반복. 컴파일이 끝난 걸 확인하고 플레이할 것.
 - 플레이 중 코드 수정은 적용 안 됨. MCP 리프레시 중 Unity가 잠시 끊기면 기다렸다 재시도.
 - 씬에 직렬화된 값이 코드 기본값보다 우선 → 기본값을 바꿀 땐 SerializedObject로 씬 값도 갱신.
 - 테스트 전에 대상 에셋 원본을 스냅샷하고 사용자 데이터는 건드리지 말 것(테스트 되돌리기가 사용자의 BladeB_Fit을 비워 git으로 복구한 적 있음).
 - 임시 에디터 스크립트는 try/finally로 정리(예외로 중단돼 씬에 BladeA 복제본이 남은 적 있음).
-- v0.2.0 바닥·벽 문제는 Codex가 해결 → 비슷한 문제는 "코드가 매 프레임 배치" 대신 데이터/Hierarchy 쪽을 먼저 고려.
-- 렌즈 시프트 같은 값은 추정으로 바꾸지 말고 로그 + 캡처로 확인(여러 번 되돌린 적 있음).
-- 캡처: 플레이 중 ScreenCapture.CaptureScreenshot(경로)는 비활성 상태에서도 저장됨. manage_camera는 카메라 스택을 못 잡음. 편집 모드 Camera.Render는 Base 카메라만, Overlay Canvas는 안 잡힘. 모르는 터치 링이 보이면 사용자 입력이 섞인 것(판정 제외).
-- Unity 비활성(포커스 없음)이면 delayCall·ExecuteAlways가 안 돎(플레이 프레임은 진행됨). 입력 시뮬레이션은 기본 Keyboard/Mouse에 넣으면 무시됨 → InputSystem.settings를 AllDeviceInputAlwaysGoesToGameView·IgnoreFocus로 바꾸고, 실제 장치 DisableDevice + AddDevice<Keyboard/Mouse>("TestKeyboard") 사용 후 이름 접두사로 모두 제거·설정 복원(장치는 플레이를 멈춰도 남음). 터치는 AddDevice<Touchscreen>. 프레임 단위 검증은 EditorApplication.update 프로브로 기록해 파일로. asm.AutoAttach는 인벤토리에서 빼지 않으므로 Inventory.Take 후 붙일 것.
-- PrefabUtility.SaveAsPrefabAssetAndConnect의 반환값은 프리팹 에셋(씬 인스턴스 아님) → 씬 참조엔 씬 오브젝트를 다시 찾아 연결.
-- 씬 로딩 직후 첫 프레임 unscaledDeltaTime이 0.3초 이상 → ScreenFader는 프레임당 최대 1/30초로 제한.
+- 렌즈 시프트 등은 추정 말고 로그+캡처로 확인.
+- 캡처: 플레이 중 ScreenCapture.CaptureScreenshot은 비활성에서도 저장. 편집 모드 Camera.Render는 Base 카메라만(Overlay Canvas 제외).
+- Unity 비활성이면 delayCall·ExecuteAlways가 안 돎. 입력 시뮬레이션: InputSystem.settings를 AllDeviceInputAlwaysGoesToGameView·IgnoreFocus로, 실제 장치 DisableDevice + AddDevice<Keyboard/Mouse/Touchscreen>("Test…") 후 모두 제거·설정 복원(장치는 플레이를 멈춰도 남음). 프레임 검증은 EditorApplication.update 프로브. asm.AutoAttach 전엔 Inventory.Take.
+- SaveAsPrefabAssetAndConnect 반환값은 프리팹 에셋 → 씬 참조엔 씬 오브젝트를 다시 찾을 것.
+- 씬 로딩 첫 프레임 unscaledDeltaTime 0.3초↑ → ScreenFader는 프레임당 1/30초 제한.
 - 방향성 조명은 type==Directional로 찾기(FindAnyObjectByType<Light>는 랜턴을 잡음).
 - BladeFit은 소켓 배열을 통째로 저장 → 공용 PartDefinition 소켓을 바꾸면 그 칼날은 다시 저장해야 반영. 파츠 크기(localScale)는 저장 안 함.
 - execute_code에서 프로젝트 타입은 Assembly-CSharp가 아니라 **EndlessBlade.Runtime** 어셈블리에 있음 → System.Type.GetType("X, Assembly-CSharp")는 null. AppDomain 어셈블리를 돌며 GetType으로 찾을 것.

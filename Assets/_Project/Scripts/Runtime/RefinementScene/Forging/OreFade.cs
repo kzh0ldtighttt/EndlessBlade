@@ -9,32 +9,18 @@ public sealed class OreFade
     readonly Mesh _original, _mesh;
     readonly Vector3[] _start, _end, _work;
 
-    public OreFade(MeshFilter blade, MeshFilter rock, Material fadeMaterial, float gap)
+    /// <param name="start">칼날 메쉬 좌표의 시작 꼭짓점(BladeReveal.InsideStart, 원석 안쪽)</param>
+    public OreFade(MeshFilter blade, Renderer rock, Material fadeMaterial, Vector3[] start)
     {
         _blade = blade;
-        _rock = rock.GetComponent<Renderer>();
-        var mats = _rock.sharedMaterials;
+        _rock = rock;
+        var mats = rock.sharedMaterials;
         for (int i = 0; i < mats.Length; i++) mats[i] = fadeMaterial;
-        _rock.sharedMaterials = mats;   // PropertyBlock(표면 텍스처·열색)은 그대로 남는다
+        rock.sharedMaterials = mats;   // PropertyBlock(표면 텍스처·열색)은 그대로 남는다
 
         _original = blade.sharedMesh;
         _end = _original.vertices;
-        var toWorld = blade.transform.localToWorldMatrix;   // 칼날은 축마다 스케일이 달라 월드에서 잰다
-        var world = new Vector3[_end.Length];
-        for (int i = 0; i < world.Length; i++) world[i] = toWorld.MultiplyPoint3x4(_end[i]);
-        var rockMesh = rock.sharedMesh;
-        var rockPoints = rockMesh.vertices;
-        var rockNormals = rockMesh.normals;
-        var rockToWorld = rock.transform.localToWorldMatrix;
-        for (int i = 0; i < rockPoints.Length; i++)
-        {
-            rockPoints[i] = rockToWorld.MultiplyPoint3x4(rockPoints[i]);
-            rockNormals[i] = rockToWorld.MultiplyVector(rockNormals[i]).normalized;
-        }
-        _start = BladeReveal.InsideStart(world, rockPoints, rockNormals, gap);
-        var toBlade = blade.transform.worldToLocalMatrix;
-        for (int i = 0; i < _start.Length; i++) _start[i] = toBlade.MultiplyPoint3x4(_start[i]);
-
+        _start = start;
         _mesh = Object.Instantiate(_original);   // 노멀·탄젠트는 원본 그대로(끝에 원본으로 돌아갈 때 음영이 튀지 않게)
         _mesh.MarkDynamic();
         _work = new Vector3[_end.Length];

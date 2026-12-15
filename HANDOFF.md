@@ -4,6 +4,8 @@
 
 ## 현재 상태 (v0.21.0)
 
+> 진행 중(v0.22.0): 정제 씬 PH 모델 VARCO 교체 — 집게 완료(TongsModel), 다음은 장갑 PH_HandL·PH_HandR(같은 장갑 좌우 대칭), 원석 Ore 단순 교체. 집게 개폐 코드는 없음. 작업 파일: 스크래치패드 tongs/(arm_process.py, rivet_process.py, assemble_check.py).
+
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.
 - git: GitHub private **kzh0ldtighttt/EndlessBlade**. main = 초기 설정, **dev = 작업 브랜치**. 자동 백업: 작업 스케줄러 "EndlessBlade Git Autosave"가 1시간마다 dev에 변경이 있으면 `auto-backup: 시각`으로 커밋·push(C:/Users/503-/.claude/scripts/git-autosave.*). 정식 커밋은 의미 있는 메시지로. 깨진 참조 refs/codex/turn-diffs 때문에 git 경고가 나옴(push는 됨).

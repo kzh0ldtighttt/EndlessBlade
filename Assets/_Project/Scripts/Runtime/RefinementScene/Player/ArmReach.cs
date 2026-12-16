@@ -1,0 +1,33 @@
+using UnityEngine;
+
+/// <summary>선 자리에서 팔을 뻗어 닿는지 판정한다. 어깨에서 손이 실제로 가야 하는 점(손잡이, 재료의 쥐는 점, 놓을 자리)까지의 거리로 재고,
+/// 집게를 들었으면 그 길이만큼 더 닿는다. 안내·E·작업 모드 클릭·터치가 모두 이 판정을 쓴다.</summary>
+public class ArmReach : MonoBehaviour
+{
+    [SerializeField] Transform viewer;
+    [SerializeField] ForgingMotions motions;
+    [SerializeField] OreView ore;
+    [SerializeField] HandCarry hand;
+    [SerializeField] WorkStation anvil;
+    [Tooltip("눈에서 어깨까지 내려온 높이(m)")]
+    [SerializeField, Min(0f)] float shoulderDrop = 0.25f;
+    [Tooltip("어깨에서 맨손이 닿는 거리(m, 몸을 숙이는 만큼 포함)")]
+    [SerializeField, Min(0.1f)] float arm = 1.15f;
+    [Tooltip("집게를 들었을 때 더 닿는 거리(m)")]
+    [SerializeField, Min(0f)] float tongs = 0.2f;
+
+    public bool ToTools => Within(motions.LeftRest, 0f) && Within(motions.RightRest, 0f);
+    public bool ToOre => Within(At(new Pose(ore.transform.position, ore.transform.rotation)));
+    /// <summary>든 것을 진열대에 놓을 자리(재료가 없으면 도구 자리).</summary>
+    public bool ToBench => motions.Tongs.Holding || hand.Holding ? Within(At(motions.BenchRest)) : ToTools;
+    /// <summary>모루는 넓은 옆면 쪽에 서 있을 때만.</summary>
+    public bool ToAnvil => anvil.Beside(viewer.position) && Within(motions.AnvilPosition);
+    public bool ToBarrel => Within(motions.Barrel.Surface);
+
+    /// <summary>재료가 pose에 있을 때 집게나 손이 쥐는 점.</summary>
+    Vector3 At(Pose pose) => pose.position + pose.rotation * (motions.Tongs.InHand ? ore.HoldInner : hand.GripLocal(ore));
+
+    bool Within(Vector3 point) => Within(point, motions.Tongs.InHand ? tongs : 0f);
+
+    bool Within(Vector3 point, float extra) => (point - viewer.position + Vector3.up * shoulderDrop).sqrMagnitude <= (arm + extra) * (arm + extra);
+}

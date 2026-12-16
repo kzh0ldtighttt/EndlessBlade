@@ -207,6 +207,7 @@ GameObject:
   - component: {fileID: 12358287}
   - component: {fileID: 12358286}
   - component: {fileID: 12358289}
+  - component: {fileID: 12358290}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -306,7 +307,6 @@ MonoBehaviour:
   work: {fileID: 938783883}
   stations:
   - {fileID: 1364191512}
-  - {fileID: 1086203621}
   - {fileID: 1376984580}
   - {fileID: 1780512786}
   reach: 2
@@ -325,6 +325,26 @@ MonoBehaviour:
   view: {fileID: 1327036952}
   player: {fileID: 12358284}
   seconds: 0.45
+--- !u!114 &12358290
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 12358283}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e8378c39ba33204ca0427034991c8f1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ArmReach
+  viewer: {fileID: 1327036953}
+  motions: {fileID: 938783884}
+  ore: {fileID: 152107209}
+  hand: {fileID: 1666587468}
+  anvil: {fileID: 1376984580}
+  shoulderDrop: 0.25
+  arm: 1.15
+  tongs: 0.2
 --- !u!4 &29357714 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -3647060456777337551, guid: c4616090a5bc8ed4e9179f4ce0da9d66, type: 3}
@@ -7387,8 +7407,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 756462805}
+  - component: {fileID: 756462806}
   m_Layer: 0
-  m_Name: HeatSpot
+  m_Name: FireZone
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -7402,13 +7423,25 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 756462804}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.9984853, z: -0, w: 0.05501968}
-  m_LocalPosition: {x: -0.031192338, y: 0.45454547, z: 0.29562864}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.013636363, y: 0.4909091, z: 0.009090909}
+  m_LocalScale: {x: 0.38181818, y: 0.22727272, z: 0.3}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1056451629}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &756462806
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 756462804}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efed1ef1abb61dc4da8febafe8c43b1a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::FireZone
 --- !u!1001 &762507058
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7522,10 +7555,12 @@ MonoBehaviour:
   wideCarryEuler: {x: -53.79, y: 19.9, z: -12.38}
   pressYaw: 30
   pressPitch: 25
-  forgeAim: {x: 20, y: 5}
+  liftAim: {x: 20, y: 5}
+  oreHoldPosition: {x: 0, y: -0.3, z: 0.85}
+  oreHoldPitch: 20
   bladeCarryRoll: -90
-  bladeCarryPosition: {x: -0.3, y: -0.3, z: 0.55}
-  bladeCarryEuler: {x: 0, y: 90, z: 0}
+  bladeCarryPosition: {x: -0.3, y: -0.45, z: 0.45}
+  bladeCarryEuler: {x: 0, y: 25, z: 0}
   moveSeconds: 0.6
 --- !u!4 &837228363
 Transform:
@@ -7965,6 +8000,8 @@ MonoBehaviour:
   ore: {fileID: 152107209}
   oreShake: {fileID: 152107212}
   sparks: {fileID: 2046223354}
+  fire: {fileID: 756462806}
+  reach: {fileID: 12358290}
   guide: {fileID: 938783882}
   benchTouch: {fileID: 1696505815}
   forgeTouch: {fileID: 1352753683}
@@ -8144,7 +8181,7 @@ MonoBehaviour:
   ore: {fileID: 152107209}
   hand: {fileID: 1666587468}
   bench: {fileID: 1364191512}
-  forge: {fileID: 1086203621}
+  reach: {fileID: 12358290}
   anvil: {fileID: 1376984580}
 --- !u!114 &938783884
 MonoBehaviour:
@@ -8164,13 +8201,10 @@ MonoBehaviour:
   leftHand: {fileID: 1102215086}
   rightHand: {fileID: 1450997182}
   ore: {fileID: 152107209}
-  heatSpot: {fileID: 756462805}
   anvilSpot: {fileID: 617206649}
   benchSpot: {fileID: 926850022}
   barrel: {fileID: 1509227711}
   placeSeconds: 0.5
-  forgeDepth: 0.35
-  forgeApproach: 0.12
   anvilClearance: 0.17
 --- !u!1001 &957934925
 PrefabInstance:
@@ -9223,7 +9257,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1086203620}
-  - component: {fileID: 1086203621}
   m_Layer: 0
   m_Name: ForgeStand
   m_TagString: Untagged
@@ -9239,29 +9272,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1086203619}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.31257588, y: -0.20697649, z: 0.06998507, w: 0.9244237}
-  m_LocalPosition: {x: -0.6, y: 0, z: 0.97}
+  m_LocalRotation: {x: -0, y: -0.2315902, z: -0, w: 0.9728134}
+  m_LocalPosition: {x: -0.877, y: 0, z: 1.394}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1373583816}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1086203621
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1086203619}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 368e3770c75a82e4b9b968198687e64d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: EndlessBlade.Runtime::WorkStation
-  displayName: "\uD654\uB85C"
-  touch: {fileID: 1352753683}
-  workFov: 45
-  useDistance: 1.05
 --- !u!1001 &1102215082
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -10431,8 +10448,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1364191510}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.41074073, y: 0.36145395, z: -0.18169932, w: 0.8170853}
-  m_LocalPosition: {x: 0.05, y: 0, z: 0.95}
+  m_LocalRotation: {x: -0, y: 0.3667048, z: -0, w: 0.93033737}
+  m_LocalPosition: {x: 0.1, y: 0, z: 1.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -10453,7 +10470,8 @@ MonoBehaviour:
   displayName: "\uC791\uC5C5\uB300"
   touch: {fileID: 1696505815}
   workFov: 60
-  useDistance: 1.05
+  body: {fileID: 0}
+  sideRange: {x: -0.5, y: 0.5}
 --- !u!4 &1370979524 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3972790189161447366, guid: 24cdf45f77a773344afcb37e4a557073, type: 3}
@@ -10541,7 +10559,8 @@ MonoBehaviour:
   displayName: "\uBAA8\uB8E8"
   touch: {fileID: 1122216969}
   workFov: 45
-  useDistance: 1.05
+  body: {fileID: 1530052358}
+  sideRange: {x: -0.65, y: 0.35}
 --- !u!1001 &1411212296
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -10897,7 +10916,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.728
+      value: 1.799
       objectReference: {fileID: 0}
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalPosition.y
@@ -10905,7 +10924,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.4
+      value: 0.082
       objectReference: {fileID: 0}
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalRotation.w
@@ -11582,6 +11601,7 @@ MonoBehaviour:
   hand: {fileID: 1450997182}
   viewer: {fileID: 1327036953}
   orePosition: {x: 0.16, y: -0.2, z: 0.5}
+  oreGripShift: 0
   oreEuler: {x: 23.52, y: -107.61, z: -27.29}
   bladePosition: {x: 0.28, y: -0.35, z: 0.5}
   bladeEuler: {x: -50, y: -25, z: 0}
@@ -11830,8 +11850,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1780512784}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.4262547, y: 0.35009834, z: -0.18339881, w: 0.8136971}
-  m_LocalPosition: {x: 0.2, y: 0, z: -0.9}
+  m_LocalRotation: {x: -0, y: 0.55940413, z: -0, w: 0.8288951}
+  m_LocalPosition: {x: 1.1, y: 0, z: -0.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -11852,7 +11872,8 @@ MonoBehaviour:
   displayName: "\uAE30\uB984\uD1B5"
   touch: {fileID: 1044480508}
   workFov: 60
-  useDistance: 1.05
+  body: {fileID: 0}
+  sideRange: {x: -0.5, y: 0.5}
 --- !u!1001 &1784293906
 PrefabInstance:
   m_ObjectHideFlags: 0

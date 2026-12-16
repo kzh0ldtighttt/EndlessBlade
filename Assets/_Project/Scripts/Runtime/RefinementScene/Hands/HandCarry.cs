@@ -41,8 +41,8 @@ public class HandCarry : MonoBehaviour
         _ore = ore;
         if (!_grip) _grip = new GameObject("HandGrip").transform;
         _grip.SetParent(ore.transform, false);
-        bool compact = ore.Length <= 0.3f;
-        _grip.localPosition = GripLocal(compact);
+        bool compact = !ore.IsLong;
+        _grip.localPosition = GripLocal(ore);
         // 덩어리는 폭과 두께를 가로질러 비스듬히 감싼다.
         float radius = compact ? (ore.Width + ore.HoldThickness) * 0.25f : ore.HoldThickness * 0.5f;
         yield return hand.Grab(_grip, Vector3.forward, Mathf.Clamp(radius, gripRadius.x, gripRadius.y), compact);
@@ -52,7 +52,8 @@ public class HandCarry : MonoBehaviour
         while (_blend < 1f) yield return null;
     }
 
-    Vector3 GripLocal(bool compact) => compact ? _ore.HoldLocal(_ore.Length * 0.5f) + Vector3.forward * oreGripShift : _ore.HoldLocal(holdInset);
+    /// <summary>손이 쥐는 점(재료 로컬).</summary>
+    public Vector3 GripLocal(OreView ore) => ore.IsLong ? ore.HoldLocal(holdInset) : ore.HoldLocal(ore.Length * 0.5f) + Vector3.forward * oreGripShift;
 
     /// <summary>지정한 자리에 내려놓고 손을 뗀다.</summary>
     public IEnumerator Put(Pose rest)
@@ -66,13 +67,13 @@ public class HandCarry : MonoBehaviour
     void LateUpdate()
     {
         if (!_lifted) return;
-        bool isLong = _ore.Length > 0.3f;
+        bool isLong = _ore.IsLong;
         var basis = isLong ? Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) : viewer.rotation;
         var oreRotation = Screen.width > Screen.height ? _wideOreRotation : Quaternion.Euler(oreEuler);
         var rotation = basis * (isLong ? Quaternion.Euler(bladeEuler) : oreRotation);
         var t = _ore.transform;
         var position = viewer.position + basis * (isLong ? bladePosition : orePosition);
-        _grip.localPosition = GripLocal(!isLong);
+        _grip.localPosition = GripLocal(_ore);
         var offset = Vector3.Scale(_grip.localPosition, t.lossyScale);
         if (isLong) position -= rotation * offset;
         if (_blend < 1f)

@@ -51,7 +51,7 @@ public class OreView : MonoBehaviour
     float _floor, _shown, _from, _to, _t = 1f, _alpha = 1f, _holdThickness;
     MeshRenderer _rock;
     OreFade _fade;
-    Vector3[] _revealStart;
+    Vector3[] _revealStart, _blade;   // _blade: 완성 칼날 꼭짓점(피벗 좌표)
 
     public bool IsFinished { get; private set; }
     public bool IsMorphing => _t < 1f;
@@ -73,12 +73,17 @@ public class OreView : MonoBehaviour
     }
     public Vector3 TopCenter => SurfacePoint(_shape.center);
     /// <summary>집게가 잡는 점(뿌리 쪽 끝, 두께 가운데).</summary>
-    public Vector3 HoldPoint => transform.TransformPoint(HoldLocal(holdInset));
+    public Vector3 HoldPoint => transform.TransformPoint(HoldInner);
+    public Vector3 HoldInner => HoldLocal(holdInset);
     /// <summary>뿌리 쪽 끝에서 inset만큼 안쪽(짧으면 가운데)의 잡는 점, 이 오브젝트 로컬.</summary>
     public Vector3 HoldLocal(float inset) => new Vector3(_shape.center.x, _shape.center.y, Mathf.Min(_shape.center.z, _shape.min.z + inset));
     /// <summary>지금 형태의 길이(m, 칼끝 방향).</summary>
     public float Length => _shape.size.z;
     public float Width => _shape.size.x;
+    /// <summary>덩어리가 아니라 길어진 소재·칼날.</summary>
+    public bool IsLong => Length > 0.3f;
+    /// <summary>보이는 형태의 꼭짓점(이 오브젝트 로컬).</summary>
+    public Vector3[] ShapePoints => IsFinished ? _blade : _pivot;
 
     void Awake()
     {
@@ -92,6 +97,7 @@ public class OreView : MonoBehaviour
         var bladeToPivot = transform.worldToLocalMatrix * finished.transform.localToWorldMatrix;
         var blade = finished.sharedMesh.vertices;
         for (int i = 0; i < blade.Length; i++) blade[i] = bladeToPivot.MultiplyPoint3x4(blade[i]);
+        _blade = blade;
         var profile = BladeProfile.Measure(blade, profileBins);
         _floor = profile.Floor;
         _keys = OreShapes.BuildKeys(rock, flatSize, barSize, profile, out _u);

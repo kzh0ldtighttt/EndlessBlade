@@ -11,21 +11,20 @@ public class ForgingSessionTests
         s.Finish();
     }
 
-    static void HeatAndPullOut(ForgingSession s)
+    /// <summary>불에 닿은 채 끝까지 달군다.</summary>
+    static void HeatUp(ForgingSession s)
     {
-        Assert.AreEqual(ForgeStep.Heating, s.Step);
-        Assert.AreEqual(ForgeTarget.None, s.Next, "가열 중 입력 무시");
-        while (!s.Tick(0.1f)) { }
+        Assert.AreEqual(ForgeTarget.None, s.Next, "달구기 전엔 다른 행동 없음");
+        int n = 0;
+        do s.Tick(0.1f, inFire: true); while (s.Heat < 1f && ++n < 100);
         Assert.AreEqual(1f, s.Heat);
-        Assert.AreEqual(ForgeTarget.None, s.Next, "꺼내는 중 입력 무시");
-        s.Finish();
     }
 
     static ForgingSession ReadyToStrike()
     {
         var s = New();
-        Do(s, ForgeTarget.Tongs); Do(s, ForgeTarget.Ore); Do(s, ForgeTarget.Forge);
-        HeatAndPullOut(s);
+        Do(s, ForgeTarget.Tongs); Do(s, ForgeTarget.Ore);
+        HeatUp(s);
         Do(s, ForgeTarget.Anvil);
         Assert.AreEqual(ForgeTarget.Ore, s.Next);
         return s;
@@ -49,13 +48,13 @@ public class ForgingSessionTests
     {
         var s = New();
         Assert.IsFalse(s.TryBegin(ForgeTarget.Ore));
-        Assert.IsFalse(s.TryBegin(ForgeTarget.Forge));
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Anvil));
         Assert.IsTrue(s.TryBegin(ForgeTarget.Tongs));
         Assert.IsFalse(s.TryBegin(ForgeTarget.Tongs), "움직이는 중 같은 대상 다시 눌러도 무시");
     }
 
     [Test]
-    public void LiftFromAnvilOrForge_KeepsProgress_AndAsksToPlaceAgain()
+    public void LiftFromAnvil_KeepsProgress_AndAsksToPlaceAgain()
     {
         var s = ReadyToStrike();
         for (int i = 0; i < 3; i++) { s.TryBegin(ForgeTarget.Ore); s.RegisterHit(); s.Finish(); }
@@ -66,10 +65,10 @@ public class ForgingSessionTests
         Do(s, ForgeTarget.Anvil);
         Assert.AreEqual(ForgeTarget.Ore, s.Next);
         s.Tick(46f);
-        Do(s, ForgeTarget.Forge);
-        s.Tick(0.1f);
         s.Lift();
-        Assert.AreEqual(ForgeTarget.Forge, s.Next, "가열 중에 꺼내면 다시 화로로");
+        s.Tick(0.01f, inFire: true);
+        Assert.IsTrue(s.NeedsFire, "하한을 넘기 전에 빼면 다시 불로");
+        Assert.AreEqual(ForgeTarget.None, s.Next);
         Assert.AreEqual(3, s.Hits);
     }
 
@@ -81,10 +80,9 @@ public class ForgingSessionTests
     /// <summary>후속 가공 한 사이클: 화로 가열 → 담금질 → 모루 → 3타.</summary>
     static void Cycle(ForgingSession s)
     {
-        Do(s, ForgeTarget.Forge);
-        while (!s.Tick(0.1f)) { }
+        s.Lift();
+        HeatUp(s);
         Assert.AreEqual(ForgeStep.ToQuench, s.Step, "후속 가공 가열 뒤엔 담금질");
-        s.Finish();
         Assert.IsTrue(s.TryBegin(ForgeTarget.Quench));
         s.BeginQuench();
         s.Tick(3f);
@@ -107,7 +105,7 @@ public class ForgingSessionTests
         var s = ReadyToStrike();
         Shape(s);
         Assert.AreEqual(ForgeStep.NextCycle, s.Step);
-        Assert.AreEqual(ForgeTarget.Forge, s.Next, "형태 완성 뒤엔 가열부터");
+        Assert.IsTrue(s.NeedsFire, "형태 완성 뒤엔 가열부터");
         Assert.IsFalse(s.CanComplete);
         Assert.IsFalse(s.TryBegin(ForgeTarget.Complete));
         Assert.IsFalse(s.TryBegin(ForgeTarget.Quench), "가열 없이 담금질 안 됨");
@@ -124,11 +122,12 @@ public class ForgingSessionTests
         Cycle(s);
         Assert.AreEqual(3, s.Cycles);
         Assert.IsTrue(s.CanComplete, "3회부터 완료 선택");
-        Assert.AreEqual(ForgeTarget.Forge, s.Next, "계속할 수도 있음");
+        Assert.IsTrue(s.NeedsFire, "계속할 수도 있음");
         Cycle(s); Cycle(s);
         Assert.AreEqual(5, s.Cycles);
         Assert.AreEqual(ForgeTarget.Complete, s.Next, "5회면 완료만");
-        Assert.IsFalse(s.TryBegin(ForgeTarget.Forge));
+        s.Tick(1f, inFire: true);
+        Assert.AreEqual(0f, s.Heat, "완료만 남으면 더 달구지 않음");
         Assert.IsTrue(s.TryBegin(ForgeTarget.Complete));
         Assert.IsFalse(s.TryBegin(ForgeTarget.Complete), "완료 동작 중 중복 입력 막힘");
         Assert.IsFalse(s.IsDone);
@@ -142,9 +141,8 @@ public class ForgingSessionTests
     {
         var s = ReadyToStrike();
         Shape(s);
-        Do(s, ForgeTarget.Forge);
-        while (!s.Tick(0.1f)) { }
-        s.Finish();
+        s.Lift();
+        HeatUp(s);
         Assert.IsTrue(s.TryBegin(ForgeTarget.Quench));
         Assert.IsFalse(s.TryBegin(ForgeTarget.Quench), "담금질 중 중복 입력 막힘");
         s.Tick(1f);
@@ -191,12 +189,12 @@ public class ForgingSessionTests
         Assert.AreEqual(ForgeTarget.Ore, s.Next, "44초는 아직 타격 가능");
         s.Tick(1.1f);
         Assert.IsTrue(s.NeedsReheat);
-        Assert.AreEqual(ForgeTarget.Forge, s.Next);
+        Assert.IsTrue(s.NeedsFire);
         Assert.IsFalse(s.TryBegin(ForgeTarget.Ore), "식으면 타격 막힘");
         Assert.IsTrue(s.OreOnAnvil);
-        Do(s, ForgeTarget.Forge);
+        s.Lift();
         Assert.IsFalse(s.OreOnAnvil);
-        HeatAndPullOut(s);
+        HeatUp(s);
         Assert.AreEqual(3, s.Hits);
         Assert.AreEqual(target, s.TargetHits);
         Assert.AreEqual(ForgeTarget.Anvil, s.Next, "재가열 후 모루 → 원석 순서");
@@ -208,12 +206,26 @@ public class ForgingSessionTests
     public void ColdWhileHolding_GoesBackToForge()
     {
         var s = New();
-        Do(s, ForgeTarget.Tongs); Do(s, ForgeTarget.Ore); Do(s, ForgeTarget.Forge);
-        HeatAndPullOut(s);
+        Do(s, ForgeTarget.Tongs); Do(s, ForgeTarget.Ore);
+        HeatUp(s);
         s.Tick(46f);
-        Assert.AreEqual(ForgeTarget.Forge, s.Next);
-        Do(s, ForgeTarget.Forge);
-        Assert.AreEqual(ForgeStep.Heating, s.Step);
+        Assert.IsTrue(s.NeedsFire);
+        HeatUp(s);
+        Assert.AreEqual(ForgeTarget.Anvil, s.Next);
+    }
+
+    [Test]
+    public void Heat_RisesOnlyInFire_AndCoolsAsSoonAsPulledOut()
+    {
+        var s = New();
+        Do(s, ForgeTarget.Tongs); Do(s, ForgeTarget.Ore);
+        s.Tick(1f);
+        Assert.AreEqual(0f, s.Heat, "불 밖에서는 달궈지지 않음");
+        s.Tick(0.75f, inFire: true);
+        Assert.AreEqual(0.5f, s.Heat, 1e-4f);
+        Assert.AreEqual(ForgeTarget.Anvil, s.Next, "타격 하한을 넘으면 모루로");
+        s.Tick(6f);
+        Assert.AreEqual(0.4f, s.Heat, 1e-4f, "빼면 바로 식음");
     }
 
     [Test]

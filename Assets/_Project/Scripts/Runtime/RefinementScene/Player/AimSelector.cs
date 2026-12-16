@@ -1,12 +1,12 @@
 using UnityEngine;
 
-/// <summary>화면 중앙이 가리키는 대상 하나를 고른다(재료·도구·작업대). 들고 있는 것은 대상에서 뺀다.</summary>
+/// <summary>화면 중앙이 가리키는 대상 하나를 고른다(재료·도구·작업대). 들고 있는 것은 대상에서 뺀다. 손이 닿는지는 WorkMode.Decide가 본다.</summary>
 public class AimSelector : MonoBehaviour
 {
     [SerializeField] Camera view;
     [SerializeField] WorkMode work;
     [SerializeField] WorkStation[] stations;
-    [Tooltip("눈에서 이 거리(m) 안에 있어야 조준됨")]
+    [Tooltip("조준 광선 길이(m). 실제로 쓸 수 있는 거리는 ArmReach가 정함")]
     [SerializeField, Min(0.1f)] float reach = 2f;
 
     readonly RaycastHit[] _hits = new RaycastHit[16];
@@ -33,7 +33,6 @@ public class AimSelector : MonoBehaviour
         if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.OreAt : work.Bench)))
             return ore ? AimKind.Material : AimKind.Tools;
         if (!station) return AimKind.None;
-        if (station == work.Bench) return AimKind.Display;
-        return work.InRange(station, view.transform.position) ? AimKind.Station : AimKind.None;   // 멀어도 뒤의 것은 가린다
+        return station == work.Bench ? AimKind.Display : AimKind.Station;
     }
 }

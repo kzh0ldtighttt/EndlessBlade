@@ -61,7 +61,7 @@ public class DesktopControls : MonoBehaviour
             hud.ShowInspect(true);
             return;
         }
-        var action = AimRules.Decide(aim.Find(out var station), work.Hands, work.OreHot);
+        var action = work.Decide(aim.Find(out var station), station);
         hud.ShowAim(action, action == AimAction.Use ? station : null);
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);

@@ -11,12 +11,21 @@ public class WorkStation : MonoBehaviour
     [Tooltip("작업 모드 화각(도). 자유 이동 화각보다 좁으면 그만큼 확대")]
     [SerializeField, Range(20f, 90f)] float workFov = 60f;
 
-    [Tooltip("작업 지점까지 수평 거리(m)가 이보다 가까워야 작업 모드로 들어감. 손이 닿지 않는 곳에서 팔이 늘어나 보이지 않게")]
-    [SerializeField, Min(0.1f)] float useDistance = 1.05f;
+    [Tooltip("넓은 옆면 쪽에서만 쓰는 작업대의 본체(로컬 x = 긴 방향). 비우면 어느 쪽에서든 씀")]
+    [SerializeField] Transform body;
+    [Tooltip("옆면으로 치는 긴 방향 범위(m, 본체 기준 최소·최대). 이 밖은 뿔·좁은 끝 쪽")]
+    [SerializeField] Vector2 sideRange = new Vector2(-0.5f, 0.5f);
 
     public string DisplayName => displayName;
-    public float UseDistance => useDistance;
     public float WorkFov => workFov;
     public Collider Touch => touch;
     public Transform Stand => transform;
+
+    /// <summary>viewer가 본체의 넓은 옆면 쪽에 서 있는지.</summary>
+    public bool Beside(Vector3 viewer)
+    {
+        if (!body) return true;
+        float along = Vector3.Dot(viewer - body.position, body.right);
+        return along >= sideRange.x && along <= sideRange.y;
+    }
 }

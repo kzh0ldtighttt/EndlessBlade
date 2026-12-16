@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>작업 모드 진입·종료와 자유 이동 중 집기·내려놓기. 입력 장치를 모르며, PC의 E와 추후 모바일 입력이 같은 Enter·Leave·Handle을 부른다.
 /// 진입·종료 모두 선 자리 그대로다. 작업 모드 안의 클릭은 기존 탭 판정(ForgingController.Tap)을 그 작업대에만 쓴다.
-/// 종료하면 모루·화로에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.</summary>
+/// 종료하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.</summary>
 public class WorkMode : MonoBehaviour
 {
     [SerializeField] ForgingController forging;
@@ -12,7 +12,7 @@ public class WorkMode : MonoBehaviour
     [SerializeField] OreView ore;
     [SerializeField] HandCarry hand;
     [SerializeField] WorkStation bench;
-    [SerializeField] WorkStation forge;
+    [SerializeField] ArmReach reach;
     [SerializeField] WorkStation anvil;
 
     bool _busy;
@@ -37,18 +37,28 @@ public class WorkMode : MonoBehaviour
 
     void Awake() => OreAt = bench;
 
-    /// <summary>viewer가 작업할 수 있을 만큼 가까운지.</summary>
-    public bool InRange(WorkStation station, Vector3 viewer)
+    /// <summary>조준한 대상에 지금 할 일. 손이 닿지 않으면 None(안내도 실행도 없음).</summary>
+    public AimAction Decide(AimKind aimed, WorkStation station)
     {
-        var to = forging.LookTarget(station.Stand) - viewer;
-        to.y = 0f;
-        return to.sqrMagnitude <= station.UseDistance * station.UseDistance;
+        var action = AimRules.Decide(aimed, Hands, OreHot);
+        return Reaches(action, station) ? action : AimAction.None;
     }
 
-    /// <summary>선 자리에서 작업 모드로 들어간다. 이미 작업 중이거나 움직이는 중이면 false.</summary>
+    bool Reaches(AimAction action, WorkStation station)
+    {
+        switch (action)
+        {
+            case AimAction.Use: return station == anvil ? reach.ToAnvil : reach.ToBarrel;
+            case AimAction.PickTools: return reach.ToTools;
+            case AimAction.PutDown: return reach.ToBench;
+            default: return reach.ToOre;
+        }
+    }
+
+    /// <summary>선 자리에서 작업 모드로 들어간다. 이미 작업 중이거나 움직이는 중, 손이 닿지 않으면 false.</summary>
     public bool Enter(WorkStation station)
     {
-        if (Busy || Working) return false;
+        if (Busy || Working || !Reaches(AimAction.Use, station)) return false;
         StartCoroutine(Run(EnterRun(station)));
         return true;
     }
@@ -64,7 +74,7 @@ public class WorkMode : MonoBehaviour
     /// <summary>조준 결과대로 재료나 도구를 집거나 진열대에 내려놓는다.</summary>
     public bool Handle(AimAction action)
     {
-        if (Busy || Working) return false;
+        if (Busy || Working || !Reaches(action, null)) return false;
         StartCoroutine(Run(action == AimAction.PutDown ? PutRun() : PickRun(action)));
         return true;
     }
@@ -104,9 +114,9 @@ public class WorkMode : MonoBehaviour
 
     IEnumerator LeaveRun()
     {
-        if (motions.Tongs.Holding && (forging.OreOnAnvil || forging.OreInForge))
+        if (motions.Tongs.Holding && forging.OreOnAnvil)
         {
-            OreAt = forging.OreOnAnvil ? anvil : forge;
+            OreAt = anvil;
             yield return motions.LetGo();
         }
         forging.Station = null;

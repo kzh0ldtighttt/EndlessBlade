@@ -1,10 +1,10 @@
 # HANDOFF
 
-> 2026-12-16 정리(버전별 상세는 CHANGELOG.md). 이전 전체본은 git **279b3c6**, **0e429d1**, 폐기된 2D 무대는 **acdb900**.
+> 2026-12-16 정리(버전별 상세는 CHANGELOG.md). 이전 전체본은 git **31fad71**, **279b3c6**, **0e429d1**, 폐기된 2D 무대는 **acdb900**.
 
-## 현재 상태 (v0.27.1)
+## 현재 상태 (v0.28.0)
 
-> v0.27.0: 도구 파지 자세·손가락 애니메이션(손가락을 손잡이에 닿을 때까지 굽힘, 손목 관절, 집게 벌림 제한). v0.26.0 작업 모드의 남은 검증은 "다음 할 일" 0번.
+> v0.28.0: 팔이 닿는 거리에서만 상호작용, 불 접촉 가열(화로 사용 입력 없음), 모루는 넓은 옆면에서만, 기름통 새 위치에 맞춰 NavMesh·서는 자리 정리.
 
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.
@@ -17,7 +17,7 @@
 ### 공용
 - 터치 효과 TouchRipple(Prefabs/UI/TouchRipple.prefab, Canvas 1001, 씬마다 하나): 링 모양·색 = 자식 `Ring` Image(비활성 템플릿), 크기·시간·풀 = 인스펙터. 터치·마우스 동시 기기는 터치만.
 - 씬 전환 = ScreenFader 프리팹(Canvas 1000). 커서 = CursorController 프리팹(첫 번째만 유지).
-- 커서: 하드웨어 커서 64px 원본 유지(**결정됨, 다시 묻지 말 것**). Windows 하드웨어 커서는 약 32px×배율 상한 → 키우려면 UI 이미지 커서 또는 ForceSoftware(약 1프레임 지연).
+- 커서: 하드웨어 커서 64px 원본 유지(**결정됨, 다시 묻지 말 것**).
 
 - **일시 정지(v0.20.0~1)**: PauseOverlay.prefab(Overlay 999)을 세 씬에 하나씩(**타이틀 포함 — 12-16 사용자 변경**, 타이틀은 PH_PauseButton만 꺼 Esc 전용, TitleStart는 BlocksInput 동안 시작 안 함). Esc 또는 PH_PauseButton → GamePause.Pause()(timeScale 0 + AudioListener.pause), 새 키·클릭·터치로 재개. 화면 = 25% 검정 Dim + pause 글자(흑백 방식 폐기). 재개 누름을 뗄 때까지 GamePause.BlocksInput → 게임 입력 무시, UI는 투명 CanvasGroup이 막음. 씬 언로드 시 시간·소리 복원.
 - **씬 전환(v0.20.1)** = SceneTransition(static): TitleStart·CustomizeExit가 TryBegin()(정지 중이면 거절) → 실행 중 ScreenFader가 다음 씬을 다 밝힌 뒤 End(). Active 동안 GamePause는 정지에 안 들어감. 새 전환 코드는 반드시 TryBegin을 거칠 것.
@@ -26,7 +26,7 @@
 ### TitleScene
 - 아무 곳이나 누르면 TitleStart: clang_1 → 0.3초 → 0.7초 페이드(화면·BGM) → **RefinementScene(임시, 12-14 사용자 요청 — 되돌리려면 TitleStart.nextScene = CustomizeScene)** → 0.5초 밝아짐. BGM = `Title BGM`.
 - 로고 = `Endless Blade Logo` Image(Art/UI/EndlessBladeTitleLogo.png). 짙거나 화려한 테두리 금지("촌스럽다"며 취소).
-- legacy Animation이 Transform을 덮어씀: 검 위치는 `Title Sword`, 메쉬 오프셋은 `TitleSword_Full`, 부유 = `Sword Hover`(TitleSwordHoverLoop). Suspended Fragments/Stone 1~6은 TitleAtmosphereLoop 클립이 위치를 정함. Orbit Comet은 `Orbit Comet Root`를 옮기고 혜성 씬 위치 = 궤도 시작점 (1.17, 2.53, -0.06)(트레일 순간이동 방지). Gold Contacts도 같음.
+- legacy Animation이 Transform을 덮어씀: 검 위치는 `Title Sword`, 메쉬 오프셋은 `TitleSword_Full`, 부유 = `Sword Hover`. Suspended Fragments는 TitleAtmosphereLoop 클립이 위치를 정함. Orbit Comet은 `Orbit Comet Root`를 옮기고 혜성 씬 위치 = 궤도 시작점 (1.17, 2.53, -0.06). Gold Contacts도 같음.
 - 랜턴 깜빡임 = LightPulse. 타이틀 연출(Mandala·Fire·Trails)은 사용자 지시로 범위에서 제외.
 
 ### CustomizeScene (2.5D)
@@ -54,7 +54,10 @@
 ### RefinementScene
 - **PC 조작(v0.25.0)**: Player의 DesktopControls(입력)·AimSelector(조준)·InspectView(감상), Forging의 WorkMode(진입·종료·집기)·ForgingMotions(동작 코루틴), Forging/Stands/*의 WorkStation(이름·콜라이더), Forging/Hands의 HandCarry(손으로 든 재료), Forging/InteractionHud(프리팹). E 결정 = Core/AimRules 하나(표시와 실행 공용). DesktopControls.scheme: Auto = 모바일이면 터치, 아니면 PC(에디터에서 터치 흐름을 볼 땐 Touch로).
   - 모바일에서 작업 모드를 쓸 땐 WorkMode.Enter/Leave/Handle을 부르면 됨(입력 장치 모름). 작업 모드 안 클릭 = 기존 ForgingController.Tap(걷기·시선 이동은 터치 방식에서만. PC는 ForgingController.Station 지점만 받음).
-  - **진입·종료(E, v0.26.0)**: 선 자리 그대로(자동 이동 없음), WorkFraming이 시선·화각만 바꾸고(화로·모루 workFov 45) 종료 때 복원. WorkStation.useDistance(1.05m) 밖이면 안내·E 없음. 종료하면 재료는 모루·화로에 남고 도구는 계속 듦. 진열대(도구 작업대)는 작업 모드가 없고, 든 채 조준하면 놓기만(재료 먼저, 다음에 도구를 **원래 자리**에 — 새 자리 만들지 말 것). 3회 이상 마친 칼날을 진열대에 놓으면 완료. 다 달군 재료는 화로 안에 있는 동안 식지 않음.
+  - **진입·종료(E)**: 모루·기름통만 작업 모드가 있음. 선 자리 그대로(자동 이동 없음), WorkFraming이 시선·화각만 바꾸고 종료 때 복원. 종료하면 재료는 모루에 남고 도구는 계속 듦. 진열대(도구 작업대)는 든 채 조준하면 놓기만(재료 먼저, 다음에 도구를 **원래 자리**에 — 새 자리 만들지 말 것). 3회 이상 마친 칼날을 진열대에 놓으면 완료.
+  - **닿는 거리(v0.28.0)** = Player의 ArmReach(어깨에서 실제로 손이 갈 점까지, arm 1.15m, 집게를 들면 +tongs 0.2m). 안내·E·작업 모드 클릭·터치 탭이 모두 이 판정을 씀. 터치에서 먼 탭은 걷기만 하고 다시 탭해야 실행. 모루는 WorkStation.body(모델 로컬 x = 긴 방향)·sideRange(-0.65~0.35, 뿔은 +x) 안에 서야 함.
+  - **가열(v0.28.0)** = Props/Forge/FireZone(상자 = 불 영역, 기즈모 표시)에 든 재료의 메시 꼭짓점이 하나라도 들어가면 ForgingSession.Tick(inFire)이 열을 올리고, 빠지면 바로 식음. 열량 0.25를 넘으면 모루로 갈 수 있고, 후속 사이클은 끝까지 달궈야 담금질. 터치의 자동 시선은 다 달궈질 때까지 미룸(먼저 돌리면 불에서 빠짐).
+  - **운반 자세** = TongsRig: 30cm보다 짧은 광석은 집은 순간의 월드 회전을 유지(oreHoldPosition, 고개 숙임은 oreHoldPitch 20°까지만 따라감), 긴 소재·칼날은 칼끝이 앞을 향함(bladeCarryPosition/Euler).
   - 감상: Inspect 레이어(9)를 InspectRig 겹침 카메라가 따로 그리고 메인 카메라는 피사계 심도(Rendering/InspectBlur.asset)로 흐림. InspectRig도 **MainCamera 태그**여야 레트로 팔레트가 유지됨(스택 마지막 카메라에만 적용됨).
   - **문구는 합의된 6개만**: [E] <이름> 사용 / [E] 집기 / [E] 집게 집기 / [E] 진열대에 놓기 / [E] 작업 마치기·[휠 클릭] 감상 종료(둘 다 우측 하단 CornerPrompt). 추가 전 CLAUDE.md "사용자에게 보이는 문구" 규칙대로 먼저 물을 것. 옛 "터치하세요" 안내(ForgingHud·PH_ForgingHud)는 삭제함.
   - **손·집게(v0.27.0)**: HandReach(뻗기·파지 자세·소매) + GloveFingers(펴기→Ready→Grip) + FingerChain(손가락 하나, 닿을 때까지 굽힘) + HandleRods(손잡이 막대 1~2개) + WristJoint(`cuff` 뼈를 팔꿈치 쪽으로 꺾음). 빈손 = 씬의 장갑 Transform(PC), idlePosition/Euler(세로).
@@ -62,24 +65,24 @@
     - 광석을 쥐는 위치 = Hands의 HandCarry.oreGripShift(0 = 중앙). HandReach.slide는 도구 전용.
     - 조정 값(씬): fingerShift·palmGap·slide·handleRadius·gripTilt(12)·elbow(±0.45,-0.6,0.1), 엄지 thumbOppose/thumbCurl/thumbRadius(오른손은 굵은 자루라 왼손과 다름).
     - 집게: 모든 개폐가 TongsJaw.Aim을 지나 0~9°(손잡이 중심 간격 24~44mm)로 제한 — 60mm부터 검지가 펴져 44mm로 정함. 손잡이 대는 TongsReins가 휘게 하고, 두께마다 무는 위치가 다름(BiteDistance). 완성 칼날 운반은 bladeCarryRoll **-90**(90이면 손바닥이 위로 뒤집힘).
-    - 검증 도구 = Editor/GripProbe(Begin/End: 1인칭·옆·위·손바닥 쪽 연속 사진 + 관통 mm, Still: 클로즈업). 장갑 재출력 = Tools/BlenderEdit/rig_glove.py, 원본 정적 GLB = git b3ea367.
+    - 검증 도구 = Editor/GripProbe(Begin/End 연속 사진 + 관통 mm, Still 클로즈업). 장갑 재출력 = Tools/BlenderEdit/rig_glove.py.
     - 한계: 팔뚝 모델이 없어 멀리 뻗으면 소매 속이 보임.
-- 대장간 씬. 구상도 = 프로젝트 루트 UI/가공.png. **원석 가열·타격(v0.18.0)** = Forging 오브젝트(ForgingController + 순수 로직 Core/ForgingSession·OreShapes·BladeProfile). 터치 지점·콜라이더: Props/Forge/{Touch,HeatSpot,OutSpot}, Props/Anvil/{Touch,OreSpot}, Props/Hammer/{Touch,StrikeFace}+HammerRig, Forging/Tongs(TongsRig, Grip, PH_TongsModel), Forging/Ore(OreView·HeatGlow, PH_OreModel = Ore.glb 메시·재질, Touch, FinishedBlade=BladeA.glb). 테스트 = Scripts/Tests/EditMode(ForgingSessionTests).
+- 대장간 씬. 구상도 = 프로젝트 루트 UI/가공.png. **원석 가열·타격(v0.18.0)** = Forging 오브젝트(ForgingController + 순수 로직 Core/ForgingSession·OreShapes·BladeProfile). 터치 지점·콜라이더: Props/Forge/{Touch,FireZone}, Props/Anvil/{Touch,OreSpot}, Props/Hammer/{Touch,StrikeFace}+HammerRig, Forging/Tongs(TongsRig, Grip, PH_TongsModel), Forging/Ore(OreView·HeatGlow, PH_OreModel = Ore.glb 메시·재질, Touch, FinishedBlade=BladeA.glb). 테스트 = Scripts/Tests/EditMode(ForgingSessionTests).
 - 플레이 중 SwordSpot 검은 숨김(ForgingController.hideInPlay)(값 조정용).
-- Main Camera FOV 60, (0.15, 2.0, -1.55)에서 (0, 0.65, 0.4)를 내려다봄. SwordSpot(0.622, 0.667, 0.798) → **Sword(LoadoutSword, [SelectionBase], 로컬 (0,0,0.0914)) → Parts(SwordAssembly)**(v0.17.2 구조): SwordLoadout.Current(없으면 BladeA·GuardA·HandleA)를 Parts에 조립하고 길이 1.25·손잡이 원점 보정은 **Parts에만** 적용 → SwordSpot·Sword 위치·회전·크기는 씬 값이 플레이에 그대로 쓰임. **Parts 아래 파츠는 플레이 시작 때 다시 조립되므로 파츠를 직접 옮기지 말 것**(검을 옮기려면 Sword). 미리보기를 다시 만들려면 LoadoutSword.Build()를 에디터에서 호출. 칼날은 모루 상판에 닿고(틈 1mm 이내) 가드·손잡이는 모루 뒤쪽 끝 밖 — 기본 파츠 기준(다른 가드는 살짝 뜨거나 묻힐 수 있음). Directional(보라 0.35), 환경광 Flat.
+- SwordSpot(0.622, 0.667, 0.798) → **Sword(LoadoutSword, 로컬 (0,0,0.0914)) → Parts(SwordAssembly)**: SwordLoadout.Current(없으면 BladeA·GuardA·HandleA)를 Parts에 조립하고 길이 1.25·손잡이 원점 보정은 **Parts에만** 적용. **Parts 아래 파츠는 플레이 때 다시 조립되므로 직접 옮기지 말 것**(검을 옮기려면 Sword). 미리보기 재생성 = LoadoutSword.Build()(에디터). Directional(보라 0.35), 환경광 Flat.
 - **화로**: Forge.glb + 자식 Firewood.glb. 화로 안쪽(모델 단위) 바닥 y 0.375, 폭 ±0.215, z +0.15~-0.13.
 - 소품 = Art/Models/Refinement/*.glb(VARCO 플로우 Refinement 386c7a59), 대부분 yaw 180. 모루 (0,0,0.1)·yaw 150·스케일 1.25(사용자 조정). ArchWall은 앞면 로컬 +X라 yaw 90. 배치 값은 씬이 기준.
 - 불·빛(v0.17.0, 미완): Environment/Fx의 ForgeFlames·ForgeEmbers·CoalFlames + ForgeFire·CoalGlow 조명 LightFlicker(intensity가 Light Intensity를 덮어씀, period 0.67초). 불 소리 = 각 Vefects 프리팹의 AudioSource, 전체 볼륨 = Environment/Fx의 SfxVolume(플레이 중에만). GlobalVolume(RefinementVolume.asset) — 카메라 후처리는 꺼 둠.
 - 텍스처: 7개 GLB는 1K, 나머지 VARCO GLB 21개는 노멀 맵이 아직 2K.
 - **냉각 전환·가열색**: FinalCoolProgress로 원석 투명화(OreFade) + 칼날이 안쪽에서 펴짐(BladeReveal, fadeGap 3mm). 가열색 = HeatGlow.heatColor(0≈600°C~1≈1100°C). 발광은 _EMISSIVE가 켜진 OreHeat.mat에서만 보임.
 - **단조 순서**: 진행도 0~0.35 두께만 → 0.35~0.6 끝 30%를 좁힘 → 0.6~1 칼끝 쪽부터 늘어남(OreView.timing). 표식(PH_StrikeMarker) 근처만 타격(StrikeGuide.acceptRadius 0.07). 변형은 망치 접촉 프레임에서 0.06초.
-- **CoalBarrel = 담금질 통**: 안쪽 반지름 약 0.21m, 바닥 y 0.042. 자식 Touch·OilSurface(y 0.55)·OilRipple·QuenchSmoke + QuenchBarrel(quench_sizzle.wav). 서는 자리 Forging/Stands/BarrelStand. 흐름: 마지막 타격 → ToQuench(열 유지) → 통 → 칼끝부터 담금 → 3초 냉각 → 꺼내 듦.
+- **CoalBarrel = 담금질 통**: 안쪽 반지름 약 0.21m, 바닥 y 0.042. 자식 Touch·OilSurface(y 0.55)·OilRipple·QuenchSmoke + QuenchBarrel(quench_sizzle.wav). 위치 (1.80, 0, 0.08)(사용자 배치), 터치로 서는 자리 Forging/Stands/BarrelStand. **통·모루·진열대를 옮기면 Environment의 NavMeshSurface를 다시 굽고 Stand도 옮길 것**(안 하면 옛 자리가 보이지 않는 벽이 되고 새 통은 통과됨). 흐름: 마지막 타격 → ToQuench(열 유지) → 통 → 칼끝부터 담금 → 3초 냉각 → 꺼내 듦.
 - **광석**: Ore.glb(1,500 tri, 길이 0.19m). 타격마다 칼날 텍스처로 섞임(OreSurfaceBlend).
 
 ## 다음 할 일 (우선순위 순)
 - 추가 구현 뒤 WebGL 빌드(사용자 예정): 가열색·냉각 전환(v0.21.0), GLB 축소 효과(.data 전후)·모바일 웹 인벤토리 첫 표시 시간·실기기 터치·일시 정지 버튼 확인. HTTPS 호스팅 정보를 받으면 실제 배포. PH_PauseButton은 최종 이미지로 교체 필요.
-0. 재련 PC 조작 남은 플레이 검증: 3회 이상 칼날을 진열대에 놓아 완료 / 감상 종료 안내(표시·즉시 숨김·일시 정지)와 자세 복원 / 뜨거운 재료 빈손 무반응 / 화로 옆쪽 클릭 / 손으로 쥔 완성 칼날 / 터치 흐름. WebGL 미검증 — 브라우저는 커서 잠금 중 Esc를 잠금 해제에 쓰므로 풀리면 일시 정지로 처리(DesktopControls.UpdateCursor), 빌드에서 확인할 것.
-1. RefinementScene 불 이펙트 문제
+0. 재련 PC 조작 남은 플레이 검증: 3회 이상 칼날을 진열대에 놓아 완료 / 감상 종료 안내(표시·즉시 숨김·일시 정지)와 자세 복원 / 손으로 쥔 완성 칼날 / 실기기 터치. WebGL 미검증 — 브라우저는 커서 잠금 중 Esc를 잠금 해제에 쓰므로 풀리면 일시 정지로 처리(DesktopControls.UpdateCursor), 빌드에서 확인할 것.
+2. 탭이 타격으로 안 세어지는 경우 실행마다 1~2회(미확인).
    - ① 화로 불꽃 파티클이 캡처 화면 왼쪽 끝이라 안 보임 → 화로 앞쪽으로 당기기 ② 캡처 화면 전체가 오돌토돌(원인 미확인) → Game 뷰에서 확인.
 2. 화로 삽입 때 칼날 꼭짓점 16개가 화로 메시 안으로 판정됨(입구·바닥 실측 접촉 없음 → 열린 메시 판정 오차 가능, 미확정). 탭이 타격으로 안 세어지는 경우 실행마다 1~2회(미확인).
 3. RefinementScene 구도·조명·소품 위치는 사용자 확인 대기, 가공 기능은 기획 대기. Customize → Ok → Refinement 경로는 v0.17.2 Sword 구조 변경 후 미검증(타이틀 → 재련 기본 검 경로만 플레이로 확인).
@@ -102,5 +105,5 @@
 - SaveAsPrefabAssetAndConnect 반환값은 에셋 → 씬 참조는 씬 오브젝트로.
 - BladeFit은 소켓 배열을 통째로 저장 → 공용 PartDefinition 소켓을 바꾸면 그 칼날은 다시 저장해야 반영. 파츠 크기(localScale)는 저장 안 함.
 - execute_code에서 프로젝트 타입은 Assembly-CSharp가 아니라 **EndlessBlade.Runtime** 어셈블리에 있음 → System.Type.GetType("X, Assembly-CSharp")는 null. AppDomain 어셈블리를 돌며 GetType으로 찾을 것.
-- 코드로 EditorSceneManager.OpenScene을 부르면 저장 확인 없이 현재 씬이 닫힘 → 먼저 isDirty 확인·저장. 사용자가 에디터에서 동시에 수정 중일 수 있음(2026-12-14: 작업 중 모루 스케일·천·석탄 통 위치를 사용자가 바꿈).
+- 코드로 EditorSceneManager.OpenScene을 부르면 저장 확인 없이 현재 씬이 닫힘 → 먼저 isDirty 확인·저장. 사용자가 에디터에서 동시에 수정 중일 수 있음.
 - (12-15) 캡처 코드에서 Main Camera를 옮기지 말 것(임시 카메라만) — 구도가 망가진 채 저장된 적 있음. 정상값 FOV 60, 로컬 (0,1.6,0), 회전 (0.1736482,0,0,0.9848078). 사용자가 플레이 중이면 MCP로 게임을 조작하지 말 것.

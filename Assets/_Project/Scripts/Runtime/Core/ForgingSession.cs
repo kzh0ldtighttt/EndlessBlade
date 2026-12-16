@@ -1,9 +1,9 @@
 using System;
 
-public enum ForgeTarget { None, Tongs, Ore, Forge, Anvil, Quench, Complete }
-public enum ForgeStep { SelectTongs, PickOre, ToForge, Heating, ToAnvil, Strike, ToQuench, Quenching, NextCycle, Done }
+public enum ForgeTarget { None, Tongs, Ore, Anvil, Quench, Complete }
+public enum ForgeStep { SelectTongs, PickOre, ToForge, ToAnvil, Strike, ToQuench, Quenching, NextCycle, Done }
 
-/// <summary>재련 가공의 진행 상태(씬과 무관한 순수 로직): 단계 순서, 목표·누적 타격, 열량(가열·선형 냉각), 재가열 분기,
+/// <summary>재련 가공의 진행 상태(씬과 무관한 순수 로직): 단계 순서, 목표·누적 타격, 열량(불에 닿은 동안 가열·선형 냉각), 재가열 분기,
 /// 형태 완성 뒤 후속 가공 사이클(화로 가열 → 기름 담금질 → 모루에서 cycleHits타)을 반복: minCycles회부터 완료 선택, maxCycles회면 완료만.
 /// 사이클은 모루 복귀 후 마지막 타격 동작이 끝날 때 한 번 집계한다.
 /// 컨트롤러가 동작 시작(TryBegin)·끝(Finish)·망치가 닿은 순간(RegisterHit)·시간 경과(Tick)를 알려 준다.</summary>
@@ -56,23 +56,24 @@ public sealed class ForgingSession
         _minHeat = minHeat;
     }
 
-    /// <summary>지금 받을 행동. 움직이는 중·가열 중이면 None, 형태 완성 뒤엔 담금질(통)만.</summary>
+    /// <summary>불에 달궈야 다음으로 갈 수 있음(첫 가열·재가열·후속 사이클). 가열은 행동이 아니라 불에 닿은 시간(Tick)으로 진행한다.</summary>
+    public bool NeedsFire => Step == ForgeStep.ToForge || NeedsReheat || (Step == ForgeStep.NextCycle && Cycles < _maxCycles);
+
+    /// <summary>지금 받을 행동. 움직이는 중이거나 불에 달궈야 하면 None.</summary>
     public ForgeTarget Next
     {
         get
         {
-            if (Busy || Step == ForgeStep.Heating) return ForgeTarget.None;
+            if (Busy || NeedsFire) return ForgeTarget.None;
             if (Step == ForgeStep.ToQuench) return ForgeTarget.Quench;
-            if (Step == ForgeStep.NextCycle) return Cycles >= _maxCycles ? ForgeTarget.Complete : ForgeTarget.Forge;
+            if (Step == ForgeStep.NextCycle) return ForgeTarget.Complete;
             if (IsShaped && Step == ForgeStep.ToAnvil) return ForgeTarget.Anvil;
             if (IsShaped && Step == ForgeStep.Strike) return CycleHits < _cycleHits ? ForgeTarget.Ore : ForgeTarget.None;
             if (IsShaped) return ForgeTarget.None;
-            if (NeedsReheat) return ForgeTarget.Forge;
             switch (Step)
             {
                 case ForgeStep.SelectTongs: return ForgeTarget.Tongs;
                 case ForgeStep.PickOre: return ForgeTarget.Ore;
-                case ForgeStep.ToForge: return ForgeTarget.Forge;
                 case ForgeStep.ToAnvil: return ForgeTarget.Anvil;
                 case ForgeStep.Strike: return ForgeTarget.Ore;
                 default: return ForgeTarget.None;
@@ -90,7 +91,7 @@ public sealed class ForgingSession
         return true;
     }
 
-    /// <summary>시작한 동작(또는 가열 후 꺼내기)이 끝남 → 다음 단계로.</summary>
+    /// <summary>시작한 동작이 끝남 → 다음 단계로.</summary>
     public void Finish()
     {
         if (!Busy || (_pending == ForgeTarget.Quench && !IsQuenched)) return;   // 기름 속에서 다 식기 전엔 끝나지 않음
@@ -99,7 +100,6 @@ public sealed class ForgingSession
         {
             case ForgeTarget.Tongs: Step = ForgeStep.PickOre; break;
             case ForgeTarget.Ore when Step == ForgeStep.PickOre: Step = ForgeStep.ToForge; break;
-            case ForgeTarget.Forge: OreOnAnvil = false; _cooling = false; Step = ForgeStep.Heating; break;
             case ForgeTarget.Anvil: OreOnAnvil = true; Step = ForgeStep.Strike; break;
             case ForgeTarget.Quench: _revealed = true; Step = ForgeStep.ToAnvil; break;   // 꺼냄 → 모루로 돌아가 침
             case ForgeTarget.Ore when IsShaped && CycleHits >= _cycleHits: CycleHits = 0; Cycles++; Step = ForgeStep.NextCycle; break;
@@ -108,17 +108,12 @@ public sealed class ForgingSession
         _pending = ForgeTarget.None;
     }
 
-    /// <summary>동작 사이에 원석을 모루·화로에서 집어 감. 타격 수·사이클은 그대로이고 다시 모루에 올리거나(가열 중이었으면 화로에) 넣어야 한다.</summary>
+    /// <summary>동작 사이에 원석을 모루에서 집어 감. 타격 수·사이클은 그대로이고 다시 모루에 올려야 한다.</summary>
     public void Lift()
     {
         if (Busy) return;
         OreOnAnvil = false;
         if (Step == ForgeStep.Strike) Step = ForgeStep.ToAnvil;
-        else if (Step == ForgeStep.Heating)
-        {
-            Step = IsShaped ? ForgeStep.NextCycle : ForgeStep.ToForge;
-            _cooling = !IsShaped;
-        }
     }
 
     /// <summary>망치가 원석에 닿은 순간. 타격 동작 하나에 한 번만 집계되고, 목표에 닿으면 담금질 대기(열 유지)로.</summary>
@@ -149,29 +144,26 @@ public sealed class ForgingSession
         _finalTime = 0f;
     }
 
-    /// <summary>시간 경과. 가열 중엔 열을 올리고, 다 달궈진 틱에 true(꺼내는 동안 Busy, 끝나면 Finish).
-    /// 그 뒤로는 선형으로 식는다. 기름 속 냉각은 칼날 변형이 끝난 뒤에만 진행한다.</summary>
-    public bool Tick(float dt, bool shapeReady = true)
+    /// <summary>시간 경과. 불에 닿아 있으면(inFire) 열이 오르고, 빼면 바로 멈춰 형태 가공 중엔 선형으로 식는다(형태 완성 뒤에는 담금질까지 유지).
+    /// 형태 가공은 타격 하한(minHeat)을 넘으면 모루로, 후속 가공은 끝까지 달궈지면 담금질로 넘어간다. 기름 속 냉각은 칼날 변형이 끝난 뒤에만 진행한다.</summary>
+    public void Tick(float dt, bool inFire = false, bool shapeReady = true)
     {
-        if (Step == ForgeStep.Heating)
-        {
-            Heat = Math.Min(1f, Heat + dt / _heatSeconds);
-            if (Heat < 1f) return false;
-            Step = IsShaped ? ForgeStep.ToQuench : ForgeStep.ToAnvil;
-            _cooling = !IsShaped;   // 형태 가공 중엔 꺼내는 순간부터 냉각, 후속 가공은 담금질 전까지 열 유지
-            Busy = true;
-            _pending = ForgeTarget.None;
-            return true;
-        }
         if (Step == ForgeStep.Quenching)
         {
-            if (!shapeReady) return false;
+            if (!shapeReady) return;
             _finalTime = Math.Min(_finalSeconds, _finalTime + dt);
             Heat = _finalFrom * (1f - _finalTime / _finalSeconds);
-            return false;
+            return;
         }
-        if (!_cooling) return false;
-        Heat = Math.Max(0f, Heat - dt / _coolSeconds);
-        return false;
+        bool heating = inFire && !IsDone && Next != ForgeTarget.Complete;   // 완료만 남은 칼날은 더 달구지 않음
+        if (heating)
+        {
+            Heat = Math.Min(1f, Heat + dt / _heatSeconds);
+            _cooling = !IsShaped;
+        }
+        else if (_cooling) Heat = Math.Max(0f, Heat - dt / _coolSeconds);
+        if (Busy) return;
+        if (!IsShaped) { if (Step == ForgeStep.ToForge && Heat > _minHeat) Step = ForgeStep.ToAnvil; }
+        else if (heating && Heat >= 1f && (Step == ForgeStep.NextCycle || Step == ForgeStep.ToAnvil)) Step = ForgeStep.ToQuench;
     }
 }

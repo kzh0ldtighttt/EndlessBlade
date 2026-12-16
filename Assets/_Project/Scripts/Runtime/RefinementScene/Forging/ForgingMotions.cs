@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-/// <summary>재련 동작 연출: 집게·망치·손과 원석을 화로·모루·기름통·작업대의 지점으로 옮기는 코루틴 모음.
+/// <summary>재련 동작 연출: 집게·망치·손과 원석을 모루·기름통·작업대의 지점으로 옮기는 코루틴 모음.
 /// 단계와 판정은 모르고, 언제 무엇을 할지는 ForgingController·WorkMode가 정한다.</summary>
 public class ForgingMotions : MonoBehaviour
 {
@@ -13,45 +13,34 @@ public class ForgingMotions : MonoBehaviour
     [SerializeField] HandReach leftHand;
     [SerializeField] HandReach rightHand;
     [SerializeField] OreView ore;
-    [Tooltip("화로 안에서 원석을 달굴 지점(원석 피벗 위치·자세)")]
-    [SerializeField] Transform heatSpot;
     [Tooltip("모루 상판 위 원석을 놓을 지점(원석 바닥 가운데, +z = 칼끝 방향)")]
     [SerializeField] Transform anvilSpot;
     [Tooltip("칼날을 내려놓을 작업대 위 지점(칼날 피벗 위치·자세)")]
     [SerializeField] Transform benchSpot;
     [Tooltip("기름 담금질 통(CoalBarrel)")]
     [SerializeField] QuenchBarrel barrel;
-    [Tooltip("원석을 화로에 넣거나 모루에 올리는 시간(초)")]
+    [Tooltip("원석을 모루·작업대에 올리는 시간(초)")]
     [SerializeField, Min(0.05f)] float placeSeconds = 0.5f;
-    [Tooltip("화로 입구에서 불쪽으로 밀어 넣는 거리(m, 원석 칼끝 기준 — 긴 칼날도 칼끝 쪽만 이만큼 들어감)")]
-    [SerializeField, Min(0f)] float forgeDepth = 0.35f;
-    [Tooltip("화로에 넣기 전·꺼낸 뒤 칼끝을 입구 앞에 둘 거리(m). 여기서 곧게 밀어 넣고 빼 화로 벽을 피함")]
-    [SerializeField, Min(0f)] float forgeApproach = 0.12f;
     [Tooltip("모루 위에서 회전하기 전에 소재를 띄울 간격(m)")]
     [SerializeField, Min(0.02f)] float anvilClearance = 0.17f;
 
-    float _rawTip;   // 처음 원석의 칼끝(로컬 z). 칼날이 길어진 만큼 화로 앞쪽에 둠
     Pose _benchOre;  // 작업대 위 원석의 원래 자리
 
     public TongsRig Tongs => tongs;
     public HammerRig Hammer => hammer;
     public QuenchBarrel Barrel => barrel;
-    public Vector3 HeatPosition => heatSpot.position;
     public Vector3 AnvilPosition => anvilSpot.position;
     public Vector3 BenchPosition => benchSpot.position;
 
-    void Start()   // OreView.Awake(형태 계산) 뒤
-    {
-        _rawTip = ore.TipLocal.z;
-        _benchOre = new Pose(ore.transform.position, ore.transform.rotation);
-    }
+    /// <summary>집게·망치가 작업대에 놓였을 때 왼손·오른손이 쥐는 점.</summary>
+    public Vector3 LeftRest => leftHand.RestPoint;
+    public Vector3 RightRest => rightHand.RestPoint;
+
+    void Start() => _benchOre = new Pose(ore.transform.position, ore.transform.rotation);
 
     /// <summary>작업대에 재료를 둘 자리: 짧은 원석은 원래 자리, 길어진 소재·칼날은 칼날 자리.</summary>
-    public Pose BenchRest => ore.Length > 0.3f ? new Pose(benchSpot.position, benchSpot.rotation) : _benchOre;
+    public Pose BenchRest => ore.IsLong ? new Pose(benchSpot.position, benchSpot.rotation) : _benchOre;
     public Pose AnvilRest => new Pose(anvilSpot.position, anvilSpot.rotation);
-
-    /// <summary>화로 안 원석 피벗 위치(depth = 입구에서 들어간 칼끝 거리, 음수면 입구 앞). 길어진 칼날은 칼끝만 같은 깊이로.</summary>
-    Vector3 HeatPoint(float depth) => heatSpot.position + heatSpot.forward * (depth - (ore.TipLocal.z - _rawTip));
 
     /// <summary>왼손 집게, 오른손 망치를 각자 손을 뻗어 쥐고 든다.</summary>
     public IEnumerator TakeTools() => Both(Take(leftHand, () => tongs.Carry()), Take(rightHand, () => hammer.Carry()));
@@ -61,8 +50,8 @@ public class ForgingMotions : MonoBehaviour
     /// <summary>집게와 망치를 작업대 원래 자리에 내려놓고 손을 뗀다.</summary>
     public IEnumerator PutToolsDown() => Both(PutDown(leftHand, () => tongs.PutDown()), PutHammerDown());
 
-    /// <summary>원석을 그 자리에서 집게로 문다.</summary>
-    public IEnumerator Grip(bool inForge) => tongs.Follow(ore, inForge);
+    /// <summary>원석을 그 자리에서 집게로 문다(lifting = 집어 들 각도로).</summary>
+    public IEnumerator Grip(bool lifting) => tongs.Follow(ore, lifting);
 
     public IEnumerator Raise() => tongs.Carry();
 
@@ -78,18 +67,6 @@ public class ForgingMotions : MonoBehaviour
     {
         yield return Place(ore.transform.position + Vector3.up * anvilClearance, ore.transform.rotation, 0f);
         yield return Both(tongs.Carry(anvilSpot.position.y + 0.02f), hammer.Carry());
-    }
-
-    public IEnumerator IntoForge()
-    {
-        yield return Both(tongs.Follow(ore, true), Place(HeatPoint(-forgeApproach), heatSpot.rotation, 0.05f));   // 입구 앞에 정렬
-        yield return Place(HeatPoint(forgeDepth), heatSpot.rotation, 0f);                                    // 곧게 밀어 넣음
-    }
-
-    public IEnumerator OutOfForge()
-    {
-        yield return Place(HeatPoint(-forgeApproach), heatSpot.rotation, 0f);   // 칼끝이 입구를 빠져나올 때까지 곧게 뺌
-        yield return tongs.Carry();
     }
 
     public IEnumerator OntoAnvil()

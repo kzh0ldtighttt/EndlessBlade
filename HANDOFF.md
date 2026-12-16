@@ -2,9 +2,9 @@
 
 > 2026-12-16 정리(버전별 상세는 CHANGELOG.md). 이전 전체본은 git **31fad71**, **279b3c6**, **0e429d1**, 폐기된 2D 무대는 **acdb900**.
 
-## 현재 상태 (v0.29.0)
+## 현재 상태 (v0.30.0)
 
-> v0.29.0: 운반 자세 통일(맨손 손목 위치·집게 왼손목 폭 고정, 쥔 뒤 재료가 손·집게와 한 몸), 광석을 집게 안쪽으로 물기, 감상은 복제본으로 표시, 조명 소폭 밝게, 팔 1.05m.
+> v0.30.0: 재가열하려고 칼날을 다시 집을 때 손목 꺾임 수정, 화면 어디를 눌러도 타격 + 1초 표시 보너스(2회), 구석을 걷는 2D 조수(임시).
 
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.
@@ -57,7 +57,7 @@
   - **진입·종료(E)**: 모루·기름통만 작업 모드가 있음. 선 자리 그대로(자동 이동 없음), WorkFraming이 시선·화각만 바꾸고 종료 때 복원. 종료하면 재료는 모루에 남고 도구는 계속 듦. 진열대(도구 작업대)는 든 채 조준하면 놓기만(재료 먼저, 다음에 도구를 **원래 자리**에 — 새 자리 만들지 말 것). 3회 이상 마친 칼날을 진열대에 놓으면 완료.
   - **닿는 거리(v0.28.0)** = Player의 ArmReach(어깨에서 실제로 손이 갈 점까지, arm 1.05m, 집게를 들면 +tongs 0.2m). 안내·E·작업 모드 클릭·터치 탭이 모두 이 판정을 씀. 터치에서 먼 탭은 걷기만 하고 다시 탭해야 실행. 모루는 WorkStation.body(모델 로컬 x = 긴 방향)·sideRange(-0.65~0.35, 뿔은 +x) 안에 서야 함.
   - **가열(v0.28.0)** = Props/Forge/FireZone(상자 = 불 영역, 기즈모 표시)에 든 재료의 메시 꼭짓점이 하나라도 들어가면 ForgingSession.Tick(inFire)이 열을 올리고, 빠지면 바로 식음. 열량 0.25를 넘으면 모루로 갈 수 있고, 후속 사이클은 끝까지 달궈야 담금질. 터치의 자동 시선은 다 달궈질 때까지 미룸(먼저 돌리면 불에서 빠짐).
-  - **운반 자세(v0.29.0)**: 재료는 문(쥔) 순간의 각도 그대로 집게·손과 한 몸(들어 올리는 동안 자동 회전 없음). 집게 = TongsRig: 왼손목 좌우 자리 wristSide(가로 0.355m)가 빈 집게·광석·칼날 모두 같음(양손 폭 0.709m). 집을 때 왼쪽에서 다가가(liftAim 40°) 집게 쪽 가장자리를 물어 광석이 오른쪽 안에 옴(OreView.BiteLocal). 긴 소재는 눕힌 채 칼끝이 앞(longYaw 15°)을 향하게 집게째 돌리고, 모루·담금질을 마치고 들 때만 집게 방향으로 다시 맞춤(각도 계산 = TongsAngles). 맨손 = HandCarry.wristPosition(카메라 기준, 광석·칼날 공통). **칼날을 쥐는 형태(holdInset 0.08, bladePosition·bladeEuler)는 사용자가 그대로 두라고 함 — 바꾸지 말 것.**
+  - **운반 자세(v0.29.0)**: 재료는 문(쥔) 순간의 각도 그대로 집게·손과 한 몸(들어 올리는 동안 자동 회전 없음). 집게 = TongsRig: 왼손목 좌우 자리 wristSide(가로 0.355m)가 빈 집게·광석·칼날 모두 같음(양손 폭 0.709m). 집을 때 왼쪽에서 다가가(liftAim 40°) 집게 쪽 가장자리를 물어 광석이 오른쪽 안에 옴(OreView.BiteLocal). 긴 소재·칼날은 시선에서 20~60°(longAim) 안으로만 다가가 물고, 드는 동안 **물린 점을 축으로 칼날이 돌아** 집게 방향(longYaw 15°)에 맞음(v0.30.0). 집게째 돌려 맞추면 왼손목이 꺾이니 되돌리지 말 것. 맨손 = HandCarry.wristPosition(카메라 기준, 광석·칼날 공통). **칼날을 쥐는 형태(holdInset 0.08, bladePosition·bladeEuler)는 사용자가 그대로 두라고 함 — 바꾸지 말 것.**
   - 감상(v0.29.0): 원본은 손에 그대로 두고 InspectCopy(렌더러만 복제, 색·발광은 매 프레임 원본에서 읽음)를 fadeSeconds 동안 투명 재질(OreFade)로 띄우고 지움. Inspect 레이어(9)를 InspectRig 겹침 카메라가 따로 그리고 메인 카메라는 피사계 심도(Rendering/InspectBlur.asset)로 흐림. InspectRig도 **MainCamera 태그**여야 레트로 팔레트가 유지됨(스택 마지막 카메라에만 적용됨).
   - **문구는 합의된 6개만**: [E] <이름> 사용 / [E] 집기 / [E] 집게 집기 / [E] 진열대에 놓기 / [E] 작업 마치기·[휠 클릭] 감상 종료(둘 다 우측 하단 CornerPrompt). 추가 전 CLAUDE.md "사용자에게 보이는 문구" 규칙대로 먼저 물을 것. 옛 "터치하세요" 안내(ForgingHud·PH_ForgingHud)는 삭제함.
   - **손·집게(v0.27.0)**: HandReach(뻗기·파지 자세·소매) + GloveFingers(펴기→Ready→Grip) + FingerChain(손가락 하나, 닿을 때까지 굽힘) + HandleRods(손잡이 막대 1~2개) + WristJoint(`cuff` 뼈를 팔꿈치 쪽으로 꺾음). 빈손 = 씬의 장갑 Transform(PC), idlePosition/Euler(세로).
@@ -75,16 +75,16 @@
 - 불·빛(v0.17.0, 미완): Environment/Fx의 ForgeFlames·ForgeEmbers·CoalFlames + ForgeFire·CoalGlow 조명 LightFlicker(intensity가 Light Intensity를 덮어씀, period 0.67초). 불 소리 = 각 Vefects 프리팹의 AudioSource, 전체 볼륨 = Environment/Fx의 SfxVolume(플레이 중에만). GlobalVolume(RefinementVolume.asset) — 카메라 후처리는 꺼 둠.
 - 텍스처: 7개 GLB는 1K, 나머지 VARCO GLB 21개는 노멀 맵이 아직 2K.
 - **냉각 전환·가열색**: FinalCoolProgress로 원석 투명화(OreFade) + 칼날이 안쪽에서 펴짐(BladeReveal, fadeGap 3mm). 가열색 = HeatGlow.heatColor(0≈600°C~1≈1100°C). 발광은 _EMISSIVE가 켜진 OreHeat.mat에서만 보임.
-- **단조 순서**: 진행도 0~0.35 두께만 → 0.35~0.6 끝 30%를 좁힘 → 0.6~1 칼끝 쪽부터 늘어남(OreView.timing). 표식(PH_StrikeMarker) 근처만 타격(StrikeGuide.acceptRadius 0.07). 변형은 망치 접촉 프레임에서 0.06초.
+- **단조 순서**: 진행도 0~0.35 두께만 → 0.35~0.6 끝 30%를 좁힘 → 0.6~1 칼끝 쪽부터 늘어남(OreView.timing). **타격(v0.30.0)**: 칠 수 있으면 화면 어디를 눌러도 한 번 침(소재를 누르면 그 표면 점, 아니면 소재 가운데). 표식이 새로 뜬 뒤 1초(StrikeGuide.bonusSeconds) 안에 0.07m 안을 누르면 남은 타격을 2회 줄임(ForgingController.bonusHits, 판정 = Core/BonusWindow, 누른 순간 기준). 닿는 순간의 소리·불꽃·떨림 = StrikeFeedback(보너스음 forge_bonus.wav = Tools/StrikeSfx/bonus_ring.py로 합성). 변형은 망치 접촉 프레임에서 0.06초.
 - **CoalBarrel = 담금질 통**: 안쪽 반지름 약 0.21m, 바닥 y 0.042. 자식 Touch·OilSurface(y 0.55)·OilRipple·QuenchSmoke + QuenchBarrel(quench_sizzle.wav). 위치 (1.80, 0, 0.08)(사용자 배치), 터치로 서는 자리 Forging/Stands/BarrelStand. **통·모루·진열대를 옮기면 Environment의 NavMeshSurface를 다시 굽고 Stand도 옮길 것**(안 하면 옛 자리가 보이지 않는 벽이 되고 새 통은 통과됨). 흐름: 마지막 타격 → ToQuench(열 유지) → 통 → 칼끝부터 담금 → 3초 냉각 → 꺼내 듦.
 - **광석**: Ore.glb(1,500 tri, 길이 0.19m). 타격마다 칼날 텍스처로 섞임(OreSurfaceBlend).
+- **2D 조수(v0.30.0, 임시)** = 루트 BlacksmithAssistant(AssistantWalker, 구역 가운데 (3.65,0,2.85)·±0.7m, +z = 방 안쪽) / Card / Picture(Quad, URP Lit 컷아웃). 네 방향 무작위 걷기 = Core/WalkPlan, 길은 NavMesh.Raycast로 확인. 판은 카메라 쪽으로 돌고, 프레임은 보는 쪽 기준으로 고름. 그림은 SourceArt 원본을 고친 뒤 `python Tools/CharacterFrames/walk_frames.py`로 다시 뽑음(키·발 위치 맞춤). 플레이어와 충돌 없음.
 
 ## 다음 할 일 (우선순위 순)
 - 추가 구현 뒤 WebGL 빌드(사용자 예정): 가열색·냉각 전환(v0.21.0), GLB 축소 효과(.data 전후)·모바일 웹 인벤토리 첫 표시 시간·실기기 터치·일시 정지 버튼 확인. HTTPS 호스팅 정보를 받으면 실제 배포. PH_PauseButton은 최종 이미지로 교체 필요.
-0. 재련 PC 조작 남은 플레이 검증: 3회 이상 칼날을 진열대에 놓아 완료 / 감상 중 일시 정지 / 세로 화면의 운반 자세(wristSide.x는 계산값) / 실기기 터치. WebGL 미검증 — 브라우저는 커서 잠금 중 Esc를 잠금 해제에 쓰므로 풀리면 일시 정지로 처리(DesktopControls.UpdateCursor), 빌드에서 확인할 것.
-2. 탭이 타격으로 안 세어지는 경우 실행마다 1~2회(미확인).
-   - ① 화로 불꽃 파티클이 캡처 화면 왼쪽 끝이라 안 보임 → 화로 앞쪽으로 당기기 ② 캡처 화면 전체가 오돌토돌(원인 미확인) → Game 뷰에서 확인.
-2. 화로 삽입 때 칼날 꼭짓점 16개가 화로 메시 안으로 판정됨(입구·바닥 실측 접촉 없음 → 열린 메시 판정 오차 가능, 미확정). 탭이 타격으로 안 세어지는 경우 실행마다 1~2회(미확인).
+0. 재련 PC 조작 남은 플레이 검증: 3회 이상 칼날을 진열대에 놓아 완료 / 감상 중 일시 정지 / 세로 화면의 운반 자세(wristSide.x는 계산값) / 실기기 터치. 보너스음은 사용자가 들어 보고 확정. TongsRig(226줄)·ForgingController(298줄)는 분리 후보. WebGL 미검증 — 브라우저는 커서 잠금 중 Esc를 잠금 해제에 쓰므로 풀리면 일시 정지로 처리(DesktopControls.UpdateCursor), 빌드에서 확인할 것.
+1. 화로 화면: ① 화로 불꽃 파티클이 캡처 화면 왼쪽 끝이라 안 보임 → 화로 앞쪽으로 당기기 ② 캡처 화면 전체가 오돌토돌(원인 미확인) → Game 뷰에서 확인.
+2. 화로 삽입 때 칼날 꼭짓점 16개가 화로 메시 안으로 판정됨(입구·바닥 실측 접촉 없음 → 열린 메시 판정 오차 가능, 미확정).
 3. RefinementScene 구도·조명·소품 위치는 사용자 확인 대기, 가공 기능은 기획 대기. Customize → Ok → Refinement 경로는 v0.17.2 Sword 구조 변경 후 미검증(타이틀 → 재련 기본 검 경로만 플레이로 확인).
 4. 미검증: UsdzImportBlocker / 부착 슬라이드(사용자 눈) / v0.2.0 Codex 변경 / 실기기 입력 / 가드가 있을 때 핸들 위치.
 6. 사용자 삭제 대기(MCP 삭제 차단): 빈 Data/Parts/BladeFits/BladeA_Fit.asset, Assets/Readme.asset·TutorialInfo. BladeB_Fit의 옛 GuardA 보석 항목은 무시됨.

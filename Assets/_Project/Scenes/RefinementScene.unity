@@ -355,7 +355,7 @@ Transform:
   m_GameObject: {fileID: 30571950}
   serializedVersion: 2
   m_LocalRotation: {x: 0.5, y: 0.5, z: 0.5, w: 0.5}
-  m_LocalPosition: {x: -0.4, y: 0.115, z: 0}
+  m_LocalPosition: {x: -0.40096655, y: 0.12450576, z: 0.000023360957}
   m_LocalScale: {x: 1.8181818, y: 1.8181818, z: 1.8181818}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -7369,14 +7369,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 751758958}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0, y: 0, z: -0.3902}
-  m_LocalScale: {x: 0.9999999, y: 1, z: 0.9999999}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -0.39020014}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 40345710}
   - {fileID: 870253004}
-  m_Father: {fileID: 837228363}
+  m_Father: {fileID: 1005527153}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &756462804
 GameObject:
@@ -7521,9 +7521,9 @@ MonoBehaviour:
   wideCarryPosition: {x: -0.24, y: 0.04, z: 0.82}
   wideCarryEuler: {x: -53.79, y: 19.9, z: -12.38}
   pressYaw: 30
-  pressPitch: 40
+  pressPitch: 25
   forgeAim: {x: 20, y: 5}
-  bladeCarryRoll: 90
+  bladeCarryRoll: -90
   bladeCarryPosition: {x: -0.3, y: -0.3, z: 0.55}
   bladeCarryEuler: {x: 0, y: 90, z: 0}
   moveSeconds: 0.6
@@ -7544,7 +7544,6 @@ Transform:
   - {fileID: 1962321590}
   - {fileID: 175528132}
   - {fileID: 288906540}
-  - {fileID: 751758959}
   m_Father: {fileID: 938783881}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &855950125
@@ -8608,6 +8607,7 @@ Transform:
   - {fileID: 29357714}
   - {fileID: 877400115}
   - {fileID: 1370979524}
+  - {fileID: 751758959}
   m_Father: {fileID: 837228363}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1005527154
@@ -8625,13 +8625,16 @@ MonoBehaviour:
   armA: {fileID: 29357714}
   armB: {fileID: 877400115}
   heldRoll: 90
-  minAngle: -10
-  openAngle: 28
-  openClearance: 0.01
+  openAngle: 9
+  openClearance: 0.005
   gripRadius: 0.138
   closedHalfGap: 0.0188
+  tipRadius: 0.19
   flip: 0
   degreesPerSecond: 160
+  handleGap: {x: 0.024, y: 0.044}
+  handleDistance: 0.39
+  reinBend: {x: 0.05, y: 0.3}
 --- !u!1001 &1033572527
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9386,12 +9389,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::GloveFingers
   backLocal: {x: 0, y: 1, z: 0}
   fingerCurl: {x: 80, y: 95, z: 65}
-  thumbCurl: {x: 35, y: 45, z: 50}
-  fingerRadius: 0.011
+  thumbCurl: {x: 0, y: 55, z: 75}
+  thumbOppose: {x: 54, y: 26}
+  thumbReady: {x: 35, y: 35}
+  fingerRadius: 0.016
+  thumbRadius: 0.021
   spreadClose: 0.8
-  thumbSwing: 50
   preCurl: 0.2
-  closeSeconds: 0.15
+  closeSeconds: 0.3
+  thumbDelay: 0.2
 --- !u!114 &1102215086
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9410,11 +9416,12 @@ MonoBehaviour:
   idleEuler: {x: 30, y: 180, z: -70}
   anchor: {fileID: 751758959}
   handleAxis: {x: 0, y: 0, z: 1}
-  elbow: {x: -0.4, y: -0.55, z: 0.05}
+  elbow: {x: -0.45, y: -0.6, z: 0.1}
   handleRadius: 0.012
-  palmGap: 0.015
-  fingerShift: -0.005
+  palmGap: 0.024
+  fingerShift: -0.017
   gripTilt: 12
+  maxWristBend: 55
   slide: 0
   reachSeconds: 0.35
   reachArc: 0.06
@@ -10738,13 +10745,14 @@ MonoBehaviour:
   idlePosition: {x: 0.085, y: -0.26, z: 0.3}
   idleEuler: {x: 30, y: 180, z: 70}
   anchor: {fileID: 30571951}
-  handleAxis: {x: 0.110077076, y: -0.08005606, z: 0.99069375}
+  handleAxis: {x: 0.03084632, y: 0.004720558, z: 0.99951303}
   elbow: {x: 0.45, y: -0.6, z: 0.1}
-  handleRadius: 0.025
-  palmGap: 0.015
-  fingerShift: -0.012
+  handleRadius: 0.029
+  palmGap: 0.027
+  fingerShift: -0.022
   gripTilt: 12
-  slide: 0
+  maxWristBend: 55
+  slide: 0.05
   reachSeconds: 0.35
   reachArc: 0.06
 --- !u!114 &1450997183
@@ -10761,12 +10769,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::GloveFingers
   backLocal: {x: 0, y: 1, z: 0}
   fingerCurl: {x: 80, y: 95, z: 65}
-  thumbCurl: {x: 35, y: 45, z: 50}
-  fingerRadius: 0.011
+  thumbCurl: {x: 0, y: 55, z: 75}
+  thumbOppose: {x: 54, y: 26}
+  thumbReady: {x: 35, y: 35}
+  fingerRadius: 0.016
+  thumbRadius: 0.021
   spreadClose: 0.8
-  thumbSwing: 50
   preCurl: 0.2
-  closeSeconds: 0.15
+  closeSeconds: 0.3
+  thumbDelay: 0.2
 --- !u!1001 &1505295237
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13407,9 +13418,9 @@ MonoBehaviour:
   face: {fileID: 409555409}
   touch: {fileID: 1158966026}
   viewer: {fileID: 1327036953}
-  carryPosition: {x: 0.2, y: -0.284, z: 0.324}
+  carryPosition: {x: 0.20175736, y: -0.32316157, z: 0.2929632}
   carryEuler: {x: 326.62982, y: 187.10251, z: 77.23629}
-  wideCarryPosition: {x: 0.185, y: -0.093, z: 0.71}
+  wideCarryPosition: {x: 0.19505924, y: -0.13334472, z: 0.682231}
   wideCarryEuler: {x: 331.2, y: 185.2, z: 69.1}
   handleYaw: -45
   hand: {fileID: 30571951}

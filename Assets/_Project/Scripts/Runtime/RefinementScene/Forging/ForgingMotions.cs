@@ -125,7 +125,6 @@ public class ForgingMotions : MonoBehaviour
     {
         if (hand) yield return hand.Grab();
         yield return carry();
-        if (hand) hand.LockToolGrip();
     }
 
     static IEnumerator PutDown(HandReach hand, Func<IEnumerator> putDown)

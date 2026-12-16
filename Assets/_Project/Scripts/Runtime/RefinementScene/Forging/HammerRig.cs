@@ -61,8 +61,9 @@ public class HammerRig : MonoBehaviour
     Pose _rest, _from, _contact;
     Vector3 _wrist, _handle, _axis, _shakeAxis;
     float _blend = 1f;
-    float _fromViewWeight;
-    public float ViewWeight { get; private set; }
+    float _fromLift;
+    /// <summary>작업대에 놓임(0) → 손에 들림(1). 들거나 내려놓는 동안만 변한다.</summary>
+    public float Lift { get; private set; }
 
     public Collider Touch => touch;
 
@@ -136,7 +137,7 @@ public class HammerRig : MonoBehaviour
 
     IEnumerator Blend(Mode mode)
     {
-        _fromViewWeight = ViewWeight;
+        _fromLift = Lift;
         _from = new Pose(transform.position, transform.rotation);
         _mode = mode;
         _blend = 0f;
@@ -153,14 +154,24 @@ public class HammerRig : MonoBehaviour
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);
             to = Lerp(_from, to, _blend * _blend * (3f - 2f * _blend));
         }
-        ViewWeight = Mathf.SmoothStep(_fromViewWeight, _mode == Mode.Carry ? 1f : 0f, _blend);
+        Lift = Mathf.SmoothStep(_fromLift, _mode == Mode.Rest ? 0f : 1f, _blend);
         Put(to);
+    }
+
+    /// <summary>들고 있는 자세(카메라 기준).</summary>
+    public Pose CarryLocal
+    {
+        get
+        {
+            bool wide = Screen.width > Screen.height;
+            return new Pose(wide ? wideCarryPosition : carryPosition, Quaternion.Euler(wide ? wideCarryEuler : carryEuler));
+        }
     }
 
     Pose CarryPose()
     {
-        bool wide = Screen.width > Screen.height;
-        return new Pose(viewer.TransformPoint(wide ? wideCarryPosition : carryPosition), viewer.rotation * Quaternion.Euler(wide ? wideCarryEuler : carryEuler));
+        var local = CarryLocal;
+        return new Pose(viewer.TransformPoint(local.position), viewer.rotation * local.rotation);
     }
 
     /// <summary>타격면이 아래를 보고 contact에 닿은 자세와, 그 자세를 휘두를 손목·축을 정한다.</summary>

@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>한 손(장갑 루트). 빈손 = 카메라 기준 아래쪽 자세(편 손).
 /// Grab: 도구 손잡이 점(anchor = 기존 PH_HandL·PH_HandR)의 파지 자세로 편 손을 뻗고, 닿으면 손가락을 손잡이 굵기에 맞춰 오므린 뒤 도구를 따라간다.
 /// Release: 손가락을 펴고 빈손 자세로 돌아온다. 도구 리그(실행 순서 100)가 움직인 뒤 자세를 정한다.
-/// 집게는 손목이 위로, 손등이 바깥으로 향하게 쥔다. 망치는 운반 자세에서 그립을 고정한다.</summary>
+/// 집게·망치는 쥐는 각도를 도구 기준으로 정해 두어 쥔 뒤 손이 손잡이 위에서 돌지 않고, 팔뚝(소매)만 팔꿈치 쪽으로 꺾인다.</summary>
 [DefaultExecutionOrder(200)]
 public class HandReach : MonoBehaviour
 {
@@ -34,6 +34,8 @@ public class HandReach : MonoBehaviour
     [SerializeField] float fingerShift = 0.03f;
     [Tooltip("도구 손잡이가 손바닥을 비스듬히 지나는 각도(도). 클수록 손목이 손잡이 뒤쪽으로 내려와 덜 꺾인다")]
     [SerializeField, Range(0f, 60f)] float gripTilt;
+    [Tooltip("도구를 쥔 동안 소매가 팔꿈치 쪽으로 꺾이는 최대 각도(도). 손은 손잡이에 그대로 있다")]
+    [SerializeField, Range(0f, 80f)] float maxWristBend = 55f;
     [Tooltip("손잡이를 따라 손을 옮기는 거리(m, 엄지 쪽 +)")]
     [SerializeField] float slide;
 
@@ -45,13 +47,17 @@ public class HandReach : MonoBehaviour
     Mode _mode;
     Transform _anchor;   // 지금 쥔 손잡이(도구 또는 재료)
     HammerRig _hammer;
-    Quaternion? _toolGrip;
+    TongsJaw _jaw;
+    Quaternion _toolGrip, _restGrip;   // 손잡이 점 기준 손 회전: 든 뒤, 작업대에 놓였을 때
     Quaternion _portraitOrePose;
     bool _holdingOre;
     Vector3 _axis;
     float _radius;
     Pose _from;
-    float _blend = 1f;
+    float _blend = 1f, _bend, _bendFrom;   // 손목 꺾임 정도(0 = 편 손목)
+    WristJoint _wrist;
+
+    void Start() => _wrist = new WristJoint(transform, -fingers.FingerLocal);   // GloveFingers.Awake 뒤
 
     void Awake()
     {
@@ -75,31 +81,36 @@ public class HandReach : MonoBehaviour
     public IEnumerator Grab(Transform grip, Vector3 axis, float radius, bool compactOre = false)
     {
         _anchor = grip;
-        _toolGrip = null;
         _holdingOre = compactOre;
-        if (grip.GetComponentInParent<TongsRig>())
-        {
-            // 집게의 로컬 위·왼쪽을 기준으로 잡아, 작업 위치가 달라져도 손바닥이 안으로 향하게 한다.
-            _toolGrip = GripRotation(axis.normalized, Vector3.up);
-        }
+        // 집게는 두 손잡이가 늘어선 방향(모델 로컬 x)을 손목 쪽으로 고정한다. 손잡이 점이 모델과 함께 돌아 쥔 뒤에는 손이 손잡이 위에서 돌지 않는다.
+        _jaw = grip.GetComponentInParent<TongsJaw>();
+        if (_jaw) _toolGrip = GripRotation(axis.normalized, Vector3.right);
         _hammer = grip.GetComponentInParent<HammerRig>();
+        if (_hammer) SetHammerGrip(axis.normalized);
         _axis = axis;
         _radius = radius;
-        fingers.Ready(grip == anchor);
+        fingers.Ready();
         yield return Blend(Mode.Held);
         var gripAxis = _holdingOre ? transform.rotation * fingers.ThumbLocal : _anchor.rotation * _axis;
-        if (grip == anchor)
-            fingers.GripTool(grip.GetComponentInParent<TongsRig>()?.GetComponentInChildren<TongsJaw>());
-        else
-            fingers.Grip(_anchor.position, gripAxis, _radius);
+        if (_jaw)
+        {
+            var side = _anchor.rotation * Vector3.left;   // 손목 쪽 막대 → 손가락 쪽 막대
+            fingers.Grip(GripPoint() - side * (_jaw.ClosedHandleGap * 0.5f), gripAxis, _radius, side, _jaw.HandleGap);
+        }
+        else fingers.Grip(_anchor.position, gripAxis, _radius);
         while (fingers.Moving) yield return null;
     }
 
-    // 작업 중 손잡이와 팔꿈치 방향이 겹쳐도 손목이 뒤집히지 않도록 도구 기준으로 고정한다.
-    public void LockToolGrip()
+    /// <summary>망치를 쥐는 손 회전을 미리 정한다: 든 뒤 = 드는 자세에서 손목이 팔꿈치 쪽, 작업대 = 손목이 위. 누워 있던 망치는 드는 동안 손안에서 돌아 세워지고, 든 뒤에는 고정된다.</summary>
+    void SetHammerGrip(Vector3 axis)
     {
-        if (_toolGrip.HasValue) return;
-        _toolGrip = Quaternion.Inverse(_anchor.rotation) * transform.rotation;
+        var rig = _hammer.transform;
+        var carry = _hammer.CarryLocal;
+        var held = carry.rotation * Quaternion.Inverse(rig.rotation) * _anchor.rotation;
+        var position = carry.position + carry.rotation * Quaternion.Inverse(rig.rotation) * (_anchor.position - rig.position);
+        _toolGrip = Quaternion.Inverse(held) * GripRotation(held * axis, Vector3.ProjectOnPlane(elbow - position, held * axis));
+        var resting = _anchor.rotation * axis;
+        _restGrip = Quaternion.Inverse(_anchor.rotation) * GripRotation(resting, Vector3.ProjectOnPlane(Vector3.up, resting));
     }
 
     /// <summary>손가락을 펴서 놓고 빈손 자세로 돌아온다.</summary>
@@ -115,6 +126,7 @@ public class HandReach : MonoBehaviour
     {
         _from = new Pose(transform.position, transform.rotation);
         _mode = mode;
+        _bendFrom = _bend;
         _blend = 0f;
         while (_blend < 1f) yield return null;
     }
@@ -139,26 +151,33 @@ public class HandReach : MonoBehaviour
             to.position = position;
         }
         transform.SetPositionAndRotation(to.position, to.rotation);
+        _bend = Mathf.SmoothStep(_bendFrom, _mode == Mode.Held && _anchor == anchor ? 1f : 0f, _blend);
+        _wrist.Aim(Elbow, maxWristBend, _bend);
+        if (_jaw && _mode == Mode.Held) fingers.SetGap(_jaw.HandleGap);
     }
+
+    /// <summary>손바닥에 댈 손잡이 점. 집게가 벌어지면 손목 쪽 손잡이를 따라가, 손가락만 펴지고 손바닥은 붙어 있다.</summary>
+    Vector3 GripPoint() => _jaw ? _anchor.position + _anchor.rotation * Vector3.right * ((_jaw.HandleGap - _jaw.ClosedHandleGap) * 0.5f) : _anchor.position;
 
     /// <summary>손잡이를 쥔 장갑 루트 자세(월드). 엄지 = 손잡이 축, 손목(손가락 반대쪽) = 팔꿈치 쪽.</summary>
     Pose GripPose()
     {
         var axis = (_anchor.rotation * _axis).normalized;
         var rot = _holdingOre ? viewer.rotation * (Screen.width > Screen.height ? _wideIdle.rotation : _portraitOrePose)
-            : _toolGrip.HasValue ? _anchor.rotation * _toolGrip.Value : AlignGrip(axis);
+            : _jaw ? _anchor.rotation * _toolGrip
+            : _hammer ? _anchor.rotation * Quaternion.Slerp(_restGrip, _toolGrip, _hammer.Lift) : AlignGrip(axis);
         var back = rot * fingers.BackLocal;
         var palm = rot * Vector3.Scale(fingers.PalmLocal + fingers.FingerLocal * fingerShift, transform.lossyScale);
-        return new Pose(_anchor.position + axis * slide + back * (_radius + palmGap) - palm, rot);
+        return new Pose(GripPoint() + axis * slide + back * (_radius + palmGap) - palm, rot);
     }
 
+    /// <summary>같은 쪽 팔꿈치(월드). 고개를 숙여도 몸 기준으로 그대로다.</summary>
+    Vector3 Elbow => viewer.position + Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) * elbow;
+
+    /// <summary>맨손으로 든 긴 재료: 손목이 팔꿈치를 향하게 손잡이 축 둘레로 맞춘다.</summary>
     Quaternion AlignGrip(Vector3 axis)
     {
-        // 카메라를 따라가는 도구와 같은 비율로 팔꿈치를 기울여 손잡이 위에서 손이 돌지 않게 한다.
-        float viewWeight = _hammer ? _hammer.ViewWeight : 0f;
-        var heading = Quaternion.Euler(0f, viewer.eulerAngles.y, 0f);
-        var basis = Quaternion.Slerp(heading, viewer.rotation, viewWeight);
-        var wrist = Vector3.ProjectOnPlane(viewer.position + basis * elbow - _anchor.position, axis);
+        var wrist = Vector3.ProjectOnPlane(Elbow - _anchor.position, axis);
         if (wrist.sqrMagnitude < 1e-6f) wrist = Vector3.ProjectOnPlane(-viewer.up, axis);
         return GripRotation(axis, wrist);
     }

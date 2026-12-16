@@ -2,7 +2,7 @@
 
 사용: blender -b --factory-startup --python Tools/BlenderEdit/rig_glove.py -- in.glb out.glb [L|R] [pose_test.glb]
 - 입력 손 좌표(블렌더): 손목 = 원점, 손가락 = +Y, 손등 = +Z. L은 엄지 +X, R은 엄지 -X(L의 대칭).
-- 뼈: hand(손목) + thumb/index/middle/ring/pinky 각 1~3마디 + 끝점 *_tip(변형 없음, 손끝 위치용).
+- 뼈: hand(손목) + cuff(소매, 손목에서 꺾임) + thumb/index/middle/ring/pinky 각 1~3마디 + 끝점 *_tip(변형 없음, 손끝 위치용).
 - 손가락은 위에서부터 메시 연결 성분이 갈라지는 높이로 찾고(용접 후), 가중치는 손가락 축을 따라 관절마다 선형으로 섞는다.
 - pose_test.glb를 주면 손가락을 굽힌 정적 복사본을 내보낸다 → Tools/ModelInspect/inspect_glb.py로 렌더해 가중치 확인.
 """
@@ -98,6 +98,7 @@ bpy.context.view_layer.objects.active = rig; rig.select_set(True)
 bpy.ops.object.mode_set(mode='EDIT')
 eb = arm.edit_bones
 hand = eb.new('hand'); hand.head = (0, 0, 0); hand.tail = (0, 0.06, 0); hand.align_roll(N)
+cuff = eb.new('cuff'); cuff.head = (0, 0, 0); cuff.tail = (0, -0.06, 0); cuff.parent = hand; cuff.align_roll(N)   # 팔뚝(소매): 손은 손잡이에 둔 채 손목에서 꺾임
 for n, ch in chains.items():
     parent = hand
     for k in range(3):
@@ -123,8 +124,15 @@ for i, p in enumerate(P):
             if s > -ch['hw'][0] and perp < ch['lane'] and (best is None or perp < best[0]): best = (perp, m)
         n = best[1] if best else None
     if n is None: W.append({'hand': 1.0}); continue
-    ch = chains[n]; w = chain_weights(ch, (p - ch['O']).dot(ch['d']))
+    ch = chains[n]; s = (p - ch['O']).dot(ch['d']); w = chain_weights(ch, s)
+    if n == 'thumb' and s < ch['js'][2]:   # 엄지 영역에 딸려 온 손바닥 가장자리(축에서 26~34mm 밖)는 손목 뼈에 맡겨, 엄지를 맞세워도 손바닥 안으로 끌려가지 않게
+        keep = min(1.0, max(0.0, (0.034 - (p - ch['O'] - ch['d'] * s).length) / 0.008))
+        w = [1 - keep * (1 - w[0])] + [keep * x for x in w[1:]]
     W.append({'hand': w[0], n + '1': w[1], n + '2': w[2], n + '3': w[3]})
+
+for w, p in zip(W, P):   # 손목(원점) 앞뒤 2.5cm에 걸쳐 손 → 소매로 넘김
+    c = min(1.0, max(0.0, 0.5 - p.y / 0.05))
+    if c > 0 and w.get('hand'): w['cuff'] = w['hand'] * c; w['hand'] *= 1 - c
 
 groups = {b.name: ob.vertex_groups.new(name=b.name) for b in arm.bones if b.use_deform}
 for v in ob.data.vertices:

@@ -44,7 +44,7 @@ public class TongsRig : MonoBehaviour
     bool _inForge;         // Follow: 화로용으로 눕힌 각도
     bool _attached;        // Follow: 이미 잡고 있던 원석(옮기는 동안 집게 끝을 붙인 채 돌기만)
     Pose _from, _rest;
-    float _blend = 1f, _gripped = -1f;
+    float _blend = 1f, _gripped = -1f, _biteRoll;
 
     public Collider Touch => touch;
     /// <summary>손에 들려 있음(작업대에 놓이지 않음).</summary>
@@ -69,7 +69,11 @@ public class TongsRig : MonoBehaviour
         _inForge = inForge;
         _attached = ore == _ore;
         _ore = ore;
-        if (jaw) { jaw.SetHeld(true); if (!_attached) { jaw.Open(ore.HoldThickness); _gripped = -1f; } }   // 물기 직전에 두께만큼만 벌림
+        if (jaw)
+        {
+            jaw.SetHeld(true);
+            if (!_attached) { Bite(ore.HoldThickness); jaw.Open(ore.HoldThickness); _gripped = -1f; _biteRoll = -45f; }   // 물기 직전에 두께만큼만 벌림
+        }
         return Blend(Mode.Follow);
     }
 
@@ -112,9 +116,10 @@ public class TongsRig : MonoBehaviour
         if (jaw && _ore && (_attached || _mode == Mode.Carry) && _ore.HoldThickness != _gripped)   // 닿으면 닫고, 두드려 얇아지면 따라 조임
         {
             _gripped = _ore.HoldThickness;
+            Bite(_gripped);
             jaw.Grip(_gripped);
         }
-        if (jaw && _ore && (_attached || _mode == Mode.Carry)) jaw.SetRollOffset(BiteRoll());
+        if (jaw && _ore) jaw.SetRollOffset(_biteRoll = BiteRoll());
         if (_mode != Mode.Carry || !_ore) return;
         var carried = _ore.IsFinished ? grip.rotation * Quaternion.AngleAxis(bladeCarryRoll, Vector3.forward) : grip.rotation;   // 칼날은 날이 위
         _ore.transform.rotation = Quaternion.Slerp(_oreFrom, carried, s);
@@ -154,13 +159,16 @@ public class TongsRig : MonoBehaviour
         return new Pose(point - rot * GripOffset, rot);
     }
 
-    /// <summary>소재 두께 방향(로컬 y)이 집게 위쪽에서 길이 축으로 돌아간 각도(도, -90~90: 턱은 위아래 어느 쪽으로 물어도 같음).</summary>
+    /// <summary>무는 자리(grip)를 소재 두께에 맞는 턱 안쪽으로 옮긴다.</summary>
+    void Bite(float thickness) => grip.localPosition = Vector3.forward * jaw.BiteDistance(thickness);
+
+    /// <summary>소재 두께 방향(로컬 y)이 집게 위쪽에서 길이 축으로 돌아간 각도(도). 턱은 180도 돌려 물어도 같으므로 지금 각도에 가장 가까운 쪽을 골라 손이 뒤집히지 않게 한다.
+    /// 처음 물 때 기준은 -45(손등이 위·바깥을 보는 범위의 가운데).</summary>
     float BiteRoll()
     {
         var axis = grip.forward;
         float a = Vector3.SignedAngle(Vector3.ProjectOnPlane(transform.up, axis), Vector3.ProjectOnPlane(_ore.transform.up, axis), axis);
-        a = Mathf.Repeat(a + 90f, 180f) - 90f;
-        return Mathf.Round(a);   // 매 프레임 미세 변화로 턱이 계속 깨어나지 않게
+        return Mathf.Round(a + 180f * Mathf.Round((_biteRoll - a) / 180f));   // 매 프레임 미세 변화로 턱이 계속 깨어나지 않게
     }
 
     Vector3 GripOffset => Vector3.Scale(grip.localPosition, transform.lossyScale);

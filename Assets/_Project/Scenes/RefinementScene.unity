@@ -10748,11 +10748,11 @@ MonoBehaviour:
   handleAxis: {x: 0.03084632, y: 0.004720558, z: 0.99951303}
   elbow: {x: 0.45, y: -0.6, z: 0.1}
   handleRadius: 0.029
-  palmGap: 0.027
+  palmGap: 0.018
   fingerShift: -0.022
   gripTilt: 12
   maxWristBend: 55
-  slide: 0.05
+  slide: 0.072
   reachSeconds: 0.35
   reachArc: 0.06
 --- !u!114 &1450997183
@@ -10769,11 +10769,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::GloveFingers
   backLocal: {x: 0, y: 1, z: 0}
   fingerCurl: {x: 80, y: 95, z: 65}
-  thumbCurl: {x: 0, y: 55, z: 75}
-  thumbOppose: {x: 54, y: 26}
+  thumbCurl: {x: 0, y: 65, z: 75}
+  thumbOppose: {x: 75, y: 30}
   thumbReady: {x: 35, y: 35}
   fingerRadius: 0.016
-  thumbRadius: 0.021
+  thumbRadius: 0.017
   spreadClose: 0.8
   preCurl: 0.2
   closeSeconds: 0.3
@@ -13418,9 +13418,9 @@ MonoBehaviour:
   face: {fileID: 409555409}
   touch: {fileID: 1158966026}
   viewer: {fileID: 1327036953}
-  carryPosition: {x: 0.20175736, y: -0.32316157, z: 0.2929632}
+  carryPosition: {x: 0.20446339, y: -0.34125412, z: 0.28074285}
   carryEuler: {x: 326.62982, y: 187.10251, z: 77.23629}
-  wideCarryPosition: {x: 0.19505924, y: -0.13334472, z: 0.682231}
+  wideCarryPosition: {x: 0.20134075, y: -0.15160842, z: 0.6716963}
   wideCarryEuler: {x: 331.2, y: 185.2, z: 69.1}
   handleYaw: -45
   hand: {fileID: 30571951}

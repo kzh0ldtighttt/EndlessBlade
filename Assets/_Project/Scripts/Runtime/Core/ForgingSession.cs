@@ -108,6 +108,19 @@ public sealed class ForgingSession
         _pending = ForgeTarget.None;
     }
 
+    /// <summary>동작 사이에 원석을 모루·화로에서 집어 감. 타격 수·사이클은 그대로이고 다시 모루에 올리거나(가열 중이었으면 화로에) 넣어야 한다.</summary>
+    public void Lift()
+    {
+        if (Busy) return;
+        OreOnAnvil = false;
+        if (Step == ForgeStep.Strike) Step = ForgeStep.ToAnvil;
+        else if (Step == ForgeStep.Heating)
+        {
+            Step = IsShaped ? ForgeStep.NextCycle : ForgeStep.ToForge;
+            _cooling = !IsShaped;
+        }
+    }
+
     /// <summary>망치가 원석에 닿은 순간. 타격 동작 하나에 한 번만 집계되고, 목표에 닿으면 담금질 대기(열 유지)로.</summary>
     public bool RegisterHit()
     {

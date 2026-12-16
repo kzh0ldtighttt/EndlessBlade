@@ -54,6 +54,25 @@ public class ForgingSessionTests
         Assert.IsFalse(s.TryBegin(ForgeTarget.Tongs), "움직이는 중 같은 대상 다시 눌러도 무시");
     }
 
+    [Test]
+    public void LiftFromAnvilOrForge_KeepsProgress_AndAsksToPlaceAgain()
+    {
+        var s = ReadyToStrike();
+        for (int i = 0; i < 3; i++) { s.TryBegin(ForgeTarget.Ore); s.RegisterHit(); s.Finish(); }
+        s.Lift();
+        Assert.IsFalse(s.OreOnAnvil);
+        Assert.AreEqual(3, s.Hits);
+        Assert.AreEqual(ForgeTarget.Anvil, s.Next, "다시 모루에 올려야 타격");
+        Do(s, ForgeTarget.Anvil);
+        Assert.AreEqual(ForgeTarget.Ore, s.Next);
+        s.Tick(46f);
+        Do(s, ForgeTarget.Forge);
+        s.Tick(0.1f);
+        s.Lift();
+        Assert.AreEqual(ForgeTarget.Forge, s.Next, "가열 중에 꺼내면 다시 화로로");
+        Assert.AreEqual(3, s.Hits);
+    }
+
     static void Shape(ForgingSession s)
     {
         for (int i = 0; i < s.TargetHits; i++) { s.TryBegin(ForgeTarget.Ore); s.RegisterHit(); s.Finish(); }

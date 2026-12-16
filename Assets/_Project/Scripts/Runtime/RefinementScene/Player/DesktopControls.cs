@@ -1,0 +1,113 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상. 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// 일시 정지를 풀면 직전 모드로 그대로 이어진다. 모바일에서는 꺼져 ForgingController의 터치 흐름이 그대로 쓰인다.</summary>
+[DefaultExecutionOrder(-50)]
+public class DesktopControls : MonoBehaviour
+{
+    enum Scheme { Auto, Desktop, Touch }
+
+    [Tooltip("Auto = 모바일 기기(모바일 브라우저 포함)면 터치, 아니면 PC 조작")]
+    [SerializeField] Scheme scheme = Scheme.Auto;
+    [SerializeField] ForgingController forging;
+    [SerializeField] PlayerRig player;
+    [SerializeField] WorkMode work;
+    [SerializeField] AimSelector aim;
+    [SerializeField] InspectView inspect;
+    [SerializeField] InteractionHud hud;
+    [Tooltip("마우스 1픽셀에 도는 각도(도)")]
+    [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
+
+    bool _leaving, _locked, _inspecting;
+
+    void Awake()
+    {
+        bool desktop = scheme == Scheme.Desktop || (scheme == Scheme.Auto && !Application.isMobilePlatform);
+        hud.gameObject.SetActive(desktop);
+        enabled = desktop;
+        if (desktop) forging.TouchInput = forging.Engaged = false;
+    }
+
+    void OnDisable() => Cursor.lockState = CursorLockMode.None;
+
+    void Update()
+    {
+        var keyboard = Keyboard.current;
+        var mouse = Mouse.current;
+        bool relocked = UpdateCursor();
+        if (keyboard == null || mouse == null || GamePause.BlocksInput) return;
+        bool use = keyboard.eKey.wasPressedThisFrame;
+        if (_inspecting) { Inspect(mouse); return; }
+        if (work.Working) { Work(mouse, use); return; }
+        _leaving = false;
+        if (work.Busy) { hud.Clear(); return; }
+        Roam(keyboard, mouse, use, relocked);
+    }
+
+    void Roam(Keyboard keyboard, Mouse mouse, bool use, bool relocked)
+    {
+        if (!relocked) player.Turn(mouse.delta.ReadValue() * degreesPerPixel);   // 커서를 잠근 프레임의 튐은 버림
+        player.Move(new Vector2(Axis(keyboard.dKey, keyboard.aKey), Axis(keyboard.wKey, keyboard.sKey)));
+        float wheel = Notches(mouse);
+        var item = work.HeldItem;
+        if (wheel != 0f && item)
+        {
+            _inspecting = true;
+            hud.Clear();
+            work.Freeze(true);
+            inspect.Begin(item);
+            inspect.Rotate(wheel);
+            return;
+        }
+        var action = AimRules.Decide(aim.Find(out var station), work.Hands, work.OreHot);
+        hud.ShowAim(action, action == AimAction.Use ? station : null);
+        if (!use || action == AimAction.None) return;
+        if (action == AimAction.Use) work.Enter(station);
+        else work.PickUp(action);
+    }
+
+    void Work(Mouse mouse, bool use)
+    {
+        _leaving |= use;   // 동작 중에 누르면 끝난 뒤 종료
+        hud.ShowWork(!work.Busy);
+        if (work.Busy) return;
+        if (_leaving) work.Leave();
+        else if (mouse.leftButton.wasPressedThisFrame) work.Press(mouse.position.ReadValue());
+    }
+
+    void Inspect(Mouse mouse)
+    {
+        if (!inspect.Active) { _inspecting = false; work.Freeze(false); return; }
+        if (mouse.middleButton.wasPressedThisFrame) inspect.End();
+        else inspect.Rotate(Notches(mouse));
+    }
+
+    /// <summary>작업 모드·일시 정지에서는 커서를 풀고, 그 밖에는 화면 중앙에 잠근다. 이번 프레임에 잠갔으면 true.</summary>
+    bool UpdateCursor()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // 브라우저는 커서 잠금 중의 Esc를 잠금 해제에만 쓰고 게임에 안 보낼 수 있어, 풀린 것을 일시 정지로 본다
+        if (_locked && _wasLocked && Cursor.lockState != CursorLockMode.Locked && !GamePause.BlocksInput) GamePause.Request();
+        _wasLocked = Cursor.lockState == CursorLockMode.Locked;
+#endif
+        bool locked = !GamePause.IsPaused && !work.Working;
+        if (locked == _locked) return false;
+        _locked = locked;
+        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+        return locked;
+    }
+#if UNITY_WEBGL && !UNITY_EDITOR
+    bool _wasLocked;
+#endif
+
+    static float Axis(UnityEngine.InputSystem.Controls.KeyControl plus, UnityEngine.InputSystem.Controls.KeyControl minus)
+        => (plus.isPressed ? 1f : 0f) - (minus.isPressed ? 1f : 0f);
+
+    /// <summary>휠 칸 수. 기기에 따라 한 칸이 1이나 120으로 들어온다.</summary>
+    static float Notches(Mouse mouse)
+    {
+        float y = mouse.scroll.ReadValue().y;
+        return Mathf.Abs(y) >= 60f ? y / 120f : y;
+    }
+}

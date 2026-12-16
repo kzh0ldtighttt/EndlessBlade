@@ -11,6 +11,8 @@ public class PlayerRig : MonoBehaviour
 
     [SerializeField] Transform head;
     [SerializeField, Min(0.1f)] float walkSpeed = 1.6f;
+    [Tooltip("WASD 자유 이동 속도(m/초)")]
+    [SerializeField, Min(0.1f)] float freeSpeed = 2.2f;
     [Tooltip("화면 높이만큼 드래그했을 때 도는 각도(도)")]
     [SerializeField] float lookDegrees = 150f;
     [Tooltip("위아래 시점 한계(도, 아래가 +)")]
@@ -39,14 +41,26 @@ public class PlayerRig : MonoBehaviour
     }
 
     /// <summary>드래그로 시점을 돌린다(걷는 중에도). 자동 바라보기는 해제.</summary>
-    public void Look(Vector2 deltaPixels)
+    public void Look(Vector2 deltaPixels) => Turn(deltaPixels * (lookDegrees / Mathf.Max(1, Screen.height)));
+
+    /// <summary>시점을 각도(도: x 오른쪽, y 위)만큼 바로 돌린다.</summary>
+    public void Turn(Vector2 degrees)
     {
         _focusing = false;
         _turnWhileWalking = false;
-        float k = lookDegrees / Mathf.Max(1, Screen.height);
-        _yaw += deltaPixels.x * k;
-        _pitch = Mathf.Clamp(_pitch - deltaPixels.y * k, pitchLimits.x, pitchLimits.y);
+        _yaw += degrees.x;
+        _pitch = Mathf.Clamp(_pitch - degrees.y, pitchLimits.x, pitchLimits.y);
         Apply();
+    }
+
+    /// <summary>자유 이동(x 오른쪽, y 앞). 몸은 좌우로만 돌아 있어 위아래를 봐도 바닥과 평행하게 움직이고, NavMesh 밖으로는 가장자리를 따라 미끄러진다.</summary>
+    public void Move(Vector2 input)
+    {
+        if (input == Vector2.zero) return;
+        At = null;
+        var to = transform.position + transform.rotation * Vector3.ClampMagnitude(new Vector3(input.x, 0f, input.y), 1f) * (freeSpeed * Time.deltaTime);
+        if (!NavMesh.SamplePosition(to, out var hit, 0.5f, NavMesh.AllAreas)) return;
+        transform.position = new Vector3(hit.position.x, transform.position.y, hit.position.z);
     }
 
     /// <summary>point 쪽으로 시선만 부드럽게 돌린다. 다음 Focus나 드래그 전까지 그 점을 계속 바라본다.</summary>

@@ -19,6 +19,9 @@ public class GamePause : MonoBehaviour
     public static bool BlocksInput => _active != null && (_active._paused || _active._waitRelease);
     public static bool IsPaused => _active != null && _active._paused;
 
+    /// <summary>Esc를 직접 받지 못하는 곳(브라우저의 커서 잠금 해제)에서 일시 정지를 요청한다.</summary>
+    public static void Request() { if (_active != null && !SceneTransition.Active) _active.Pause(); }
+
     void Awake()
     {
         if (_active != null && _active != this) { Destroy(gameObject); return; }
@@ -72,7 +75,7 @@ public class GamePause : MonoBehaviour
             foreach (var t in touches.touches)
                 if (t.press.wasPressedThisFrame && OnButton(t.position.ReadValue())) return true;
         var mouse = Mouse.current;
-        return mouse != null && mouse.leftButton.wasPressedThisFrame && OnButton(mouse.position.ReadValue());
+        return mouse != null && Cursor.lockState != CursorLockMode.Locked && mouse.leftButton.wasPressedThisFrame && OnButton(mouse.position.ReadValue());
     }
 
     bool OnButton(Vector2 screenPos) =>

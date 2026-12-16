@@ -49,7 +49,7 @@ public class TouchRipple : MonoBehaviour
             }
         // 터치 노트북처럼 같은 누름이 마우스로도 들어오는 기기에서 링이 두 번 뜨지 않게
         var mouse = Mouse.current;
-        if (!touched && mouse != null && mouse.leftButton.wasPressedThisFrame) Spawn(mouse.position.ReadValue());
+        if (!touched && mouse != null && Cursor.lockState != CursorLockMode.Locked && mouse.leftButton.wasPressedThisFrame) Spawn(mouse.position.ReadValue());
 
         for (int i = 0; i < _rings.Length; i++)
         {

@@ -203,6 +203,9 @@ GameObject:
   m_Component:
   - component: {fileID: 12358285}
   - component: {fileID: 12358284}
+  - component: {fileID: 12358288}
+  - component: {fileID: 12358287}
+  - component: {fileID: 12358286}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -224,6 +227,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::PlayerRig
   head: {fileID: 1327036953}
   walkSpeed: 1.6
+  freeSpeed: 2.2
   lookDegrees: 150
   pitchLimits: {x: -25, y: 75}
   focusSeconds: 0.45
@@ -244,6 +248,67 @@ Transform:
   - {fileID: 1327036953}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &12358286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 12358283}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c0bc4135db78b446b853c639a32df18, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::DesktopControls
+  scheme: 0
+  forging: {fileID: 938783879}
+  player: {fileID: 12358284}
+  work: {fileID: 938783883}
+  aim: {fileID: 12358288}
+  inspect: {fileID: 12358287}
+  hud: {fileID: 1253651777}
+  degreesPerPixel: 0.1
+--- !u!114 &12358287
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 12358283}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f379a407f5d07e4dbb8974541b6f077, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::InspectView
+  view: {fileID: 1327036952}
+  rig: {fileID: 1867330089}
+  layer: 9
+  enlarge: 1.4
+  fill: 0.85
+  tilt: 20
+  degreesPerNotch: 20
+  spinSmoothing: 14
+  moveSeconds: 0.25
+--- !u!114 &12358288
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 12358283}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1591d8865fd8e434da9c93c5a060f418, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::AimSelector
+  view: {fileID: 1327036952}
+  work: {fileID: 938783883}
+  stations:
+  - {fileID: 1364191512}
+  - {fileID: 1086203621}
+  - {fileID: 1376984580}
+  - {fileID: 1780512786}
+  reach: 2
 --- !u!4 &29357714 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -3647060456777337551, guid: c4616090a5bc8ed4e9179f4ce0da9d66, type: 3}
@@ -7837,7 +7902,7 @@ Transform:
   m_GameObject: {fileID: 926850021}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 0.6087614, z: -0, w: 0.7933533}
-  m_LocalPosition: {x: 1.1, y: 0.673, z: 1.72}
+  m_LocalPosition: {x: 1.18, y: 0.673, z: 1.9}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -7855,6 +7920,8 @@ GameObject:
   - component: {fileID: 938783880}
   - component: {fileID: 938783879}
   - component: {fileID: 938783882}
+  - component: {fileID: 938783884}
+  - component: {fileID: 938783883}
   m_Layer: 0
   m_Name: Forging
   m_TagString: Untagged
@@ -7876,10 +7943,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::ForgingController
   view: {fileID: 1327036952}
   player: {fileID: 12358284}
-  tongs: {fileID: 837228362}
-  hammer: {fileID: 2140477298}
-  leftHand: {fileID: 1102215086}
-  rightHand: {fileID: 1450997182}
+  motions: {fileID: 938783884}
   ore: {fileID: 152107209}
   oreShake: {fileID: 152107212}
   sparks: {fileID: 2046223354}
@@ -7891,11 +7955,7 @@ MonoBehaviour:
   benchStand: {fileID: 1364191511}
   forgeStand: {fileID: 1086203620}
   anvilStand: {fileID: 1376984579}
-  heatSpot: {fileID: 756462805}
-  anvilSpot: {fileID: 617206649}
-  barrel: {fileID: 1509227711}
   barrelStand: {fileID: 1780512785}
-  benchSpot: {fileID: 926850022}
   hideInPlay:
   - {fileID: 1813559641}
   minHits: 10
@@ -7913,10 +7973,6 @@ MonoBehaviour:
   minHeat: 0.25
   heatSeconds: 3
   finalCoolSeconds: 3
-  placeSeconds: 0.5
-  forgeDepth: 0.35
-  forgeApproach: 0.12
-  anvilClearance: 0.17
   dragThreshold: 0.015
 --- !u!82 &938783880
 AudioSource:
@@ -8035,6 +8091,7 @@ Transform:
   - {fileID: 2046223355}
   - {fileID: 1666587467}
   - {fileID: 926850022}
+  - {fileID: 1253651778}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &938783882
@@ -8054,6 +8111,52 @@ MonoBehaviour:
   acceptRadius: 0.07
   pulseSpeed: 5
   pulseAmount: 0.25
+--- !u!114 &938783883
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 938783878}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b896f49605e1ec45bfe68e099ab8956, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::WorkMode
+  forging: {fileID: 938783879}
+  motions: {fileID: 938783884}
+  player: {fileID: 12358284}
+  ore: {fileID: 152107209}
+  hand: {fileID: 1666587468}
+  bench: {fileID: 1364191512}
+  forge: {fileID: 1086203621}
+  anvil: {fileID: 1376984580}
+--- !u!114 &938783884
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 938783878}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4408b5abc8c79440b3cb0063c791eb4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ForgingMotions
+  viewer: {fileID: 1327036953}
+  tongs: {fileID: 837228362}
+  hammer: {fileID: 2140477298}
+  leftHand: {fileID: 1102215086}
+  rightHand: {fileID: 1450997182}
+  ore: {fileID: 152107209}
+  heatSpot: {fileID: 756462805}
+  anvilSpot: {fileID: 617206649}
+  benchSpot: {fileID: 926850022}
+  barrel: {fileID: 1509227711}
+  placeSeconds: 0.5
+  forgeDepth: 0.35
+  forgeApproach: 0.12
+  anvilClearance: 0.17
 --- !u!1001 &957934925
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9101,6 +9204,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1086203620}
+  - component: {fileID: 1086203621}
   m_Layer: 0
   m_Name: ForgeStand
   m_TagString: Untagged
@@ -9123,6 +9227,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1373583816}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1086203621
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1086203619}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 368e3770c75a82e4b9b968198687e64d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::WorkStation
+  displayName: "\uD654\uB85C"
+  touch: {fileID: 1352753683}
 --- !u!1001 &1102215082
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9916,6 +10034,119 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1208936377}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &1253651776
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 938783881}
+    m_Modifications:
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8788541687927162218, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+      propertyPath: m_Name
+      value: InteractionHud
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+--- !u!114 &1253651777 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2286681195922754925, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+  m_PrefabInstance: {fileID: 1253651776}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c01e8abaada53694e9aecd562acb4121, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::InteractionHud
+--- !u!224 &1253651778 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 1290179657416015901, guid: d0e8e673ea2c41144996ce72b369e090, type: 3}
+  m_PrefabInstance: {fileID: 1253651776}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1327036950
 GameObject:
   m_ObjectHideFlags: 0
@@ -9982,7 +10213,7 @@ Camera:
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 4294966783
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
@@ -10006,7 +10237,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 1.6, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1867330090}
   m_Father: {fileID: 12358285}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1327036954
@@ -10025,7 +10257,8 @@ MonoBehaviour:
   m_RequiresDepthTextureOption: 1
   m_RequiresOpaqueTextureOption: 1
   m_CameraType: 0
-  m_Cameras: []
+  m_Cameras:
+  - {fileID: 1867330093}
   m_RendererIndex: -1
   m_VolumeLayerMask:
     serializedVersion: 2
@@ -10115,6 +10348,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1364191511}
+  - component: {fileID: 1364191512}
   m_Layer: 0
   m_Name: BenchStand
   m_TagString: Untagged
@@ -10137,6 +10371,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1373583816}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1364191512
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1364191510}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 368e3770c75a82e4b9b968198687e64d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::WorkStation
+  displayName: "\uC791\uC5C5\uB300"
+  touch: {fileID: 1696505815}
 --- !u!4 &1370979524 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3972790189161447366, guid: 24cdf45f77a773344afcb37e4a557073, type: 3}
@@ -10186,6 +10434,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1376984579}
+  - component: {fileID: 1376984580}
   m_Layer: 0
   m_Name: AnvilStand
   m_TagString: Untagged
@@ -10208,6 +10457,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1373583816}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1376984580
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1376984578}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 368e3770c75a82e4b9b968198687e64d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::WorkStation
+  displayName: "\uBAA8\uB8E8"
+  touch: {fileID: 1122216969}
 --- !u!1001 &1411212296
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11203,6 +11466,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1666587467}
+  - component: {fileID: 1666587468}
   m_Layer: 0
   m_Name: Hands
   m_TagString: Untagged
@@ -11227,6 +11491,27 @@ Transform:
   - {fileID: 1450997181}
   m_Father: {fileID: 938783881}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1666587468
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1666587466}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2fddbead65c47ed4984e5cfc53743832, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::HandCarry
+  hand: {fileID: 1450997182}
+  viewer: {fileID: 1327036953}
+  orePosition: {x: 0.16, y: -0.2, z: 0.5}
+  oreEuler: {x: -50, y: -80, z: 0}
+  bladePosition: {x: 0.28, y: -0.35, z: 0.5}
+  bladeEuler: {x: -50, y: -25, z: 0}
+  holdInset: 0.08
+  gripRadius: {x: 0.012, y: 0.045}
+  moveSeconds: 0.5
 --- !u!1 &1686889504
 GameObject:
   m_ObjectHideFlags: 0
@@ -11453,6 +11738,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1780512785}
+  - component: {fileID: 1780512786}
   m_Layer: 0
   m_Name: BarrelStand
   m_TagString: Untagged
@@ -11475,6 +11761,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1373583816}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1780512786
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1780512784}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 368e3770c75a82e4b9b968198687e64d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::WorkStation
+  displayName: "\uAE30\uB984\uD1B5"
+  touch: {fileID: 1044480508}
 --- !u!1001 &1784293906
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11830,6 +12130,152 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -775087538475059120, guid: 277829924be36ce40873481717a27128, type: 3}
   m_PrefabInstance: {fileID: 1865503693}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1867330089
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1867330090}
+  - component: {fileID: 1867330093}
+  - component: {fileID: 1867330092}
+  - component: {fileID: 1867330091}
+  m_Layer: 9
+  m_Name: InspectRig
+  m_TagString: MainCamera
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &1867330090
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1867330089}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1327036953}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1867330091
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1867330089}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
+  m_IsGlobal: 1
+  priority: 10
+  blendDistance: 0
+  weight: 1
+  sharedProfile: {fileID: 11400000, guid: 621660c26b139cd4aa3f72f5d0084962, type: 2}
+--- !u!114 &1867330092
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1867330089}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 1
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
+--- !u!20 &1867330093
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1867330089}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 1
+  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.02
+  far clip plane: 20
+  field of view: 60
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 512
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
 --- !u!1 &1868446943
 GameObject:
   m_ObjectHideFlags: 0

@@ -73,7 +73,11 @@ public class OreView : MonoBehaviour
     }
     public Vector3 TopCenter => SurfacePoint(_shape.center);
     /// <summary>집게가 잡는 점(뿌리 쪽 끝, 두께 가운데).</summary>
-    public Vector3 HoldPoint => transform.TransformPoint(new Vector3(_shape.center.x, _shape.center.y, Mathf.Min(_shape.center.z, _shape.min.z + holdInset)));
+    public Vector3 HoldPoint => transform.TransformPoint(HoldLocal(holdInset));
+    /// <summary>뿌리 쪽 끝에서 inset만큼 안쪽(짧으면 가운데)의 잡는 점, 이 오브젝트 로컬.</summary>
+    public Vector3 HoldLocal(float inset) => new Vector3(_shape.center.x, _shape.center.y, Mathf.Min(_shape.center.z, _shape.min.z + inset));
+    /// <summary>지금 형태의 길이(m, 칼끝 방향).</summary>
+    public float Length => _shape.size.z;
 
     void Awake()
     {

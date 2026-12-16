@@ -41,6 +41,10 @@ public class TongsRig : MonoBehaviour
     float _blend = 1f, _gripped = -1f;
 
     public Collider Touch => touch;
+    /// <summary>손에 들려 있음(작업대에 놓이지 않음).</summary>
+    public bool InHand => _mode != Mode.Rest;
+    /// <summary>원석·칼날을 물고 있음.</summary>
+    public bool Holding => _ore;
 
     void Awake() { _rest = new Pose(transform.position, transform.rotation); }
 
@@ -67,6 +71,14 @@ public class TongsRig : MonoBehaviour
     {
         _ore = null;
         if (jaw) jaw.Open();
+    }
+
+    /// <summary>작업대 원래 자리로 내려놓는다.</summary>
+    public IEnumerator PutDown()
+    {
+        _ore = null;
+        if (jaw) { jaw.SetHeld(false); jaw.Close(); }
+        return Blend(Mode.Rest);
     }
 
     IEnumerator Blend(Mode mode)

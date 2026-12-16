@@ -41,15 +41,24 @@ public class HandReach : MonoBehaviour
     [SerializeField, Min(0f)] float reachArc = 0.06f;
 
     Mode _mode;
+    Transform _anchor;   // 지금 쥔 손잡이(도구 또는 재료)
+    Vector3 _axis;
+    float _radius;
     Pose _from;
     float _blend = 1f;
 
     /// <summary>편 손으로 손잡이까지 뻗은 뒤 손가락을 오므려 쥔다. 이후 도구를 따라간다.</summary>
-    public IEnumerator Grab()
+    public IEnumerator Grab() => Grab(anchor, handleAxis, handleRadius);
+
+    /// <summary>도구 대신 grip 점(축 axis = grip 로컬, 반지름 radius)을 쥔다.</summary>
+    public IEnumerator Grab(Transform grip, Vector3 axis, float radius)
     {
+        _anchor = grip;
+        _axis = axis;
+        _radius = radius;
         fingers.Ready();   // 다가가는 동안 손가락을 모으고 살짝 굽힘
         yield return Blend(Mode.Held);
-        fingers.Grip(anchor.position, anchor.rotation * handleAxis, handleRadius);
+        fingers.Grip(_anchor.position, _anchor.rotation * _axis, _radius);
         while (fingers.Moving) yield return null;
     }
 
@@ -86,13 +95,13 @@ public class HandReach : MonoBehaviour
     /// <summary>손잡이를 쥔 장갑 루트 자세(월드). 엄지 = 손잡이 축, 손목(손가락 반대쪽) = 팔꿈치 쪽.</summary>
     Pose GripPose()
     {
-        var axis = (anchor.rotation * handleAxis).normalized;
+        var axis = (_anchor.rotation * _axis).normalized;
         var heading = Quaternion.Euler(0f, viewer.eulerAngles.y, 0f);   // 고개를 숙여도 팔꿈치는 몸 기준
-        var wrist = Vector3.ProjectOnPlane(viewer.position + heading * elbow - anchor.position, axis);
+        var wrist = Vector3.ProjectOnPlane(viewer.position + heading * elbow - _anchor.position, axis);
         if (wrist.sqrMagnitude < 1e-6f) wrist = Vector3.ProjectOnPlane(-viewer.up, axis);
         var rot = Quaternion.LookRotation(axis, wrist) * Quaternion.Inverse(Quaternion.LookRotation(fingers.ThumbLocal, -fingers.FingerLocal));
         var back = rot * fingers.BackLocal;
         var palm = rot * Vector3.Scale(fingers.PalmLocal + fingers.FingerLocal * fingerShift, transform.lossyScale);
-        return new Pose(anchor.position + axis * slide + back * (handleRadius + palmGap) - palm, rot);
+        return new Pose(_anchor.position + axis * slide + back * (_radius + palmGap) - palm, rot);
     }
 }

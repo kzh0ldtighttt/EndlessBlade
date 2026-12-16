@@ -2,7 +2,7 @@
 
 > 2026-12-16 정리(버전별 상세는 CHANGELOG.md). 이전 전체본은 git **279b3c6**, **0e429d1**, 폐기된 2D 무대는 **acdb900**.
 
-## 현재 상태 (v0.27.0)
+## 현재 상태 (v0.27.1)
 
 > v0.27.0: 도구 파지 자세·손가락 애니메이션(손가락을 손잡이에 닿을 때까지 굽힘, 손목 관절, 집게 벌림 제한). v0.26.0 작업 모드의 남은 검증은 "다음 할 일" 0번.
 
@@ -59,6 +59,7 @@
   - **문구는 합의된 6개만**: [E] <이름> 사용 / [E] 집기 / [E] 집게 집기 / [E] 진열대에 놓기 / [E] 작업 마치기·[휠 클릭] 감상 종료(둘 다 우측 하단 CornerPrompt). 추가 전 CLAUDE.md "사용자에게 보이는 문구" 규칙대로 먼저 물을 것. 옛 "터치하세요" 안내(ForgingHud·PH_ForgingHud)는 삭제함.
   - **손·집게(v0.27.0)**: HandReach(뻗기·파지 자세·소매) + GloveFingers(펴기→Ready→Grip) + FingerChain(손가락 하나, 닿을 때까지 굽힘) + HandleRods(손잡이 막대 1~2개) + WristJoint(`cuff` 뼈를 팔꿈치 쪽으로 꺾음). 빈손 = 씬의 장갑 Transform(PC), idlePosition/Euler(세로).
     - 쥐는 회전은 **도구 기준으로 고정**: 집게는 모델 로컬 x가 손목 쪽(PH_HandL은 TongsModel의 자식), 망치는 놓인 자세 → 든 자세만 HammerRig.Lift로 이어짐. 든 뒤에 손이 자루에서 돌면 안 됨.
+    - 광석을 쥐는 위치 = Hands의 HandCarry.oreGripShift(0 = 중앙). HandReach.slide는 도구 전용.
     - 조정 값(씬): fingerShift·palmGap·slide·handleRadius·gripTilt(12)·elbow(±0.45,-0.6,0.1), 엄지 thumbOppose/thumbCurl/thumbRadius(오른손은 굵은 자루라 왼손과 다름).
     - 집게: 모든 개폐가 TongsJaw.Aim을 지나 0~9°(손잡이 중심 간격 24~44mm)로 제한 — 60mm부터 검지가 펴져 44mm로 정함. 손잡이 대는 TongsReins가 휘게 하고, 두께마다 무는 위치가 다름(BiteDistance). 완성 칼날 운반은 bladeCarryRoll **-90**(90이면 손바닥이 위로 뒤집힘).
     - 검증 도구 = Editor/GripProbe(Begin/End: 1인칭·옆·위·손바닥 쪽 연속 사진 + 관통 mm, Still: 클로즈업). 장갑 재출력 = Tools/BlenderEdit/rig_glove.py, 원본 정적 GLB = git b3ea367.

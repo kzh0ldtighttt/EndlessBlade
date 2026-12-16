@@ -36,7 +36,7 @@ public class HandReach : MonoBehaviour
     [SerializeField, Range(0f, 60f)] float gripTilt;
     [Tooltip("도구를 쥔 동안 소매가 팔꿈치 쪽으로 꺾이는 최대 각도(도). 손은 손잡이에 그대로 있다")]
     [SerializeField, Range(0f, 80f)] float maxWristBend = 55f;
-    [Tooltip("손잡이를 따라 손을 옮기는 거리(m, 엄지 쪽 +)")]
+    [Tooltip("도구 손잡이를 따라 손을 옮기는 거리(m, 엄지 쪽 +). 손으로 든 재료에는 적용하지 않음(HandCarry에서 조절)")]
     [SerializeField] float slide;
 
     [Header("움직임")]
@@ -168,7 +168,7 @@ public class HandReach : MonoBehaviour
             : _hammer ? _anchor.rotation * Quaternion.Slerp(_restGrip, _toolGrip, _hammer.Lift) : AlignGrip(axis);
         var back = rot * fingers.BackLocal;
         var palm = rot * Vector3.Scale(fingers.PalmLocal + fingers.FingerLocal * fingerShift, transform.lossyScale);
-        return new Pose(GripPoint() + axis * slide + back * (_radius + palmGap) - palm, rot);
+        return new Pose(GripPoint() + axis * (_anchor == anchor ? slide : 0f) + back * (_radius + palmGap) - palm, rot);
     }
 
     /// <summary>같은 쪽 팔꿈치(월드). 고개를 숙여도 몸 기준으로 그대로다.</summary>

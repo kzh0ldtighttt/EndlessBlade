@@ -11,6 +11,8 @@ public class HandCarry : MonoBehaviour
     [SerializeField] Transform viewer;
     [Tooltip("광석을 들 때 쥔 점의 카메라 기준 위치(m)")]
     [SerializeField] Vector3 orePosition = new Vector3(0.16f, -0.2f, 0.5f);
+    [Tooltip("광석을 쥐는 위치(m): 0 = 광석 중앙, + = 손이 엄지 쪽으로. 플레이 중에 바꿔도 바로 반영됨")]
+    [SerializeField] float oreGripShift;
     [Tooltip("세로 화면의 광석 회전(도). PC에서는 씬의 오른손 회전을 따른다.")]
     [SerializeField] Vector3 oreEuler = new Vector3(-50f, -80f, 0f);
     [Tooltip("긴 소재·칼날을 들 때 쥔 점의 몸 기준 위치(m)·회전(도, +z = 칼끝)")]
@@ -40,7 +42,7 @@ public class HandCarry : MonoBehaviour
         if (!_grip) _grip = new GameObject("HandGrip").transform;
         _grip.SetParent(ore.transform, false);
         bool compact = ore.Length <= 0.3f;
-        _grip.localPosition = ore.HoldLocal(compact ? ore.Length * 0.5f : holdInset);
+        _grip.localPosition = GripLocal(compact);
         // 덩어리는 폭과 두께를 가로질러 비스듬히 감싼다.
         float radius = compact ? (ore.Width + ore.HoldThickness) * 0.25f : ore.HoldThickness * 0.5f;
         yield return hand.Grab(_grip, Vector3.forward, Mathf.Clamp(radius, gripRadius.x, gripRadius.y), compact);
@@ -49,6 +51,8 @@ public class HandCarry : MonoBehaviour
         _lifted = true;
         while (_blend < 1f) yield return null;
     }
+
+    Vector3 GripLocal(bool compact) => compact ? _ore.HoldLocal(_ore.Length * 0.5f) + Vector3.forward * oreGripShift : _ore.HoldLocal(holdInset);
 
     /// <summary>지정한 자리에 내려놓고 손을 뗀다.</summary>
     public IEnumerator Put(Pose rest)
@@ -68,6 +72,7 @@ public class HandCarry : MonoBehaviour
         var rotation = basis * (isLong ? Quaternion.Euler(bladeEuler) : oreRotation);
         var t = _ore.transform;
         var position = viewer.position + basis * (isLong ? bladePosition : orePosition);
+        _grip.localPosition = GripLocal(!isLong);
         var offset = Vector3.Scale(_grip.localPosition, t.lossyScale);
         if (isLong) position -= rotation * offset;
         if (_blend < 1f)

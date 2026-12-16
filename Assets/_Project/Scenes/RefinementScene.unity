@@ -7518,8 +7518,8 @@ MonoBehaviour:
   viewer: {fileID: 1327036953}
   carryPosition: {x: -0.1, y: -0.171, z: 0.653}
   carryEuler: {x: 349.56302, y: 17.8787, z: -0.00000010851714}
-  wideCarryPosition: {x: -0.116, y: -0.15, z: 0.803}
-  wideCarryEuler: {x: 349.7, y: 18.8, z: 359.8}
+  wideCarryPosition: {x: -0.24, y: 0.04, z: 0.82}
+  wideCarryEuler: {x: -53.79, y: 19.9, z: -12.38}
   pressYaw: 30
   pressPitch: 40
   forgeAim: {x: 20, y: 5}
@@ -8106,7 +8106,6 @@ Transform:
   - {fileID: 152107211}
   - {fileID: 1373583816}
   - {fileID: 2046223355}
-  - {fileID: 1666587467}
   - {fileID: 926850022}
   - {fileID: 1253651778}
   m_Father: {fileID: 0}
@@ -9314,31 +9313,31 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: 7b15ed4fcea7b2d42831e5c8cdac0a8c, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -0.28
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: 7b15ed4fcea7b2d42831e5c8cdac0a8c, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -0.27
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: 7b15ed4fcea7b2d42831e5c8cdac0a8c, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: 0.37
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: 7b15ed4fcea7b2d42831e5c8cdac0a8c, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: -0.07782842
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: 7b15ed4fcea7b2d42831e5c8cdac0a8c, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: -0.29045948
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: 7b15ed4fcea7b2d42831e5c8cdac0a8c, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 0.9212198
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: 7b15ed4fcea7b2d42831e5c8cdac0a8c, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0.24684009
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: 7b15ed4fcea7b2d42831e5c8cdac0a8c, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -9409,15 +9408,13 @@ MonoBehaviour:
   viewer: {fileID: 1327036953}
   idlePosition: {x: -0.085, y: -0.26, z: 0.3}
   idleEuler: {x: 30, y: 180, z: -70}
-  wideIdlePosition: {x: -0.28, y: -0.27, z: 0.37}
-  wideIdleEuler: {x: 30, y: 180, z: -35}
   anchor: {fileID: 751758959}
   handleAxis: {x: 0, y: 0, z: 1}
   elbow: {x: -0.4, y: -0.55, z: 0.05}
-  handleRadius: 0.02
+  handleRadius: 0.012
   palmGap: 0.015
   fingerShift: -0.005
-  gripTilt: 20
+  gripTilt: 40
   slide: 0
   reachSeconds: 0.35
   reachArc: 0.06
@@ -10301,6 +10298,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1867330090}
+  - {fileID: 1666587467}
   m_Father: {fileID: 12358285}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1327036954
@@ -10664,31 +10662,31 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: b39d8f52787df1e4e8fed9524c530aae, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: 0.28
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: b39d8f52787df1e4e8fed9524c530aae, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -0.27
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: b39d8f52787df1e4e8fed9524c530aae, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: 0.37
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: b39d8f52787df1e4e8fed9524c530aae, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0.23758084
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: b39d8f52787df1e4e8fed9524c530aae, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: 0.23522645
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: b39d8f52787df1e4e8fed9524c530aae, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 0.938237
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: b39d8f52787df1e4e8fed9524c530aae, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0.08907995
       objectReference: {fileID: 0}
     - target: {fileID: 8504913167067859532, guid: b39d8f52787df1e4e8fed9524c530aae, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -10739,8 +10737,6 @@ MonoBehaviour:
   viewer: {fileID: 1327036953}
   idlePosition: {x: 0.085, y: -0.26, z: 0.3}
   idleEuler: {x: 30, y: 180, z: 70}
-  wideIdlePosition: {x: 0.28, y: -0.27, z: 0.37}
-  wideIdleEuler: {x: 30, y: 180, z: 35}
   anchor: {fileID: 30571951}
   handleAxis: {x: 0.110077076, y: -0.08005606, z: 0.99069375}
   elbow: {x: 0.45, y: -0.6, z: 0.1}
@@ -11558,7 +11554,7 @@ Transform:
   m_Children:
   - {fileID: 1102215083}
   - {fileID: 1450997181}
-  m_Father: {fileID: 938783881}
+  m_Father: {fileID: 1327036953}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1666587468
 MonoBehaviour:
@@ -11575,7 +11571,7 @@ MonoBehaviour:
   hand: {fileID: 1450997182}
   viewer: {fileID: 1327036953}
   orePosition: {x: 0.16, y: -0.2, z: 0.5}
-  oreEuler: {x: -50, y: -80, z: 0}
+  oreEuler: {x: 23.52, y: -107.61, z: -27.29}
   bladePosition: {x: 0.28, y: -0.35, z: 0.5}
   bladeEuler: {x: -50, y: -25, z: 0}
   holdInset: 0.08

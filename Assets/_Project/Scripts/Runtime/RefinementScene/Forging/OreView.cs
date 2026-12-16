@@ -78,6 +78,7 @@ public class OreView : MonoBehaviour
     public Vector3 HoldLocal(float inset) => new Vector3(_shape.center.x, _shape.center.y, Mathf.Min(_shape.center.z, _shape.min.z + inset));
     /// <summary>지금 형태의 길이(m, 칼끝 방향).</summary>
     public float Length => _shape.size.z;
+    public float Width => _shape.size.x;
 
     void Awake()
     {

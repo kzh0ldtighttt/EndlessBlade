@@ -61,6 +61,8 @@ public class HammerRig : MonoBehaviour
     Pose _rest, _from, _contact;
     Vector3 _wrist, _handle, _axis, _shakeAxis;
     float _blend = 1f;
+    float _fromViewWeight;
+    public float ViewWeight { get; private set; }
 
     public Collider Touch => touch;
 
@@ -134,6 +136,7 @@ public class HammerRig : MonoBehaviour
 
     IEnumerator Blend(Mode mode)
     {
+        _fromViewWeight = ViewWeight;
         _from = new Pose(transform.position, transform.rotation);
         _mode = mode;
         _blend = 0f;
@@ -150,6 +153,7 @@ public class HammerRig : MonoBehaviour
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);
             to = Lerp(_from, to, _blend * _blend * (3f - 2f * _blend));
         }
+        ViewWeight = Mathf.SmoothStep(_fromViewWeight, _mode == Mode.Carry ? 1f : 0f, _blend);
         Put(to);
     }
 

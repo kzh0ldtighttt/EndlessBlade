@@ -9,8 +9,9 @@ public class HandCarry : MonoBehaviour
     [SerializeField] HandReach hand;
     [Tooltip("1인칭 카메라")]
     [SerializeField] Transform viewer;
-    [Tooltip("광석을 들 때 쥔 점의 카메라 기준 위치(m)·회전(도)")]
+    [Tooltip("광석을 들 때 쥔 점의 카메라 기준 위치(m)")]
     [SerializeField] Vector3 orePosition = new Vector3(0.16f, -0.2f, 0.5f);
+    [Tooltip("세로 화면의 광석 회전(도). PC에서는 씬의 오른손 회전을 따른다.")]
     [SerializeField] Vector3 oreEuler = new Vector3(-50f, -80f, 0f);
     [Tooltip("긴 소재·칼날을 들 때 쥔 점의 몸 기준 위치(m)·회전(도, +z = 칼끝)")]
     [SerializeField] Vector3 bladePosition = new Vector3(0.28f, -0.35f, 0.5f);
@@ -29,14 +30,21 @@ public class HandCarry : MonoBehaviour
 
     public bool Holding => _ore;
 
+    Quaternion _wideOreRotation;
+
+    void Start() => _wideOreRotation = hand.ConfigureOrePose(Quaternion.Euler(oreEuler));
+
     public IEnumerator Take(OreView ore)
     {
         _ore = ore;
         if (!_grip) _grip = new GameObject("HandGrip").transform;
         _grip.SetParent(ore.transform, false);
-        _grip.localPosition = ore.HoldLocal(holdInset);
-        yield return hand.Grab(_grip, Vector3.forward, Mathf.Clamp(ore.HoldThickness * 0.5f, gripRadius.x, gripRadius.y));
-        _from = new Pose(ore.transform.position, ore.transform.rotation);
+        bool compact = ore.Length <= 0.3f;
+        _grip.localPosition = ore.HoldLocal(compact ? ore.Length * 0.5f : holdInset);
+        // 덩어리는 폭과 두께를 가로질러 비스듬히 감싼다.
+        float radius = compact ? (ore.Width + ore.HoldThickness) * 0.25f : ore.HoldThickness * 0.5f;
+        yield return hand.Grab(_grip, Vector3.forward, Mathf.Clamp(radius, gripRadius.x, gripRadius.y), compact);
+        _from = new Pose(compact ? _grip.position : ore.transform.position, ore.transform.rotation);
         _blend = 0f;
         _lifted = true;
         while (_blend < 1f) yield return null;
@@ -56,9 +64,12 @@ public class HandCarry : MonoBehaviour
         if (!_lifted) return;
         bool isLong = _ore.Length > 0.3f;
         var basis = isLong ? Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) : viewer.rotation;
-        var rotation = basis * Quaternion.Euler(isLong ? bladeEuler : oreEuler);
+        var oreRotation = Screen.width > Screen.height ? _wideOreRotation : Quaternion.Euler(oreEuler);
+        var rotation = basis * (isLong ? Quaternion.Euler(bladeEuler) : oreRotation);
         var t = _ore.transform;
-        var position = viewer.position + basis * (isLong ? bladePosition : orePosition) - rotation * Vector3.Scale(_grip.localPosition, t.lossyScale);
+        var position = viewer.position + basis * (isLong ? bladePosition : orePosition);
+        var offset = Vector3.Scale(_grip.localPosition, t.lossyScale);
+        if (isLong) position -= rotation * offset;
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);
@@ -66,6 +77,8 @@ public class HandCarry : MonoBehaviour
             position = Vector3.Lerp(_from.position, position, s);
             rotation = Quaternion.Slerp(_from.rotation, rotation, s);
         }
+        // 광석은 회전하는 메시 원점 대신 손이 닿은 점을 직선으로 옮긴다.
+        if (!isLong) position -= rotation * offset;
         t.SetPositionAndRotation(position, rotation);
     }
 

@@ -53,6 +53,23 @@ public class PlayerRig : MonoBehaviour
         Apply();
     }
 
+    /// <summary>지금 시선(도: x 좌우, y 위아래, 아래가 +).</summary>
+    public Vector2 Gaze => new Vector2(_yaw, _pitch);
+
+    /// <summary>선 자리에서 point를 바라보는 시선.</summary>
+    public Vector2 GazeAt(Vector3 point)
+    {
+        var (yaw, pitch) = ViewAngles(point - head.position);
+        return new Vector2(yaw, pitch);
+    }
+
+    public void Face(Vector2 gaze)
+    {
+        _focusing = false;
+        (_yaw, _pitch) = (gaze.x, gaze.y);
+        Apply();
+    }
+
     /// <summary>자유 이동(x 오른쪽, y 앞). 몸은 좌우로만 돌아 있어 위아래를 봐도 바닥과 평행하게 움직이고, NavMesh 밖으로는 가장자리를 따라 미끄러진다.</summary>
     public void Move(Vector2 input)
     {

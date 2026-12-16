@@ -26,7 +26,7 @@ public class DesktopControls : MonoBehaviour
         bool desktop = scheme == Scheme.Desktop || (scheme == Scheme.Auto && !Application.isMobilePlatform);
         hud.gameObject.SetActive(desktop);
         enabled = desktop;
-        if (desktop) forging.TouchInput = forging.Engaged = false;
+        if (desktop) forging.TouchInput = false;
     }
 
     void OnDisable() => Cursor.lockState = CursorLockMode.None;
@@ -36,6 +36,7 @@ public class DesktopControls : MonoBehaviour
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         bool relocked = UpdateCursor();
+        if (_inspecting && GamePause.IsPaused) hud.Clear();   // 풀면 Inspect가 다시 띄운다
         if (keyboard == null || mouse == null || GamePause.BlocksInput) return;
         bool use = keyboard.eKey.wasPressedThisFrame;
         if (_inspecting) { Inspect(mouse); return; }
@@ -54,17 +55,17 @@ public class DesktopControls : MonoBehaviour
         if (wheel != 0f && item)
         {
             _inspecting = true;
-            hud.Clear();
             work.Freeze(true);
             inspect.Begin(item);
             inspect.Rotate(wheel);
+            hud.ShowInspect(true);
             return;
         }
         var action = AimRules.Decide(aim.Find(out var station), work.Hands, work.OreHot);
         hud.ShowAim(action, action == AimAction.Use ? station : null);
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
-        else work.PickUp(action);
+        else work.Handle(action);
     }
 
     void Work(Mouse mouse, bool use)
@@ -81,6 +82,7 @@ public class DesktopControls : MonoBehaviour
         if (!inspect.Active) { _inspecting = false; work.Freeze(false); return; }
         if (mouse.middleButton.wasPressedThisFrame) inspect.End();
         else inspect.Rotate(Notches(mouse));
+        hud.ShowInspect(!inspect.Closing);
     }
 
     /// <summary>작업 모드·일시 정지에서는 커서를 풀고, 그 밖에는 화면 중앙에 잠근다. 이번 프레임에 잠갔으면 true.</summary>

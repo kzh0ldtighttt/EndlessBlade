@@ -33,6 +33,8 @@ public class InspectView : MonoBehaviour
     bool _closing, _post;
 
     public bool Active => _item;
+    /// <summary>종료를 받아 원래 자세로 돌아가는 중.</summary>
+    public bool Closing => _closing;
     public float Spin => _spinGoal;
 
     public void Begin(Transform item)

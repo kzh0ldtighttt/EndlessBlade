@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>조준점과 상호작용 안내. 배치·글꼴은 프리팹이 정하고, 바뀐 때만 글자를 갱신한다.
-/// 합의된 문구(작업대 사용, 광석·칼날·도구 집기, 작업 마치기)만 띄우고 나머지 상황은 비워 둔다.</summary>
+/// 합의된 문구(작업대 사용, 광석·칼날·도구 집기, 진열대에 놓기, 작업 마치기, 감상 종료)만 띄우고 나머지 상황은 비워 둔다.</summary>
 public class InteractionHud : MonoBehaviour
 {
     [SerializeField] GameObject crosshair;
@@ -10,8 +10,11 @@ public class InteractionHud : MonoBehaviour
     [SerializeField] string useFormat = "[E] {0} 사용";
     [SerializeField] string pickText = "[E] 집기";
     [SerializeField] string pickToolsText = "[E] 집게 집기";
-    [Tooltip("작업 모드에서 동작 중이 아닐 때만 켜는 우측 하단 종료 안내")]
-    [SerializeField] GameObject leavePrompt;
+    [SerializeField] string putDownText = "[E] 진열대에 놓기";
+    [Tooltip("우측 하단 종료 안내(작업 모드·감상)")]
+    [SerializeField] Text cornerPrompt;
+    [SerializeField] string leaveText = "[E] 작업 마치기";
+    [SerializeField] string endInspectText = "[휠 클릭] 감상 종료";
 
     AimAction _action;
     WorkStation _station;
@@ -20,12 +23,13 @@ public class InteractionHud : MonoBehaviour
     public void ShowAim(AimAction action, WorkStation station)
     {
         crosshair.SetActive(true);
-        leavePrompt.SetActive(false);
+        Corner("");
         if (action == _action && station == _station) return;
         _action = action;
         _station = station;
         prompt.text = action == AimAction.Use ? string.Format(useFormat, station.DisplayName)
                     : action == AimAction.PickTools ? pickToolsText
+                    : action == AimAction.PutDown ? putDownText
                     : action == AimAction.None ? "" : pickText;
     }
 
@@ -33,14 +37,23 @@ public class InteractionHud : MonoBehaviour
     public void ShowWork(bool canLeave)
     {
         ClearAim();
-        leavePrompt.SetActive(canLeave);
+        Corner(canLeave ? leaveText : "");
+    }
+
+    /// <summary>감상: 종료 안내만(끝내는 중이면 숨김).</summary>
+    public void ShowInspect(bool canEnd)
+    {
+        ClearAim();
+        Corner(canEnd ? endInspectText : "");
     }
 
     public void Clear()
     {
         ClearAim();
-        leavePrompt.SetActive(false);
+        Corner("");
     }
+
+    void Corner(string text) => cornerPrompt.text = text;   // 같은 글자면 Text가 다시 그리지 않음
 
     void ClearAim()
     {

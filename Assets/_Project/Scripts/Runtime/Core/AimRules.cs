@@ -1,7 +1,7 @@
 /// <summary>화면 중앙이 가리키는 대상.</summary>
-public enum AimKind { None, Station, Material, Tools }
+public enum AimKind { None, Station, Display, Material, Tools }
 public enum HandState { Empty, Material, Tools, ToolsWithMaterial }
-public enum AimAction { None, Use, PickByHand, PickWithTongs, PickTools }
+public enum AimAction { None, Use, PickByHand, PickWithTongs, PickTools, PutDown }
 
 /// <summary>1인칭 자유 이동에서 조준 대상·손 상태·재료 온도로 E의 동작 하나를 정한다(씬과 무관한 순수 로직).
 /// 안내와 실행이 같은 결과를 쓰므로 표시와 동작이 어긋나지 않는다. 조준한 대상에 할 일이 없으면 None이고 뒤의 대상으로 넘어가지 않는다.</summary>
@@ -12,6 +12,7 @@ public static class AimRules
         switch (aimed)
         {
             case AimKind.Station: return AimAction.Use;
+            case AimKind.Display: return hands == HandState.Empty ? AimAction.None : AimAction.PutDown;   // 진열대는 작업 모드가 없고 든 것을 내려놓기만
             case AimKind.Tools: return hands == HandState.Empty ? AimAction.PickTools : AimAction.None;
             case AimKind.Material when hands == HandState.Tools: return AimAction.PickWithTongs;
             case AimKind.Material when hands == HandState.Empty && !hot: return AimAction.PickByHand;

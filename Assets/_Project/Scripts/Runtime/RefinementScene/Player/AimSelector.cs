@@ -32,6 +32,8 @@ public class AimSelector : MonoBehaviour
         float item = Mathf.Min(oreDistance, toolDistance);
         if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.OreAt : work.Bench)))
             return ore ? AimKind.Material : AimKind.Tools;
-        return station ? AimKind.Station : AimKind.None;
+        if (!station) return AimKind.None;
+        if (station == work.Bench) return AimKind.Display;
+        return work.InRange(station, view.transform.position) ? AimKind.Station : AimKind.None;   // 멀어도 뒤의 것은 가린다
     }
 }

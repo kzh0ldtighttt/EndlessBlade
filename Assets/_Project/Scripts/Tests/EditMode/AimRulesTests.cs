@@ -4,6 +4,9 @@ public class AimRulesTests
 {
     [TestCase(AimKind.Station, HandState.Empty, true, AimAction.Use)]
     [TestCase(AimKind.Station, HandState.ToolsWithMaterial, true, AimAction.Use)]
+    [TestCase(AimKind.Display, HandState.Empty, false, AimAction.None)]   // 진열대는 빈손이면 무반응
+    [TestCase(AimKind.Display, HandState.Material, false, AimAction.PutDown)]
+    [TestCase(AimKind.Display, HandState.Tools, false, AimAction.PutDown)]
     [TestCase(AimKind.Material, HandState.Empty, false, AimAction.PickByHand)]
     [TestCase(AimKind.Material, HandState.Empty, true, AimAction.None)]   // 뜨거운 재료는 빈손이면 무반응
     [TestCase(AimKind.Material, HandState.Tools, true, AimAction.PickWithTongs)]

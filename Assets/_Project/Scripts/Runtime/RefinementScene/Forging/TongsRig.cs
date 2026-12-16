@@ -20,10 +20,15 @@ public class TongsRig : MonoBehaviour
     [SerializeField] Vector3 carryPosition = new Vector3(-0.13f, -0.26f, 0.42f);
     [Tooltip("들고 있을 때 카메라 기준 회전(도)")]
     [SerializeField] Vector3 carryEuler = new Vector3(25f, 12f, 0f);
+    [Tooltip("가로 화면(PC)에서 들고 있을 때 카메라 기준 위치(m)·회전(도). 위 값은 세로 화면용")]
+    [SerializeField] Vector3 wideCarryPosition = new Vector3(-0.116f, -0.15f, 0.803f);
+    [SerializeField] Vector3 wideCarryEuler;
     [Tooltip("원석을 누를 때 집게가 시선보다 오른쪽으로 향하는 각도(도). 손잡이는 왼쪽 아래로 빠진다")]
     [SerializeField, Range(-90f, 90f)] float pressYaw = 30f;
     [Tooltip("원석을 누를 때 아래로 숙인 각도(도)")]
     [SerializeField, Range(0f, 80f)] float pressPitch = 40f;
+    [Tooltip("화로에 넣을 때 집게가 시선보다 오른쪽으로 향하는 각도(x)·아래로 숙인 각도(y)(도). 눕혀서 손이 불 밖에 남게")]
+    [SerializeField] Vector2 forgeAim = new Vector2(20f, 5f);
     [Tooltip("완성 칼날을 들고 다닐 때 길이 축으로 세우는 각도(도). 90 = 날이 위")]
     [SerializeField, Range(-180f, 180f)] float bladeCarryRoll = 90f;
     [Tooltip("완성 칼날을 들 때 몸(수평 방향) 기준 위치(m). 고개를 숙여도 그대로라 통·모루를 찌르지 않는다")]
@@ -36,6 +41,7 @@ public class TongsRig : MonoBehaviour
     OreView _ore;
     Quaternion _oreFrom;   // Carry 시작 때 원석 자세(집게 방향으로 서서히 돌림)
     float _carryFloor = float.NegativeInfinity;
+    bool _inForge;         // Follow: 화로용으로 눕힌 각도
     bool _attached;        // Follow: 이미 잡고 있던 원석(옮기는 동안 집게 끝을 붙인 채 돌기만)
     Pose _from, _rest;
     float _blend = 1f, _gripped = -1f;
@@ -58,8 +64,9 @@ public class TongsRig : MonoBehaviour
     }
 
     /// <summary>원석의 잡는 점을 따라가며 누른다(원석은 다른 쪽에서 움직인다).</summary>
-    public IEnumerator Follow(OreView ore)
+    public IEnumerator Follow(OreView ore, bool inForge = false)
     {
+        _inForge = inForge;
         _attached = ore == _ore;
         _ore = ore;
         if (jaw) { jaw.SetHeld(true); if (!_attached) { jaw.Open(ore.HoldThickness); _gripped = -1f; } }   // 물기 직전에 두께만큼만 벌림
@@ -117,6 +124,12 @@ public class TongsRig : MonoBehaviour
         _ore.transform.position += Vector3.up * lift;
     }
 
+    Pose CarryPose()
+    {
+        bool wide = Screen.width > Screen.height;
+        return new Pose(viewer.TransformPoint(wide ? wideCarryPosition : carryPosition), viewer.rotation * Quaternion.Euler(wide ? wideCarryEuler : carryEuler));
+    }
+
     Pose Target()
     {
         switch (_mode)
@@ -124,7 +137,7 @@ public class TongsRig : MonoBehaviour
             case Mode.Carry when _ore && _ore.IsFinished:   // 긴 칼날은 몸 기준으로 가로질러 듦
                 var body = Quaternion.Euler(0f, viewer.eulerAngles.y, 0f);
                 return new Pose(viewer.position + body * bladeCarryPosition, body * Quaternion.Euler(bladeCarryEuler));
-            case Mode.Carry: return new Pose(viewer.TransformPoint(carryPosition), viewer.rotation * Quaternion.Euler(carryEuler));
+            case Mode.Carry: return CarryPose();
             case Mode.Follow when _ore: return Aim(_ore.HoldPoint);
             default: return _rest;
         }
@@ -135,8 +148,8 @@ public class TongsRig : MonoBehaviour
     {
         var flat = point - viewer.position;
         flat.y = 0f;
-        flat = Quaternion.AngleAxis(pressYaw, Vector3.up) * (flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector3.forward);
-        float rad = pressPitch * Mathf.Deg2Rad;
+        flat = Quaternion.AngleAxis(_inForge ? forgeAim.x : pressYaw, Vector3.up) * (flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector3.forward);
+        float rad = (_inForge ? forgeAim.y : pressPitch) * Mathf.Deg2Rad;
         var rot = Quaternion.LookRotation(flat * Mathf.Cos(rad) + Vector3.down * Mathf.Sin(rad), Vector3.up);
         return new Pose(point - rot * GripOffset, rot);
     }

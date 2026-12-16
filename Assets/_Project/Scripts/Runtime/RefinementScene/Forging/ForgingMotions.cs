@@ -62,7 +62,7 @@ public class ForgingMotions : MonoBehaviour
     public IEnumerator PutToolsDown() => Both(PutDown(leftHand, () => tongs.PutDown()), PutHammerDown());
 
     /// <summary>원석을 그 자리에서 집게로 문다.</summary>
-    public IEnumerator Grip() => tongs.Follow(ore);
+    public IEnumerator Grip(bool inForge) => tongs.Follow(ore, inForge);
 
     public IEnumerator Raise() => tongs.Carry();
 
@@ -82,7 +82,7 @@ public class ForgingMotions : MonoBehaviour
 
     public IEnumerator IntoForge()
     {
-        yield return Both(tongs.Follow(ore), Place(HeatPoint(-forgeApproach), heatSpot.rotation, 0.05f));   // 입구 앞에 정렬
+        yield return Both(tongs.Follow(ore, true), Place(HeatPoint(-forgeApproach), heatSpot.rotation, 0.05f));   // 입구 앞에 정렬
         yield return Place(HeatPoint(forgeDepth), heatSpot.rotation, 0f);                                    // 곧게 밀어 넣음
     }
 

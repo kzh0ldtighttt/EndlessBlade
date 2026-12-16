@@ -18,6 +18,9 @@ public class HandReach : MonoBehaviour
     [SerializeField] Vector3 idlePosition = new Vector3(-0.2f, -0.3f, 0.25f);
     [Tooltip("빈손 자세: 카메라 기준 회전(도)")]
     [SerializeField] Vector3 idleEuler = new Vector3(15f, 180f, 0f);
+    [Tooltip("가로 화면(PC)의 빈손 자세: 카메라 기준 위치(m)·회전(도). 위 값은 세로 화면용")]
+    [SerializeField] Vector3 wideIdlePosition = new Vector3(-0.26f, -0.26f, 0.36f);
+    [SerializeField] Vector3 wideIdleEuler = new Vector3(30f, 180f, -30f);
 
     [Header("파지")]
     [Tooltip("도구의 손잡이 점(원점 = 손잡이 축 위, 도구를 따라 움직임)")]
@@ -32,6 +35,8 @@ public class HandReach : MonoBehaviour
     [SerializeField, Min(0f)] float palmGap = 0.02f;
     [Tooltip("손잡이를 손바닥 중심보다 손가락 쪽으로 두는 거리(m). 손가락 뿌리 마디 아래에 손잡이가 오게")]
     [SerializeField] float fingerShift = 0.03f;
+    [Tooltip("도구 손잡이가 손바닥을 비스듬히 지나는 각도(도). 클수록 손목이 손잡이 뒤쪽으로 내려와 덜 꺾인다")]
+    [SerializeField, Range(0f, 60f)] float gripTilt;
     [Tooltip("손잡이를 따라 손을 옮기는 거리(m, 엄지 쪽 +)")]
     [SerializeField] float slide;
 
@@ -80,9 +85,10 @@ public class HandReach : MonoBehaviour
 
     void LateUpdate()
     {
+        bool wide = Screen.width > Screen.height;
         var to = _mode == Mode.Held
             ? GripPose()
-            : new Pose(viewer.TransformPoint(idlePosition), viewer.rotation * Quaternion.Euler(idleEuler));
+            : new Pose(viewer.TransformPoint(wide ? wideIdlePosition : idlePosition), viewer.rotation * Quaternion.Euler(wide ? wideIdleEuler : idleEuler));
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / reachSeconds);
@@ -100,6 +106,7 @@ public class HandReach : MonoBehaviour
         var wrist = Vector3.ProjectOnPlane(viewer.position + heading * elbow - _anchor.position, axis);
         if (wrist.sqrMagnitude < 1e-6f) wrist = Vector3.ProjectOnPlane(-viewer.up, axis);
         var rot = Quaternion.LookRotation(axis, wrist) * Quaternion.Inverse(Quaternion.LookRotation(fingers.ThumbLocal, -fingers.FingerLocal));
+        if (_anchor == anchor) rot = Quaternion.AngleAxis(gripTilt, Vector3.Cross(wrist, -axis)) * rot;
         var back = rot * fingers.BackLocal;
         var palm = rot * Vector3.Scale(fingers.PalmLocal + fingers.FingerLocal * fingerShift, transform.lossyScale);
         return new Pose(_anchor.position + axis * slide + back * (_radius + palmGap) - palm, rot);

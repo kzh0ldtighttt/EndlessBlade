@@ -248,12 +248,12 @@ GameObject:
   - component: {fileID: 2719823976661410764}
   - component: {fileID: 1705351261582580267}
   m_Layer: 0
-  m_Name: LeavePrompt
+  m_Name: CornerPrompt
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &6805336236165924699
 RectTransform:
   m_ObjectHideFlags: 0
@@ -314,7 +314,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "[E] \uC791\uC5C5 \uB9C8\uCE58\uAE30"
+  m_Text: 
 --- !u!114 &1705351261582580267
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -435,4 +435,7 @@ MonoBehaviour:
   useFormat: "[E] {0} \uC0AC\uC6A9"
   pickText: "[E] \uC9D1\uAE30"
   pickToolsText: "[E] \uC9D1\uAC8C \uC9D1\uAE30"
-  leavePrompt: {fileID: 7833887721985890610}
+  putDownText: "[E] \uC9C4\uC5F4\uB300\uC5D0 \uB193\uAE30"
+  cornerPrompt: {fileID: 2719823976661410764}
+  leaveText: "[E] \uC791\uC5C5 \uB9C8\uCE58\uAE30"
+  endInspectText: "[\uD720 \uD074\uB9AD] \uAC10\uC0C1 \uC885\uB8CC"

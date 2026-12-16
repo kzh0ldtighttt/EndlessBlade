@@ -21,6 +21,9 @@ public class HammerRig : MonoBehaviour
     [SerializeField] Vector3 carryPosition = new Vector3(0.14f, -0.27f, 0.42f);
     [Tooltip("들고 있을 때 카메라 기준 회전(도)")]
     [SerializeField] Vector3 carryEuler;
+    [Tooltip("가로 화면(PC)에서 들고 있을 때 카메라 기준 위치(m)·회전(도). 위 값은 세로 화면용")]
+    [SerializeField] Vector3 wideCarryPosition = new Vector3(0.174f, -0.128f, 0.645f);
+    [SerializeField] Vector3 wideCarryEuler;
     [Tooltip("손잡이가 카메라 쪽에서 돌아간 각도(도, 위에서 볼 때 시계 방향 +)")]
     [SerializeField, Range(-180f, 180f)] float handleYaw = -45f;
     [Tooltip("손잡이를 쥔 오른손(망치 자식). 휘두르는 회전 중심")]
@@ -140,7 +143,7 @@ public class HammerRig : MonoBehaviour
     void LateUpdate()
     {
         if (_mode == Mode.Swing) return;   // 내려치기 코루틴이 직접 움직임
-        var to = _mode == Mode.Carry ? new Pose(viewer.TransformPoint(carryPosition), viewer.rotation * Quaternion.Euler(carryEuler))
+        var to = _mode == Mode.Carry ? CarryPose()
                : _mode == Mode.Ready ? Path(readyAngle, 0f) : _rest;
         if (_blend < 1f)
         {
@@ -148,6 +151,12 @@ public class HammerRig : MonoBehaviour
             to = Lerp(_from, to, _blend * _blend * (3f - 2f * _blend));
         }
         Put(to);
+    }
+
+    Pose CarryPose()
+    {
+        bool wide = Screen.width > Screen.height;
+        return new Pose(viewer.TransformPoint(wide ? wideCarryPosition : carryPosition), viewer.rotation * Quaternion.Euler(wide ? wideCarryEuler : carryEuler));
     }
 
     /// <summary>타격면이 아래를 보고 contact에 닿은 자세와, 그 자세를 휘두를 손목·축을 정한다.</summary>

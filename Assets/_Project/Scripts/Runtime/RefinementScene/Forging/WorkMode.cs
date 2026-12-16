@@ -85,13 +85,6 @@ public class WorkMode : MonoBehaviour
         if (Working && !Busy && !forging.IsDone && !NeedsTools && !NeedsOre) forging.Tap(screen);
     }
 
-    /// <summary>감상하는 동안 손·집게가 재료를 끌고 가지 않게 멈춘다.</summary>
-    public void Freeze(bool frozen)
-    {
-        motions.Tongs.enabled = !frozen;
-        hand.Freeze(frozen);
-    }
-
     IEnumerator Run(IEnumerator steps)
     {
         _busy = true;
@@ -106,7 +99,7 @@ public class WorkMode : MonoBehaviour
         yield return framing.Enter(forging.LookTarget(station.Stand), station.WorkFov);
         if (hand.Holding && station == anvil)
         {
-            yield return hand.Put(motions.AnvilRest);
+            yield return hand.Put(motions.Rested(motions.AnvilRest));
             OreAt = anvil;
         }
         if (NeedsOre && OreAt == station) yield return forging.Resume();   // 두고 간 작업을 이어서
@@ -128,7 +121,7 @@ public class WorkMode : MonoBehaviour
     IEnumerator PutRun()
     {
         if (!HeldItem) { yield return motions.PutToolsDown(); yield break; }
-        yield return forging.PutOnBench(hand.Holding ? hand.Put(motions.BenchRest) : motions.OntoBench());
+        yield return forging.PutOnBench(hand.Holding ? hand.Put(motions.Rested(motions.BenchRest)) : motions.OntoBench());
         OreAt = bench;
     }
 

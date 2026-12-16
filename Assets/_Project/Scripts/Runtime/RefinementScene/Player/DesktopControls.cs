@@ -55,7 +55,6 @@ public class DesktopControls : MonoBehaviour
         if (wheel != 0f && item)
         {
             _inspecting = true;
-            work.Freeze(true);
             inspect.Begin(item);
             inspect.Rotate(wheel);
             hud.ShowInspect(true);
@@ -79,7 +78,7 @@ public class DesktopControls : MonoBehaviour
 
     void Inspect(Mouse mouse)
     {
-        if (!inspect.Active) { _inspecting = false; work.Freeze(false); return; }
+        if (!inspect.Active) { _inspecting = false; return; }
         if (mouse.middleButton.wasPressedThisFrame) inspect.End();
         else inspect.Rotate(Notches(mouse));
         hud.ShowInspect(!inspect.Closing);

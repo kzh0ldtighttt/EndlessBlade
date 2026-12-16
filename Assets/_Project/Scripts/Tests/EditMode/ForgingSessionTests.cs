@@ -229,6 +229,30 @@ public class ForgingSessionTests
     }
 
     [Test]
+    public void EdgePoint_BitesNearSide_WithLocalThickness()
+    {
+        var box = new Vector3[8];
+        for (int i = 0; i < 8; i++) box[i] = new Vector3((i & 1) == 0 ? -0.1f : 0.1f, (i & 2) == 0 ? 0f : 0.06f, (i & 4) == 0 ? -0.01f : 0.01f);
+        float thickness = 0f;
+        var p = OreShapes.EdgePoint(box, new Vector3(0f, 0.03f, 0f), Vector3.right, 0.005f, 0.02f, ref thickness);
+        Assert.AreEqual(-0.095f, p.x, 1e-4f, "왼쪽에서 다가오면 왼쪽 가장자리 안쪽");
+        Assert.AreEqual(0.03f, p.y, 1e-4f);
+        Assert.AreEqual(0.06f, thickness, 1e-4f);
+    }
+
+    [TestCase(40f, 35f)]
+    [TestCase(-20f, -45f)]
+    public void TongsHeading_KeepsGrasp_AndPointsLongTipForward(float tongsYaw, float skew)
+    {
+        var level = Quaternion.Euler(5f, tongsYaw, 0f);
+        var blade = Quaternion.Euler(0f, tongsYaw + skew, 0f);
+        var grasp = Quaternion.Inverse(level) * blade;
+        Assert.AreEqual(0f, Quaternion.Angle(level, TongsAngles.Heading(level, grasp, false, 15f, 60f)), 0.1f, "덩어리는 문 각도 그대로");
+        var held = TongsAngles.Heading(level, grasp, true, 15f, 60f) * grasp;
+        Assert.AreEqual(0f, Quaternion.Angle(Quaternion.Euler(0f, 15f, 0f), held), 0.1f, "칼끝은 앞을 향하고 눕힌 채(구르지 않음)");
+    }
+
+    [Test]
     public void OreShapes_SitOnFloor_AndEndAtBladeShape()
     {
         var bladePts = new Vector3[400];

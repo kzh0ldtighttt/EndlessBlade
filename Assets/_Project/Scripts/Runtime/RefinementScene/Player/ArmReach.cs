@@ -12,7 +12,7 @@ public class ArmReach : MonoBehaviour
     [Tooltip("눈에서 어깨까지 내려온 높이(m)")]
     [SerializeField, Min(0f)] float shoulderDrop = 0.25f;
     [Tooltip("어깨에서 맨손이 닿는 거리(m, 몸을 숙이는 만큼 포함)")]
-    [SerializeField, Min(0.1f)] float arm = 1.15f;
+    [SerializeField, Min(0.1f)] float arm = 1.05f;
     [Tooltip("집게를 들었을 때 더 닿는 거리(m)")]
     [SerializeField, Min(0f)] float tongs = 0.2f;
 

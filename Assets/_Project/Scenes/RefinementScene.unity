@@ -20,7 +20,7 @@ RenderSettings:
   m_FogDensity: 0.01
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.13, g: 0.1, b: 0.17, a: 1}
+  m_AmbientSkyColor: {r: 0.26, g: 0.21, b: 0.32, a: 1}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
   m_AmbientIntensity: 1
@@ -290,7 +290,8 @@ MonoBehaviour:
   tilt: 20
   degreesPerNotch: 20
   spinSmoothing: 14
-  moveSeconds: 0.25
+  fadeSeconds: 0.25
+  fadeMaterial: {fileID: 2100000, guid: 1da7f990956145a4abf66d177cd73c7a, type: 2}
 --- !u!114 &12358288
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -343,7 +344,7 @@ MonoBehaviour:
   hand: {fileID: 1666587468}
   anvil: {fileID: 1376984580}
   shoulderDrop: 0.25
-  arm: 1.15
+  arm: 1.05
   tongs: 0.2
 --- !u!4 &29357714 stripped
 Transform:
@@ -7555,12 +7556,13 @@ MonoBehaviour:
   wideCarryEuler: {x: -53.79, y: 19.9, z: -12.38}
   pressYaw: 30
   pressPitch: 25
-  liftAim: {x: 20, y: 5}
+  liftAim: {x: 40, y: 5}
   oreHoldPosition: {x: 0, y: -0.3, z: 0.85}
   oreHoldPitch: 20
-  bladeCarryRoll: -90
-  bladeCarryPosition: {x: -0.3, y: -0.45, z: 0.45}
-  bladeCarryEuler: {x: 0, y: 25, z: 0}
+  longYaw: 15
+  longTurn: 60
+  hand: {fileID: 1102215086}
+  wristSide: {x: 0.254, y: 0.355}
   moveSeconds: 0.6
 --- !u!4 &837228363
 Transform:
@@ -9150,7 +9152,7 @@ Light:
   serializedVersion: 13
   m_Type: 1
   m_Color: {r: 0.55, g: 0.5, b: 0.85, a: 1}
-  m_Intensity: 0.35
+  m_Intensity: 0.6
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -11600,7 +11602,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::HandCarry
   hand: {fileID: 1450997182}
   viewer: {fileID: 1327036953}
-  orePosition: {x: 0.16, y: -0.2, z: 0.5}
+  wristPosition: {x: 0.212, y: -0.169, z: 0.422}
   oreGripShift: 0
   oreEuler: {x: 23.52, y: -107.61, z: -27.29}
   bladePosition: {x: 0.28, y: -0.35, z: 0.5}

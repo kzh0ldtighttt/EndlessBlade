@@ -2,21 +2,23 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>빈손(오른손)으로 식은 광석·칼날을 집어 들고 다닌다. 집게에 물린 재료는 TongsRig가 맡는다.
-/// 짧은 광석은 카메라 기준, 긴 소재·칼날은 몸(수평 방향) 기준 자세로 들어 고개를 숙여도 바닥·소품을 찌르지 않는다.</summary>
+/// 손목은 무엇을 들든 같은 자리(카메라 기준)이고, 쥔 뒤에는 손과 재료가 한 몸으로 움직인다.
+/// 긴 소재·칼날은 몸(수평 방향) 기준 각도로 세워 고개를 숙여도 바닥·소품을 찌르지 않는다.</summary>
 [DefaultExecutionOrder(100)]
 public class HandCarry : MonoBehaviour
 {
     [SerializeField] HandReach hand;
     [Tooltip("1인칭 카메라")]
     [SerializeField] Transform viewer;
-    [Tooltip("광석을 들 때 쥔 점의 카메라 기준 위치(m)")]
-    [SerializeField] Vector3 orePosition = new Vector3(0.16f, -0.2f, 0.5f);
+    [Tooltip("재료를 들고 다닐 때 손목의 카메라 기준 위치(m). 광석·긴 소재·칼날 모두 같음")]
+    [SerializeField] Vector3 wristPosition = new Vector3(0.212f, -0.169f, 0.422f);
     [Tooltip("광석을 쥐는 위치(m): 0 = 광석 중앙, + = 손이 엄지 쪽으로. 플레이 중에 바꿔도 바로 반영됨")]
     [SerializeField] float oreGripShift;
     [Tooltip("세로 화면의 광석 회전(도). PC에서는 씬의 오른손 회전을 따른다.")]
     [SerializeField] Vector3 oreEuler = new Vector3(-50f, -80f, 0f);
-    [Tooltip("긴 소재·칼날을 들 때 쥔 점의 몸 기준 위치(m)·회전(도, +z = 칼끝)")]
+    [Tooltip("긴 소재·칼날을 쥐는 손 각도를 정하는 쥔 점(몸 기준, m). 이 자리에서 손목이 팔꿈치를 향하는 각도로 쥠. 실제로 드는 위치는 wristPosition")]
     [SerializeField] Vector3 bladePosition = new Vector3(0.28f, -0.35f, 0.5f);
+    [Tooltip("긴 소재·칼날을 들 때 몸 기준 회전(도, +z = 칼끝)")]
     [SerializeField] Vector3 bladeEuler = new Vector3(-50f, -25f, 0f);
     [Tooltip("긴 소재에서 뿌리 쪽 끝부터 쥐는 점까지(m)")]
     [SerializeField, Min(0f)] float holdInset = 0.08f;
@@ -32,9 +34,7 @@ public class HandCarry : MonoBehaviour
 
     public bool Holding => _ore;
 
-    Quaternion _wideOreRotation;
-
-    void Start() => _wideOreRotation = hand.ConfigureOrePose(Quaternion.Euler(oreEuler));
+    void Start() => hand.ConfigureOrePose(Quaternion.Euler(oreEuler));
 
     public IEnumerator Take(OreView ore)
     {
@@ -45,8 +45,8 @@ public class HandCarry : MonoBehaviour
         _grip.localPosition = GripLocal(ore);
         // 덩어리는 폭과 두께를 가로질러 비스듬히 감싼다.
         float radius = compact ? (ore.Width + ore.HoldThickness) * 0.25f : ore.HoldThickness * 0.5f;
-        yield return hand.Grab(_grip, Vector3.forward, Mathf.Clamp(radius, gripRadius.x, gripRadius.y), compact);
-        _from = new Pose(compact ? _grip.position : ore.transform.position, ore.transform.rotation);
+        yield return hand.Grab(_grip, Mathf.Clamp(radius, gripRadius.x, gripRadius.y), compact ? (Pose?)null : new Pose(bladePosition, Quaternion.Euler(bladeEuler)));
+        _from = new Pose(_grip.position, ore.transform.rotation);
         _blend = 0f;
         _lifted = true;
         while (_blend < 1f) yield return null;
@@ -67,31 +67,18 @@ public class HandCarry : MonoBehaviour
     void LateUpdate()
     {
         if (!_lifted) return;
-        bool isLong = _ore.IsLong;
-        var basis = isLong ? Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) : viewer.rotation;
-        var oreRotation = Screen.width > Screen.height ? _wideOreRotation : Quaternion.Euler(oreEuler);
-        var rotation = basis * (isLong ? Quaternion.Euler(bladeEuler) : oreRotation);
-        var t = _ore.transform;
-        var position = viewer.position + basis * (isLong ? bladePosition : orePosition);
+        var rotation = _ore.IsLong ? Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) * Quaternion.Euler(bladeEuler) : hand.OreRotation * Quaternion.Inverse(hand.InHand);
+        var point = viewer.TransformPoint(wristPosition) + hand.WristToGrip(rotation * hand.InHand);
         _grip.localPosition = GripLocal(_ore);
-        var offset = Vector3.Scale(_grip.localPosition, t.lossyScale);
-        if (isLong) position -= rotation * offset;
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);
             float s = _blend * _blend * (3f - 2f * _blend);
-            position = Vector3.Lerp(_from.position, position, s);
+            point = Vector3.Lerp(_from.position, point, s);
             rotation = Quaternion.Slerp(_from.rotation, rotation, s);
         }
-        // 광석은 회전하는 메시 원점 대신 손이 닿은 점을 직선으로 옮긴다.
-        if (!isLong) position -= rotation * offset;
-        t.SetPositionAndRotation(position, rotation);
-    }
-
-    /// <summary>감상하는 동안 손과 재료를 따라 움직이지 않게 멈춘다.</summary>
-    public void Freeze(bool frozen)
-    {
-        enabled = !frozen;
-        hand.enabled = !frozen;
+        // 회전하는 메시 원점 대신 손이 닿은 점을 직선으로 옮긴다.
+        var t = _ore.transform;
+        t.SetPositionAndRotation(point - rotation * Vector3.Scale(_grip.localPosition, t.lossyScale), rotation);
     }
 }

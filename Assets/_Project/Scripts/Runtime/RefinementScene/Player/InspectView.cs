@@ -1,10 +1,11 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.Serialization;
 
-/// <summary>들고 있는 물체 감상. 물체만 전용 레이어·겹침 카메라로 또렷하게 그리고 나머지 화면은 흐리게 한다.
+/// <summary>들고 있는 물체 감상. 원본은 손이나 집게에 그대로 두고, 겉모습 복제본(InspectCopy)을 화면 가운데에 서서히 띄운다.
+/// 복제본만 전용 레이어·겹침 카메라로 또렷하게 그리고 나머지 화면은 흐리게 한다.
 /// 조립 씬(SwordPreviewView)처럼 기본 자세 위에 물체 로컬 축 하나의 회전만 더한다(축 = 가장 긴 방향).
-/// 끝내면 시작할 때의 위치·각도로 정확히 되돌린다. 시간은 scaled라 일시 정지하면 보던 각도 그대로 멈춘다.</summary>
+/// 끝내면 그 자리에서 서서히 사라진다. 시간은 scaled라 일시 정지하면 보던 각도 그대로 멈춘다.</summary>
 public class InspectView : MonoBehaviour
 {
     [SerializeField] Camera view;
@@ -21,35 +22,31 @@ public class InspectView : MonoBehaviour
     [Tooltip("휠 한 칸에 도는 각도(도)")]
     [SerializeField] float degreesPerNotch = 20f;
     [SerializeField, Min(1f)] float spinSmoothing = 14f;
-    [SerializeField, Min(0.01f)] float moveSeconds = 0.25f;
+    [Tooltip("나타나고 사라지는 시간(초)")]
+    [SerializeField, Min(0.01f), FormerlySerializedAs("moveSeconds")] float fadeSeconds = 0.25f;
+    [Tooltip("나타나고 사라지는 동안 씌울 투명 재질(원석·칼날 발광 재질의 Transparent 사본)")]
+    [SerializeField] Material fadeMaterial;
 
-    readonly List<(GameObject go, int layer)> _layers = new List<(GameObject, int)>();
-    Transform _item;
-    Pose _held;
+    InspectCopy _copy;
     Vector3 _center, _axis, _target;
     Quaternion _base;
     LayerMask _volumeMask;
     float _spin, _spinGoal, _blend;
     bool _closing, _post;
 
-    public bool Active => _item;
-    /// <summary>종료를 받아 원래 자세로 돌아가는 중.</summary>
+    public bool Active => _copy != null;
+    /// <summary>종료를 받아 사라지는 중.</summary>
     public bool Closing => _closing;
     public float Spin => _spinGoal;
 
     public void Begin(Transform item)
     {
-        if (_item) return;
-        _item = item;
-        _held = new Pose(item.position, item.rotation);
+        if (Active) return;
+        _copy = new InspectCopy(item, layer, fadeMaterial);
         _spin = _spinGoal = _blend = 0f;
         _closing = false;
-        Frame();
-        foreach (var r in item.GetComponentsInChildren<Renderer>(true))
-        {
-            _layers.Add((r.gameObject, r.gameObject.layer));
-            r.gameObject.layer = layer;
-        }
+        Frame(Vector3.Dot(item.position - view.transform.position, view.transform.forward));
+        Draw();
         var data = view.GetUniversalAdditionalCameraData();
         _post = data.renderPostProcessing;
         _volumeMask = data.volumeLayerMask;
@@ -64,12 +61,9 @@ public class InspectView : MonoBehaviour
     public void End() => _closing = true;
 
     /// <summary>긴 축이 화면에 눕고 얇은 면이 카메라를 보는 기본 자세와, 화면에 들어오는 거리를 정한다.</summary>
-    void Frame()
+    void Frame(float heldDistance)
     {
-        float heldDistance = Vector3.Dot(_item.position - view.transform.position, view.transform.forward);
-        _item.rotation = Quaternion.identity;   // 축에 맞춘 크기를 재려고 잠깐 돌림
-        PreviewMath.LocalBounds(_item, _item, out var b);
-        _item.rotation = _held.rotation;
+        PreviewMath.LocalBounds(_copy.Root, _copy.Root, out var b);   // 아직 회전 0이라 축에 맞춘 크기
         _center = b.center;
         var size = b.size;
         int longest = size.x > size.y ? (size.x > size.z ? 0 : 2) : (size.y > size.z ? 1 : 2);
@@ -90,24 +84,29 @@ public class InspectView : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!_item) return;
-        _blend = Mathf.MoveTowards(_blend, _closing ? 0f : 1f, Time.deltaTime / moveSeconds);
+        if (!Active) return;
+        _blend = Mathf.MoveTowards(_blend, _closing ? 0f : 1f, Time.deltaTime / fadeSeconds);
         if (_closing && _blend <= 0f) { Close(); return; }
         _spin = Mathf.Lerp(_spin, _spinGoal, 1f - Mathf.Exp(-spinSmoothing * Time.deltaTime));
+        Draw();
+    }
+
+    void OnDisable() { if (Active) Close(); }
+
+    void Draw()
+    {
         var rotation = _base * Quaternion.AngleAxis(_spin, _axis);
-        float s = _blend * _blend * (3f - 2f * _blend);
-        _item.SetPositionAndRotation(Vector3.Lerp(_held.position, _target - rotation * Vector3.Scale(_center, _item.lossyScale), s), Quaternion.Slerp(_held.rotation, rotation, s));
+        _copy.Root.SetPositionAndRotation(_target - rotation * _center, rotation);
+        _copy.Show(Mathf.SmoothStep(0f, 1f, _blend));
     }
 
     void Close()
     {
-        _item.SetPositionAndRotation(_held.position, _held.rotation);
-        foreach (var (go, old) in _layers) go.layer = old;
-        _layers.Clear();
+        _copy.Dispose();
+        _copy = null;
         var data = view.GetUniversalAdditionalCameraData();
         data.renderPostProcessing = _post;
         data.volumeLayerMask = _volumeMask;
         rig.SetActive(false);
-        _item = null;
     }
 }

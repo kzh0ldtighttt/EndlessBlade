@@ -143,6 +143,26 @@ public static class OreShapes
     }
 
     /// <summary>z 근처(±band) 점들의 두께(y 범위). 집게가 물 두께.</summary>
+    /// <summary>center를 지나는 수평 방향 dir의 뒤쪽 가장자리에서 inset만큼 안으로 들어온 점(높이 = 그곳 두께의 가운데)과 두께. 표본은 band 안의 꼭짓점.</summary>
+    public static Vector3 EdgePoint(Vector3[] points, Vector3 center, Vector3 dir, float inset, float band, ref float thickness)
+    {
+        var side = new Vector3(dir.z, 0f, -dir.x);
+        float edge = 0f;
+        foreach (var p in points)
+            if (Mathf.Abs(Vector3.Dot(p - center, side)) < band) edge = Mathf.Min(edge, Vector3.Dot(p - center, dir));
+        var at = center + dir * Mathf.Min(0f, edge + inset);
+        float lo = float.MaxValue, hi = float.MinValue;
+        foreach (var p in points)
+        {
+            if ((p.x - at.x) * (p.x - at.x) + (p.z - at.z) * (p.z - at.z) > band * band) continue;
+            lo = Mathf.Min(lo, p.y); hi = Mathf.Max(hi, p.y);
+        }
+        if (hi <= lo) return at;
+        thickness = hi - lo;
+        at.y = (lo + hi) * 0.5f;
+        return at;
+    }
+
     public static float ThicknessNear(Vector3[] points, float z, float band)
     {
         float lo = float.MaxValue, hi = float.MinValue;

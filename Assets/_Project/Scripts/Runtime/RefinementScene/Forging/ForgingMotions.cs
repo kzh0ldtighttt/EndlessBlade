@@ -40,6 +40,8 @@ public class ForgingMotions : MonoBehaviour
 
     /// <summary>작업대에 재료를 둘 자리: 짧은 원석은 원래 자리, 길어진 소재·칼날은 칼날 자리.</summary>
     public Pose BenchRest => ore.IsLong ? new Pose(benchSpot.position, benchSpot.rotation) : _benchOre;
+    /// <summary>든 재료를 rest에 내려놓을 자세: 덩어리는 손안에서 돌지 않게 지금 향한 쪽 그대로 눕힌다.</summary>
+    public Pose Rested(Pose rest) => ore.IsLong ? rest : new Pose(rest.position, Quaternion.LookRotation(Vector3.ProjectOnPlane(ore.transform.forward, Vector3.up), Vector3.up));
     public Pose AnvilRest => new Pose(anvilSpot.position, anvilSpot.rotation);
 
     /// <summary>왼손 집게, 오른손 망치를 각자 손을 뻗어 쥐고 든다.</summary>
@@ -50,8 +52,8 @@ public class ForgingMotions : MonoBehaviour
     /// <summary>집게와 망치를 작업대 원래 자리에 내려놓고 손을 뗀다.</summary>
     public IEnumerator PutToolsDown() => Both(PutDown(leftHand, () => tongs.PutDown()), PutHammerDown());
 
-    /// <summary>원석을 그 자리에서 집게로 문다(lifting = 집어 들 각도로).</summary>
-    public IEnumerator Grip(bool lifting) => tongs.Follow(ore, lifting);
+    /// <summary>원석을 그 자리에서 집게로 문다(lifting = 집어 들 각도로, 아니면 누르는 각도로).</summary>
+    public IEnumerator Grip(bool lifting) => lifting ? tongs.Grab(ore) : tongs.Follow(ore);
 
     public IEnumerator Raise() => tongs.Carry();
 
@@ -88,8 +90,9 @@ public class ForgingMotions : MonoBehaviour
     /// <summary>작업대 위에 재료를 내려놓고 집게를 뗀다.</summary>
     public IEnumerator OntoBench()
     {
-        var rest = BenchRest;
-        yield return Both(tongs.Follow(ore), Place(rest.position + Vector3.up * anvilClearance, rest.rotation, 0.05f));
+        var rest = Rested(BenchRest);
+        tongs.Keep();
+        yield return Place(rest.position + Vector3.up * anvilClearance, rest.rotation, 0.05f);
         yield return Place(rest.position, rest.rotation, 0f);
         tongs.Release();
         yield return tongs.Carry();

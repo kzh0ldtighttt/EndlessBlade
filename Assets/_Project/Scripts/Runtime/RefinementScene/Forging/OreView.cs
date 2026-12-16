@@ -72,9 +72,15 @@ public class OreView : MonoBehaviour
         }
     }
     public Vector3 TopCenter => SurfacePoint(_shape.center);
-    /// <summary>집게가 잡는 점(뿌리 쪽 끝, 두께 가운데).</summary>
-    public Vector3 HoldPoint => transform.TransformPoint(HoldInner);
+    /// <summary>집게가 잡는 점(뿌리 쪽 끝, 두께 가운데), 이 오브젝트 로컬.</summary>
     public Vector3 HoldInner => HoldLocal(holdInset);
+    /// <summary>approach(이 오브젝트 로컬) 방향으로 다가오는 집게가 무는 점과 그곳의 두께: 덩어리는 집게 쪽 가장자리에서 조금 안쪽, 긴 소재는 뿌리 쪽 끝.</summary>
+    public Vector3 BiteLocal(Vector3 approach, out float thickness)
+    {
+        thickness = _holdThickness;
+        approach.y = 0f;
+        return IsLong || approach == Vector3.zero ? HoldInner : OreShapes.EdgePoint(_pivot, _shape.center, approach.normalized, holdInset, 0.02f, ref thickness);
+    }
     /// <summary>뿌리 쪽 끝에서 inset만큼 안쪽(짧으면 가운데)의 잡는 점, 이 오브젝트 로컬.</summary>
     public Vector3 HoldLocal(float inset) => new Vector3(_shape.center.x, _shape.center.y, Mathf.Min(_shape.center.z, _shape.min.z + inset));
     /// <summary>지금 형태의 길이(m, 칼끝 방향).</summary>

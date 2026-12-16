@@ -158,11 +158,13 @@ public class OreView : MonoBehaviour
         _fade.Apply(progress);
     }
 
-    /// <summary>탭한 광선이 실제 표면에 닿은 점(이 오브젝트 로컬). 표면을 빗나가면(터치 여유 안) fallback 점.</summary>
-    public Vector3 SurfaceLocal(Ray ray, Vector3 fallbackWorld)
+    /// <summary>누른 광선이 소재에 닿았는지와 그 점(이 오브젝트 로컬). 표면을 빗나가도 터치 여유 안이면 닿은 것으로 본다.</summary>
+    public bool TryHit(Ray ray, out Vector3 local)
     {
         Physics.SyncTransforms();   // 진동 직후에도 콜라이더 위치가 맞게(입력 때만)
-        return transform.InverseTransformPoint(surface.Raycast(ray, out var hit, 50f) ? hit.point : fallbackWorld);
+        bool hit = surface.Raycast(ray, out var at, 50f) || touch.Raycast(ray, out at, 50f);
+        local = hit ? transform.InverseTransformPoint(at.point) : default;
+        return hit;
     }
 
     /// <summary>저장한 로컬 점 위치의 지금 형태 윗면(망치가 닿을 점). 집게 자리와 끝은 피한다.</summary>

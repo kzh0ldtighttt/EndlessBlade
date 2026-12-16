@@ -36,8 +36,15 @@ public class TongsRig : MonoBehaviour
     [SerializeField, Range(0f, 75f)] float oreHoldPitch = 20f;
     [Tooltip("긴 소재·칼날을 들 때 칼끝이 향하는 몸 기준 각도(도, 0 = 정면, + = 오른쪽)")]
     [SerializeField, Range(-90f, 90f)] float longYaw = 15f;
-    [Tooltip("긴 소재·칼날 때문에 집게가 정면(들 때)이나 시선(집을 때)에서 벗어날 수 있는 최대 각도(도)")]
-    [SerializeField, Range(0f, 90f)] float longTurn = 60f;
+    [Tooltip("긴 소재·칼날을 집을 때 집게가 시선보다 오른쪽으로 향하는 각도의 범위(도). 이 안에서 칼날 방향에 맞추고, 벗어나면 왼손목이 꺾인다")]
+    [SerializeField] Vector2 longAim = new Vector2(20f, 60f);
+    [Header("보너스 타격 떨림(문 점을 중심으로 손잡이만 흔들림)")]
+    [SerializeField, Min(0f)] float shakeAngle = 2.5f;
+    [Tooltip("떨림 횟수(초당)")]
+    [SerializeField, Min(1f)] float shakeFrequency = 26f;
+    [Tooltip("떨림이 1/e로 줄어드는 시간(초)")]
+    [SerializeField, Min(0.01f)] float shakeDecay = 0.06f;
+    [Header("움직임")]
     [Tooltip("집게를 쥔 왼손")]
     [SerializeField] HandReach hand;
     [Tooltip("들고 다닐 때 왼손목이 몸 가운데에서 왼쪽으로 떨어진 거리(m): 세로 화면(x), 가로 화면(y). 빈 집게·광석·칼날 모두 같음")]
@@ -54,7 +61,7 @@ public class TongsRig : MonoBehaviour
     bool _press;           // Follow: 누르는 각도로 맞춤(아니면 문 각도 그대로)
     bool _attached;        // Follow: 이미 잡고 있던 원석(옮기는 동안 집게 끝을 붙인 채 돌기만)
     Pose _from, _rest;
-    float _blend = 1f, _gripped = -1f, _biteRoll;
+    float _blend = 1f, _gripped = -1f, _biteRoll, _shake = -1f;
 
     public Collider Touch => touch;
     /// <summary>손에 들려 있음(작업대에 놓이지 않음).</summary>
@@ -64,17 +71,16 @@ public class TongsRig : MonoBehaviour
 
     void Awake() { _from = _rest = new Pose(transform.position, transform.rotation); }
 
-    /// <summary>손에 든다. 재료를 물고 있으면 지금 문 각도 그대로 함께 든다. 모루·담금질 작업을 마친 긴 소재는 작업하느라 틀어진 각도를 집게 방향으로 되돌린다.</summary>
+    /// <summary>손에 든다. 재료를 물고 있으면 지금 문 각도 그대로 함께 든다.
+    /// 긴 소재는 물린 점을 축으로 집게 방향에 맞춰 돌려 든다(집게째 돌리면 왼손목이 꺾임).</summary>
     public IEnumerator Carry(float floor = float.NegativeInfinity)
     {
         _carryFloor = floor;
         if (_ore)
         {
             _graspFrom = Quaternion.Inverse(transform.rotation) * _ore.transform.rotation;
-            bool realign = _mode == Mode.Follow && _press && _ore.IsLong;
-            _grasp = realign ? Quaternion.Euler(-liftAim.y, 0f, 0f) : _graspFrom;
-            _heading = realign ? Quaternion.Euler(liftAim.y, longYaw, 0f)
-                : TongsAngles.Heading(Quaternion.Inverse(Body) * transform.rotation, _grasp, _ore.IsLong, longYaw, longTurn);
+            _grasp = _ore.IsLong ? Quaternion.Euler(-liftAim.y, 0f, 0f) : _graspFrom;
+            _heading = _ore.IsLong ? Quaternion.Euler(liftAim.y, longYaw, 0f) : Quaternion.Inverse(Body) * transform.rotation;
         }
         if (jaw) jaw.SetHeld(true);
         return Blend(Mode.Carry);
@@ -84,7 +90,7 @@ public class TongsRig : MonoBehaviour
     public IEnumerator Grab(OreView ore)
     {
         var sight = ore.transform.TransformPoint(ore.HoldInner) - viewer.position;
-        float yaw = ore.IsLong ? Mathf.Clamp(TongsAngles.Between(sight, ore.transform.forward), -longTurn, longTurn) : liftAim.x;   // 긴 소재는 그 방향을 따라
+        float yaw = ore.IsLong ? Mathf.Clamp(TongsAngles.Between(sight, ore.transform.forward), longAim.x, longAim.y) : liftAim.x;
         var rot = TongsAngles.Aim(sight, yaw, liftAim.y);
         _grasp = Quaternion.Inverse(rot) * ore.transform.rotation;
         _bite = ore.BiteLocal(ore.transform.InverseTransformDirection(rot * Vector3.forward), out _thickness);
@@ -107,6 +113,9 @@ public class TongsRig : MonoBehaviour
         _mode = Mode.Follow;
         _blend = 1f;
     }
+
+    /// <summary>보너스 타격이 닿은 순간 손잡이를 짧게 떤다. 왼손은 손잡이를 따라오고 턱은 문 점에 남는다.</summary>
+    public void Shake() => _shake = 0f;
 
     IEnumerator Attach(OreView ore, bool press)
     {
@@ -166,12 +175,20 @@ public class TongsRig : MonoBehaviour
             jaw.Grip(_gripped);
         }
         if (jaw && _ore) jaw.SetRollOffset(_biteRoll = TongsAngles.BiteRoll(transform.up, _ore.transform.up, grip.forward, _biteRoll));
+        if (_shake >= 0f && follow) ShakeHandle();
         if (_mode != Mode.Carry || !_ore) return;
         _ore.transform.rotation = transform.rotation * Quaternion.Slerp(_graspFrom, _grasp, s);
         _ore.transform.position += grip.position - _ore.transform.TransformPoint(_bite);
         float lift = Mathf.Max(0f, _carryFloor - _ore.WorldBottom);
         transform.position += Vector3.up * lift;
         _ore.transform.position += Vector3.up * lift;
+    }
+
+    void ShakeHandle()
+    {
+        _shake += Time.deltaTime;
+        transform.RotateAround(grip.position, transform.right, shakeAngle * Mathf.Exp(-_shake / shakeDecay) * Mathf.Sin(_shake * shakeFrequency * 2f * Mathf.PI));
+        if (_shake > shakeDecay * 5f) _shake = -1f;
     }
 
     /// <summary>왼손목을 정해진 좌우 자리에 두려면 집게를 오른쪽으로 옮길 거리(m).</summary>

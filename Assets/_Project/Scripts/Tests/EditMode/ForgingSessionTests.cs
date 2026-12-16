@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -240,16 +241,73 @@ public class ForgingSessionTests
         Assert.AreEqual(0.06f, thickness, 1e-4f);
     }
 
-    [TestCase(40f, 35f)]
-    [TestCase(-20f, -45f)]
-    public void TongsHeading_KeepsGrasp_AndPointsLongTipForward(float tongsYaw, float skew)
+    [TestCase(0.5f, true)]
+    [TestCase(1f, true)]
+    [TestCase(1.01f, false)]
+    public void BonusWindow_CountsOnceWithinTime(float after, bool expected)
     {
-        var level = Quaternion.Euler(5f, tongsYaw, 0f);
-        var blade = Quaternion.Euler(0f, tongsYaw + skew, 0f);
-        var grasp = Quaternion.Inverse(level) * blade;
-        Assert.AreEqual(0f, Quaternion.Angle(level, TongsAngles.Heading(level, grasp, false, 15f, 60f)), 0.1f, "덩어리는 문 각도 그대로");
-        var held = TongsAngles.Heading(level, grasp, true, 15f, 60f) * grasp;
-        Assert.AreEqual(0f, Quaternion.Angle(Quaternion.Euler(0f, 15f, 0f), held), 0.1f, "칼끝은 앞을 향하고 눕힌 채(구르지 않음)");
+        var w = new BonusWindow();
+        Assert.IsFalse(w.Claim(0f, 1f), "표시가 뜨기 전");
+        w.Open(10f);
+        Assert.AreEqual(expected, w.Claim(10f + after, 1f));
+        Assert.IsFalse(w.Claim(10f + after, 1f), "같은 표시는 한 번만");
+    }
+
+    [Test]
+    public void BonusHit_CutsTwo_AndFinishesOnce()
+    {
+        var s = new ForgingSession(3, 3, 30f, 0.25f, 3f, 3f, new System.Random(1), 3, 3, 5);
+        void Do(ForgeTarget t) { Assert.IsTrue(s.TryBegin(t)); s.Finish(); }
+        void Hit(int count) { Assert.IsTrue(s.TryBegin(ForgeTarget.Ore)); Assert.IsTrue(s.RegisterHit(count)); Assert.IsFalse(s.RegisterHit(count), "한 동작에 한 번"); s.Finish(); }
+        Do(ForgeTarget.Tongs); Do(ForgeTarget.Ore); s.Tick(3f, true); Do(ForgeTarget.Anvil);
+        Hit(2);
+        Assert.AreEqual(2, s.Hits);
+        Hit(2);   // 남은 1회에 보너스
+        Assert.AreEqual(3, s.Hits, "목표를 넘지 않음");
+        Assert.AreEqual(1f, s.Progress);
+        Assert.AreEqual(ForgeStep.NextCycle, s.Step);
+        Assert.AreEqual(0, s.Cycles);
+        s.Lift(); s.Tick(3f, true);
+        Assert.IsTrue(s.TryBegin(ForgeTarget.Quench)); s.BeginQuench(); s.Tick(3f); s.Finish();
+        Do(ForgeTarget.Anvil);
+        Hit(2); Hit(2);
+        Assert.AreEqual(1, s.Cycles, "후속 가공도 한 번만 집계");
+        Assert.AreEqual(0, s.CycleHits);
+    }
+
+    [Test]
+    public void WalkPlan_StaysInside_UsesAllSides_AndSkipsBlocked()
+    {
+        var rng = new System.Random(7);
+        var half = new Vector2(0.7f, 0.5f);
+        var at = Vector2.zero;
+        var seen = new HashSet<WalkSide>();
+        for (int i = 0; i < 2000; i++)
+        {
+            Assert.IsTrue(WalkPlan.TryNext(at, half, 0.4f, rng, _ => true, out var to));
+            Assert.That(Mathf.Abs(to.x), Is.LessThanOrEqualTo(half.x));
+            Assert.That(Mathf.Abs(to.y), Is.LessThanOrEqualTo(half.y));
+            seen.Add(WalkPlan.SideSeen(to - at, Vector2.up));
+            at = to;
+        }
+        Assert.AreEqual(4, seen.Count);
+        for (int i = 0; i < 20; i++)
+        {
+            Assert.IsTrue(WalkPlan.TryNext(Vector2.zero, half, 0.4f, rng, p => p.x > 0.1f, out var to), "막힌 쪽은 건너뜀");
+            Assert.AreEqual(new Vector2(0.4f, 0f), to);
+        }
+        Assert.IsFalse(WalkPlan.TryNext(Vector2.zero, half, 0.4f, rng, _ => false, out var stay));
+        Assert.AreEqual(Vector2.zero, stay);
+    }
+
+    [Test]
+    public void WalkPlan_SideSeen_MatchesViewer()
+    {
+        var toViewer = Vector2.down;   // 보는 사람이 -z에서 +z를 봄
+        Assert.AreEqual(WalkSide.Front, WalkPlan.SideSeen(Vector2.down, toViewer));
+        Assert.AreEqual(WalkSide.Back, WalkPlan.SideSeen(Vector2.up, toViewer));
+        Assert.AreEqual(WalkSide.Right, WalkPlan.SideSeen(Vector2.right, toViewer));
+        Assert.AreEqual(WalkSide.Left, WalkPlan.SideSeen(Vector2.left, toViewer));
     }
 
     [Test]

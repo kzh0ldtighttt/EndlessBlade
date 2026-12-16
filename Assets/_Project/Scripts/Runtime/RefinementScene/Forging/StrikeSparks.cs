@@ -41,8 +41,8 @@ public class StrikeSparks : MonoBehaviour
         _fx.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
     }
 
-    /// <summary>at(망치가 닿은 점)에서 강도(0~1)만큼 한 번 튀긴다.</summary>
-    public void Play(Vector3 at, float strength)
+    /// <summary>at(망치가 닿은 점)에서 강도(0~1)만큼 한 번 튀긴다. boost = 입자 수 배율.</summary>
+    public void Play(Vector3 at, float strength, float boost = 1f)
     {
         var up = Quaternion.Euler(Random.Range(-tiltJitter, tiltJitter), 0f, Random.Range(-tiltJitter, tiltJitter)) * Vector3.up;
         var offset = Random.insideUnitSphere * positionJitter;
@@ -51,7 +51,7 @@ public class StrikeSparks : MonoBehaviour
         var main = _fx.main;
         main.startSizeMultiplier = _size * Random.Range(variation.x, variation.y);
         main.startSpeedMultiplier = _speed * Random.Range(variation.x, variation.y) * Mathf.Lerp(0.8f, 1.2f, strength);
-        int n = Mathf.RoundToInt(Mathf.Lerp(count.x, count.y, strength) * Random.Range(variation.x, variation.y));
+        int n = Mathf.RoundToInt(Mathf.Lerp(count.x, count.y, strength) * boost * Random.Range(variation.x, variation.y));
         _fx.emission.SetBurst(0, new ParticleSystem.Burst(0f, (short)Mathf.Max(1, n)));
         _fx.Clear(true);
         _fx.Play(true);

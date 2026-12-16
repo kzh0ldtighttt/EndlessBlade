@@ -116,19 +116,19 @@ public sealed class ForgingSession
         if (Step == ForgeStep.Strike) Step = ForgeStep.ToAnvil;
     }
 
-    /// <summary>망치가 원석에 닿은 순간. 타격 동작 하나에 한 번만 집계되고, 목표에 닿으면 담금질 대기(열 유지)로.</summary>
-    public bool RegisterHit()
+    /// <summary>망치가 원석에 닿은 순간. 타격 동작 하나에 한 번만 집계되고(count = 줄일 남은 타격 수, 목표를 넘지 않음), 목표에 닿으면 담금질 대기(열 유지)로.</summary>
+    public bool RegisterHit(int count = 1)
     {
         if (_pending != ForgeTarget.Ore || Step != ForgeStep.Strike) return false;
         if (IsShaped)   // 후속 가공 타격(형태는 그대로)
         {
             if (_struck) return false;
             _struck = true;
-            CycleHits++;
+            CycleHits = Math.Min(_cycleHits, CycleHits + count);
             return true;   // _pending은 동작이 끝날 때(Finish) 사이클 집계에 씀
         }
         _pending = ForgeTarget.None;
-        Hits++;
+        Hits = Math.Min(TargetHits, Hits + count);
         if (!IsShaped) return true;
         Step = ForgeStep.NextCycle;   // 형태 완성 → 첫 후속 가공 사이클(가열부터)
         _cooling = false;

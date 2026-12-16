@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>재련 씬 1인칭 원석 가열·타격 흐름. 짧은 탭은 카메라 레이캐스트로 대상(작업대 집게·망치, 원석, 모루, 기름통)을 판별해
 /// 손이 닿으면 행동하고 닿지 않으면 그 작업 지점으로 걸어가기만 한다. 드래그는 시점을 돌린다(걷는 중에도). 가열은 든 재료가 불에 닿은 동안 저절로 된다.
-/// 단계가 바뀌면 한 번 다음 대상을 바라보게 하고, 원석을 탭한 실제 표면 점(원석 로컬)을 망치 타격점으로 쓴다.
+/// 단계가 바뀌면 한 번 다음 대상을 바라보게 하고, 칠 수 있을 때는 어디를 탭해도 한 번 친다(소재를 탭했으면 그 표면 점, 아니면 소재 가운데).
 /// 진행 상태·열량·타격 수·완료 판정은 ForgingSession(순수 로직), 손·도구 움직임은 ForgingMotions가 맡는다.
 /// PC에서는 DesktopControls가 TouchInput을 끄고, WorkMode가 작업 모드에서 같은 탭 판정(Tap)을 부른다.</summary>
 public class ForgingController : MonoBehaviour
@@ -13,11 +13,10 @@ public class ForgingController : MonoBehaviour
     [SerializeField] PlayerRig player;
     [SerializeField] ForgingMotions motions;
     [SerializeField] OreView ore;
-    [SerializeField] OreShake oreShake;
-    [SerializeField] StrikeSparks sparks;
+    [SerializeField] StrikeFeedback feedback;
     [SerializeField] FireZone fire;
     [SerializeField] ArmReach reach;
-    [Tooltip("다음 타격 위치 표시(칼끝 → 몸통). 비우면 탭한 곳을 침")]
+    [Tooltip("다음 타격 위치 표시(칼끝 → 몸통). 제때 누르면 보너스 타격")]
     [SerializeField] StrikeGuide guide;
     [Tooltip("작업대(집게·망치·원석이 놓인 곳) 터치 콜라이더")]
     [SerializeField] Collider benchTouch;
@@ -39,9 +38,8 @@ public class ForgingController : MonoBehaviour
     [SerializeField, Min(1)] int cycleHits = 3;
     [SerializeField, Min(1)] int minCycles = 3;
     [SerializeField, Min(1)] int maxCycles = 5;
-    [SerializeField] AudioSource sfx;
-    [Tooltip("망치가 닿을 때 하나를 골라 재생")]
-    [SerializeField] AudioClip[] clangs;
+    [Tooltip("보너스 타격 한 번이 줄이는 남은 타격 수")]
+    [SerializeField, Min(1)] int bonusHits = 2;
 
     [Header("열")]
     [Tooltip("새빨간 상태에서 원래 색까지 식는 시간(초, 선형)")]
@@ -62,6 +60,7 @@ public class ForgingController : MonoBehaviour
     PointerGesture _gesture;
     Vector3 _strikeLocal, _strikePoint;
     int _focusKey;
+    bool _bonus;   // 지금 타격이 보너스인지(누른 순간 정함)
     bool _moving, _hammerHome;   // _moving: 단계와 상관없는 동작(망치 내려놓기, 모루에서 들고 떠나기)
 
     /// <summary>화면 탭·드래그를 직접 읽을지(모바일). PC 조작이 켜지면 꺼진다.</summary>
@@ -117,23 +116,31 @@ public class ForgingController : MonoBehaviour
         if (Busy) return;
         var ray = view.ScreenPointToRay(screen);
         ray.origin = view.transform.position;   // 바짝 붙으면 near 평면이 판정 상자 안이라 못 맞히므로 조준(AimSelector)처럼 눈에서 쏨
-        var action = Pick(ray, out var point, out var stand);
+        if (CanStrike) { Strike(ray); return; }
+        var action = Pick(ray, out var stand);
         if (stand == null || (Station && stand != Station)) return;
         if (_session.IsDone && stand == benchStand && !_hammerHome && reach.ToTools) { StartCoroutine(ReturnHammer()); return; }   // 완료 후 작업대: 망치만 원래 자리로(집게는 계속 듦)
         bool pinned = _session.OreOnAnvil && !_session.IsDone;   // 집게로 모루에 누르고 있는 동안은 떠나지 않음
         bool release = pinned && (stand == forgeStand ? _session.NeedsFire : action == ForgeTarget.Complete && (_session.CanComplete || _session.Next == action));   // 다음 일이 다른 곳이면 들고 떠남
         if (pinned && stand != anvilStand && !release) return;
-        bool strike = action == ForgeTarget.Ore && _session.OreOnAnvil;
-        if (strike && guide && !guide.Accepts(ore.transform.TransformPoint(ore.SurfaceLocal(ray, point)))) return;   // 표시 근처만 타격
         if (action != ForgeTarget.None && Reaches(action) && _session.TryBegin(action))
         {
-            if (strike) _strikeLocal = guide ? guide.StrikeLocal : ore.SurfaceLocal(ray, point);
             StartCoroutine(Run(action));
             return;
         }
         if (Station || stand == player.At) return;
         if (release) StartCoroutine(LeaveAnvil(stand));
         else if (!pinned) StartCoroutine(player.WalkTo(stand, LookTarget(stand)));
+    }
+
+    bool CanStrike => _session.Next == ForgeTarget.Ore && _session.OreOnAnvil && (Station ? Station == anvilStand : TouchInput) && reach.ToAnvil;
+
+    void Strike(Ray ray)
+    {
+        bool onOre = ore.TryHit(ray, out _strikeLocal);
+        if (!onOre) _strikeLocal = ore.transform.InverseTransformPoint(ore.TopCenter);
+        _bonus = onOre && guide && guide.ClaimBonus(ore.transform.TransformPoint(_strikeLocal));
+        if (_session.TryBegin(ForgeTarget.Ore)) StartCoroutine(Run(ForgeTarget.Ore));
     }
 
     bool Reaches(ForgeTarget action)
@@ -149,9 +156,8 @@ public class ForgingController : MonoBehaviour
     }
 
     /// <summary>탭 위치에서 가장 가까운 대상과 그 작업 지점. 손에 든 도구·원석은 대상에서 뺀다.</summary>
-    ForgeTarget Pick(Ray ray, out Vector3 point, out Transform stand)
+    ForgeTarget Pick(Ray ray, out Transform stand)
     {
-        point = default;
         stand = null;
         var result = ForgeTarget.None;
         float best = float.MaxValue;
@@ -172,7 +178,6 @@ public class ForgingController : MonoBehaviour
             best = _hits[i].distance;
             result = t;
             stand = s;
-            point = _hits[i].point;
         }
         return result;
     }
@@ -260,10 +265,8 @@ public class ForgingController : MonoBehaviour
 
     void OnContact(float strength)
     {
-        if (!_session.RegisterHit()) return;
-        if (clangs.Length > 0) sfx.PlayOneShot(clangs[Random.Range(0, clangs.Length)], Mathf.Lerp(0.6f, 1f, strength));
-        sparks.Play(_strikePoint, strength);
-        oreShake.Kick(strength);
+        if (!_session.RegisterHit(_bonus ? bonusHits : 1)) return;
+        feedback.Play(_strikePoint, strength, _bonus);
         if (!ore.IsFinished) ore.MorphTo(_session.Progress);   // 후속 가공은 완성 형태 그대로
     }
 

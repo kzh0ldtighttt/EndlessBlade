@@ -2,7 +2,9 @@
 
 > 2026-12-15 정리(해결·중복 기록 삭제, 버전별 상세는 CHANGELOG.md). 이전 전체본은 git **0e429d1**, 더 이전(폐기된 2D 무대)은 **acdb900**.
 
-## 현재 상태 (v0.24.0)
+## 현재 상태 (v0.25.0)
+
+> v0.25.0: 재련 씬 PC 1인칭 조작(WASD·마우스·E·휠), 작업 모드, 손 집기, 감상, 전 씬 Esc 일시 정지. 모바일 터치 흐름은 그대로 보존(후순위 개발).
 
 > v0.22.0: 집게 개폐(TongsJaw), 칼끝부터 단조(OreShapes + StrikeGuide), 접촉 순간 변형, 장갑 리깅(Tools/BlenderEdit/rig_glove.py, HandReach·GloveFingers). v0.23.0: 담금질·VARCO 광석·손목. v0.24.0: 후속 가공 사이클(가열→담금질→모루 3타, 3회부터 작업대 탭 완료, 5회 상한), 칼날 몸 기준 가로 운반(날 위), 집게 턱 실측 보정, 간섭 검사 Editor/ForgingClearanceProbe.
 
@@ -19,7 +21,7 @@
 - 씬 전환 = ScreenFader 프리팹(Canvas 1000). 커서 = CursorController 프리팹(첫 번째만 유지).
 - 커서: 하드웨어 커서 64px 원본 유지(**결정됨, 다시 묻지 말 것**). Windows 하드웨어 커서는 약 32px×배율 상한 → 키우려면 UI 이미지 커서 또는 ForceSoftware(약 1프레임 지연).
 
-- **일시 정지(v0.20.0~1)**: PauseOverlay.prefab(Overlay 999)을 Customize·Refinement에 하나씩(**타이틀 제외 — 사용자 결정**). Esc 또는 PH_PauseButton → GamePause.Pause()(timeScale 0 + AudioListener.pause), 새 키·클릭·터치로 재개. 화면 = 25% 검정 Dim + pause 글자(흑백 방식 폐기). 재개 누름을 뗄 때까지 GamePause.BlocksInput → 게임 입력 무시, UI는 투명 CanvasGroup이 막음. 씬 언로드 시 시간·소리 복원.
+- **일시 정지(v0.20.0~1)**: PauseOverlay.prefab(Overlay 999)을 세 씬에 하나씩(**타이틀 포함 — 12-16 사용자 변경**, 타이틀은 PH_PauseButton만 꺼 Esc 전용, TitleStart는 BlocksInput 동안 시작 안 함). Esc 또는 PH_PauseButton → GamePause.Pause()(timeScale 0 + AudioListener.pause), 새 키·클릭·터치로 재개. 화면 = 25% 검정 Dim + pause 글자(흑백 방식 폐기). 재개 누름을 뗄 때까지 GamePause.BlocksInput → 게임 입력 무시, UI는 투명 CanvasGroup이 막음. 씬 언로드 시 시간·소리 복원.
 - **씬 전환(v0.20.1)** = SceneTransition(static): TitleStart·CustomizeExit가 TryBegin()(정지 중이면 거절) → 실행 중 ScreenFader가 다음 씬을 다 밝힌 뒤 End(). Active 동안 GamePause는 정지에 안 들어감. 새 전환 코드는 반드시 TryBegin을 거칠 것.
 - 도구: Tools/BlenderEdit(블렌더 보정 절차·스크립트, README 먼저), Tools/ModelInspect/inspect_glb.py(GLB 검수), Tools/GlbTextures/glb_textures.py(GLB 텍스처 list/downscale/compare), Tools/BuildSize/build_size.py(빌드·.data 크기), 메뉴 EndlessBlade/누락 참조 검사(Editor/MissingReferenceAudit — 빌드 씬·_Project 프리팹, 현재 기존 누락 7개 = RefinementScene VFX Lights·Sparkles 파티클 메시/재질).
 
@@ -52,6 +54,11 @@
 - 재련 씬 Main Camera Depth·Opaque Texture는 On 유지(끄면 타격 불똥 사라짐). WebGL은 Mobile 품질만 포함(PC 품질은 그림자 샘플러 오류로 검은 화면).
 
 ### RefinementScene
+- **PC 조작(v0.25.0)**: Player의 DesktopControls(입력)·AimSelector(조준)·InspectView(감상), Forging의 WorkMode(진입·종료·집기)·ForgingMotions(동작 코루틴), Forging/Stands/*의 WorkStation(이름·콜라이더), Forging/Hands의 HandCarry(손으로 든 재료), Forging/InteractionHud(프리팹). E 결정 = Core/AimRules 하나(표시와 실행 공용). DesktopControls.scheme: Auto = 모바일이면 터치, 아니면 PC(에디터에서 터치 흐름을 볼 땐 Touch로).
+  - 모바일에서 작업 모드를 쓸 땐 WorkMode.Enter/Leave/PickUp을 부르면 됨(입력 장치 모름). 작업 모드 안 클릭 = 기존 ForgingController.Tap(다음 작업대를 누르면 걸어가고, 단계가 바뀌면 시선이 다음 대상으로).
+  - 종료(E): 도구는 **작업대 원래 자리**(새 자리 만들지 말 것 — 사용자 지적), 재료는 모루(OreSpot)·화로(HeatSpot, 뜨거울 때만)에 두고 그 밖(기름통 등)은 작업대로. 작업대가 아니면 걸어가서 내려놓음. 다 달군 재료는 화로 안에 있는 동안 식지 않음.
+  - 감상: Inspect 레이어(9)를 InspectRig 겹침 카메라가 따로 그리고 메인 카메라는 피사계 심도(Rendering/InspectBlur.asset)로 흐림. InspectRig도 **MainCamera 태그**여야 레트로 팔레트가 유지됨(스택 마지막 카메라에만 적용됨).
+  - **문구는 합의된 4개만**: [E] <이름> 사용 / [E] 집기 / [E] 집게 집기 / [E] 작업 마치기(우측 하단, 동작 중엔 숨김). 추가 전 CLAUDE.md "사용자에게 보이는 문구" 규칙대로 먼저 물을 것. PH_ForgingHud(옛 "터치하세요" 안내)는 씬에서 꺼진 상태 유지.
 - 대장간 씬. 구상도 = 프로젝트 루트 UI/가공.png. **원석 가열·타격(v0.18.0)** = Forging 오브젝트(ForgingController + 순수 로직 Core/ForgingSession·OreShapes·BladeProfile). 터치 지점·콜라이더: Props/Forge/{Touch,HeatSpot,OutSpot}, Props/Anvil/{Touch,OreSpot}, Props/Hammer/{Touch,StrikeFace}+HammerRig, Forging/Tongs(TongsRig, Grip, PH_TongsModel), Forging/Ore(OreView·HeatGlow, PH_OreModel = Ore.glb 메시·재질, Touch, FinishedBlade=BladeA.glb). HUD = Prefabs/UI/PH_ForgingHud.prefab. 테스트 = Scripts/Tests/EditMode(ForgingSessionTests).
 - 플레이 중 SwordSpot 검은 숨김(ForgingController.hideInPlay)(값 조정용).
 - Main Camera FOV 60, (0.15, 2.0, -1.55)에서 (0, 0.65, 0.4)를 내려다봄. SwordSpot(0.622, 0.667, 0.798) → **Sword(LoadoutSword, [SelectionBase], 로컬 (0,0,0.0914)) → Parts(SwordAssembly)**(v0.17.2 구조): SwordLoadout.Current(없으면 BladeA·GuardA·HandleA)를 Parts에 조립하고 길이 1.25·손잡이 원점 보정은 **Parts에만** 적용 → SwordSpot·Sword 위치·회전·크기는 씬 값이 플레이에 그대로 쓰임. **Parts 아래 파츠는 플레이 시작 때 다시 조립되므로 파츠를 직접 옮기지 말 것**(검을 옮기려면 Sword). 미리보기를 다시 만들려면 LoadoutSword.Build()를 에디터에서 호출. 칼날은 모루 상판에 닿고(틈 1mm 이내) 가드·손잡이는 모루 뒤쪽 끝 밖 — 기본 파츠 기준(다른 가드는 살짝 뜨거나 묻힐 수 있음). Directional(보라 0.35), 환경광 Flat.
@@ -68,7 +75,7 @@
 
 ## 다음 할 일 (우선순위 순)
 - 추가 구현 뒤 WebGL 빌드(사용자 예정): 가열색·냉각 전환(v0.21.0), GLB 축소 효과(.data 전후)·모바일 웹 인벤토리 첫 표시 시간·실기기 터치·일시 정지 버튼 확인. HTTPS 호스팅 정보를 받으면 실제 배포. PH_PauseButton은 최종 이미지로 교체 필요.
-0. 재련 1인칭 개편(12-14 7개 요구): 사용자 확인 대기.
+0. 재련 PC 조작(v0.25.0): 사용자 확인 대기. WebGL 미검증 — 브라우저는 커서 잠금 중 Esc를 잠금 해제에 쓰므로 풀리면 일시 정지로 처리하는 코드를 넣음(DesktopControls.UpdateCursor), 빌드에서 확인할 것.
 1. RefinementScene 불 이펙트 문제
    - ① 화로 불꽃 파티클이 캡처 화면 왼쪽 끝이라 안 보임 → 화로 앞쪽으로 당기기 ② 캡처 화면 전체가 오돌토돌(원인 미확인) → Game 뷰에서 확인.
 2. 화로 삽입 때 칼날 꼭짓점 16개가 화로 메시 안으로 판정됨(입구·바닥 실측 접촉 없음 → 열린 메시 판정 오차 가능, 미확정). 탭이 타격으로 안 세어지는 경우 실행마다 1~2회(미확인).
@@ -78,6 +85,7 @@
 7. 나중: 벽·바닥 텍스처 VARCO 재생성, 그림자 재도입 여부, 기획 남은 것(능력치 계산·재단조·연마·저장·훈련 정산).
 
 ## 주의 (실수했던 것)
+- (12-16) 프리팹·씬에 저장된 문자열이 코드 기본값보다 우선 → 문구를 바꾸면 프리팹 값도 고칠 것. GameObject.Find에 전체 경로를 주면 꺼진 오브젝트도 찾음(표시 여부는 activeSelf로 확인).
 - (12-15) 블렌더로 GLB를 다시 내보내면 메시 이름이 Mesh_0이 되어 Unity 하위 에셋 fileID가 바뀜 → 씬 MeshFilter 참조가 끊김. 원본처럼 meshes[].name을 지울 것. 감면(Decimate) 전엔 remove_doubles로 UV 이음매 꼭짓점을 합칠 것(안 하면 열린 엣지 1천여 개). VARCO 3D는 열린 엣지 0이어도 관통 틈이 있을 수 있음 → 위에서 격자 광선으로 확인.
 - (12-15) 빌드 delayCall 예약과 직접 Build() 호출을 섞지 말 것(남은 예약이 두 번째 빌드를 시작함). 실패한 빌드는 Assets/Resources에 PerformanceTestRun*.json을 남김(Resources.meta는 git 추적).
 - 스크립트 수정·Refresh 직후 바로 플레이하면 플레이 중 도메인 리로드가 한 번 더 일어나 비직렬화 필드(ForgingController._session)가 null → NRE 반복. 컴파일이 끝난 걸 확인하고 플레이할 것.

@@ -33,6 +33,10 @@ public class GloveFingers : MonoBehaviour
     readonly float[] _spread = new float[Fingers];        // 모을 때 첫 마디를 손등 축으로 돌릴 각도(도)
     readonly Vector3[] _backAxis = new Vector3[Fingers];  // 손등 방향(첫 마디 로컬)
     float _close, _closeTarget;
+    bool _tool;
+    TongsJaw _jaw;
+    float _grasp, _graspTarget;
+    float _opening;
 
     public bool Moving { get; private set; }
     /// <summary>바인드 자세 기준 손바닥 중심(네 손가락 첫 마디 평균)·엄지 쪽·손등 방향(장갑 루트 로컬).</summary>
@@ -71,17 +75,27 @@ public class GloveFingers : MonoBehaviour
 
     public void Open()
     {
+        _graspTarget = 0f;
+        _jaw = null;
         System.Array.Clear(_target, 0, _target.Length);
         _closeTarget = 0f;
         Moving = true;
     }
 
     /// <summary>쥐기 전: 손가락을 모으고 살짝 굽힌다.</summary>
-    public void Ready()
+    public void Ready(bool tool)
     {
+        _tool = tool;
         for (int f = 0; f < Fingers; f++)
             for (int k = 0; k < Joints; k++) _target[f, k] = preCurl;
-        _closeTarget = 1f;
+        _closeTarget = tool ? 0.55f : 1f;
+        Moving = true;
+    }
+
+    public void GripTool(TongsJaw jaw)
+    {
+        _jaw = jaw;
+        _graspTarget = 1f;
         Moving = true;
     }
 
@@ -112,7 +126,13 @@ public class GloveFingers : MonoBehaviour
         if (!Moving) return;
         float step = Time.deltaTime / closeSeconds;
         _close = Mathf.MoveTowards(_close, _closeTarget, step);
-        bool moving = _close != _closeTarget;
+        _grasp = Mathf.MoveTowards(_grasp, _graspTarget, step);
+        bool moving = _close != _closeTarget || _grasp != _graspTarget;
+        if (_tool)
+        {
+            Moving = moving;
+            return;
+        }
         for (int f = 0; f < Fingers; f++)
         {
             for (int k = 0; k < Joints; k++)
@@ -123,6 +143,42 @@ public class GloveFingers : MonoBehaviour
             Apply(f, _curl);
         }
         Moving = moving;
+    }
+
+    void LateUpdate()
+    {
+        if (!_tool) return;
+        _opening = _jaw ? _jaw.Opening : 0f;
+        PoseThumb();
+        for (int finger = 1; finger < Fingers; finger++)
+        {
+            float offset = (finger - 2) * 0.08f;
+            var closed = _jaw ? new Vector3(0.62f, 0.96f, 0.94f) : new Vector3(0.54f, 0.88f, 0.82f);
+            closed.x += offset - _opening * 0.26f;
+            closed.y -= _opening * 0.18f;
+            for (int k = 0; k < Joints; k++)
+                _curl[finger, k] = Mathf.Lerp(preCurl * _close, closed[k], _grasp);
+            Apply(finger, _curl);
+        }
+        if (_close == 0f && _grasp == 0f && !Moving) _tool = false;
+    }
+
+    // 엄지 뿌리를 손바닥 밖으로 벌려 두고 뿌리 → 중간 마디 → 끝 순서로 감싼다.
+    void PoseThumb()
+    {
+        float side = ThumbLocal.x;
+        for (int k = 0; k < Joints; k++)
+        {
+            var bone = _bones[0, k];
+            bone.localRotation = _bind[0, k];
+            var direction = _bones[0, k + 1].position - bone.position;
+            var goal = k == 0 ? new Vector3(side * 0.48f, -0.82f, -0.32f)
+                : k == 1 ? new Vector3(-side * 0.12f, -0.78f, -0.62f + _opening * 0.25f)
+                : new Vector3(-side * 0.83f, -0.06f, -0.55f + _opening * 0.22f);
+            float amount = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(k * 0.15f, 0.7f + k * 0.15f, _grasp));
+            var turn = Quaternion.FromToRotation(direction, transform.TransformDirection(goal));
+            bone.rotation = Quaternion.Slerp(Quaternion.identity, turn, amount) * bone.rotation;
+        }
     }
 
     /// <summary>마디 from부터 손끝까지 중 손잡이 표면에 닿은 곳이 있는지.</summary>

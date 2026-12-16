@@ -24,13 +24,26 @@ public class TongsJaw : MonoBehaviour
 
     Quaternion _baseA, _baseB, _baseModel;
     float _angle, _targetAngle, _roll, _targetRoll, _held, _rollOffset;
+    JawMesh _meshA, _meshB;
+
+    // 리벳에서 39cm 떨어진 손잡이 중심 간격을 약 24~50mm로 제한한다.
+    const float HandleAngle = 1.9f;
+    public float Opening => Mathf.InverseLerp(minAngle, 11f, _angle);
 
     void Awake()
     {
         _baseA = armA.localRotation;
         _baseB = armB.localRotation;
         _baseModel = transform.localRotation;
+        _meshA = new JawMesh(armA, _baseA);
+        _meshB = new JawMesh(armB, _baseB);
         enabled = false;
+    }
+
+    void OnDestroy()
+    {
+        _meshA?.Dispose();
+        _meshB?.Dispose();
     }
 
     public void SetHeld(bool held)
@@ -62,9 +75,9 @@ public class TongsJaw : MonoBehaviour
 
     void Aim(float angle, float roll)
     {
-        _targetAngle = angle;
+        _targetAngle = Mathf.Clamp(angle, minAngle, openAngle);
         _targetRoll = roll;
-        enabled = _angle != angle || _roll != roll;
+        enabled = _angle != _targetAngle || _roll != roll;
     }
 
     void Update()
@@ -73,9 +86,65 @@ public class TongsJaw : MonoBehaviour
         _angle = Mathf.MoveTowards(_angle, _targetAngle, step);
         _roll = Mathf.MoveTowards(_roll, _targetRoll, step);
         float a = flip ? -_angle : _angle;
-        transform.localRotation = _baseModel * Quaternion.AngleAxis(_roll, Vector3.forward);
-        armA.localRotation = Quaternion.AngleAxis(a, Vector3.up) * _baseA;
-        armB.localRotation = Quaternion.AngleAxis(-a, Vector3.up) * _baseB;
-        if (_angle == _targetAngle && _roll == _targetRoll) enabled = false;
+        float handleRoll = Mathf.MoveTowards(_handleRoll, heldRoll * _held, step);
+        _handleRoll = handleRoll;
+        transform.localRotation = _baseModel * Quaternion.AngleAxis(handleRoll, Vector3.forward);
+        float spread = HandleAngle * Opening * (flip ? -1f : 1f);
+        armA.localRotation = Quaternion.AngleAxis(spread, Vector3.up) * _baseA;
+        armB.localRotation = Quaternion.AngleAxis(-spread, Vector3.up) * _baseB;
+        _meshA.SetJaw(a, _roll - handleRoll);
+        _meshB.SetJaw(-a, _roll - handleRoll);
+        if (_angle == _targetAngle && _roll == _targetRoll && handleRoll == heldRoll * _held) enabled = false;
+    }
+
+    float _handleRoll;
+
+    // 한 메시로 이어진 손잡이는 손 안에 두고 리벳 앞쪽만 재료 두께와 기울기에 맞춘다.
+    sealed class JawMesh
+    {
+        readonly Transform _arm;
+        readonly Quaternion _rest;
+        readonly Mesh _mesh;
+        readonly Vector3[] _source, _vertices, _normals, _baseNormals;
+        readonly float[] _weights;
+
+        public JawMesh(Transform arm, Quaternion rest)
+        {
+            _arm = arm;
+            _rest = rest;
+            _mesh = arm.GetComponent<MeshFilter>().mesh;
+            _mesh.MarkDynamic();
+            _source = _mesh.vertices;
+            _vertices = _mesh.vertices;
+            _baseNormals = _mesh.normals;
+            _normals = _mesh.normals;
+            _weights = new float[_source.Length];
+            for (int i = 0; i < _source.Length; i++)
+            {
+                var point = rest * Vector3.Scale(_source[i], arm.localScale);
+                _weights[i] = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.025f, 0.04f, point.z));
+            }
+        }
+
+        public void SetJaw(float angle, float roll)
+        {
+            var turn = Quaternion.AngleAxis(roll, Vector3.forward) * Quaternion.AngleAxis(angle, Vector3.up);
+            var rotation = Quaternion.Inverse(_arm.localRotation) * turn * _rest;
+            var scale = Matrix4x4.Scale(_arm.localScale);
+            var delta = scale.inverse * Matrix4x4.Rotate(rotation) * scale;
+            var normal = delta.inverse.transpose;
+            for (int i = 0; i < _source.Length; i++)
+            {
+                float weight = _weights[i];
+                if (weight <= 0f) continue;
+                _vertices[i] = Vector3.Lerp(_source[i], delta.MultiplyVector(_source[i]), weight);
+                _normals[i] = Vector3.Lerp(_baseNormals[i], normal.MultiplyVector(_baseNormals[i]), weight).normalized;
+            }
+            _mesh.vertices = _vertices;
+            _mesh.normals = _normals;
+            _mesh.RecalculateBounds();
+        }
+
+        public void Dispose() => Destroy(_mesh);
     }
 }

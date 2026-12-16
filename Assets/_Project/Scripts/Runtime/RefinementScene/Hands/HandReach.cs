@@ -80,15 +80,18 @@ public class HandReach : MonoBehaviour
         if (grip.GetComponentInParent<TongsRig>())
         {
             // 집게의 로컬 위·왼쪽을 기준으로 잡아, 작업 위치가 달라져도 손바닥이 안으로 향하게 한다.
-            _toolGrip = GripRotation(axis.normalized, (Vector3.up + Vector3.left * 2f).normalized);
+            _toolGrip = GripRotation(axis.normalized, Vector3.up);
         }
         _hammer = grip.GetComponentInParent<HammerRig>();
         _axis = axis;
         _radius = radius;
-        fingers.Ready();   // 다가가는 동안 손가락을 모으고 살짝 굽힘
+        fingers.Ready(grip == anchor);
         yield return Blend(Mode.Held);
         var gripAxis = _holdingOre ? transform.rotation * fingers.ThumbLocal : _anchor.rotation * _axis;
-        fingers.Grip(_anchor.position, gripAxis, _radius);
+        if (grip == anchor)
+            fingers.GripTool(grip.GetComponentInParent<TongsRig>()?.GetComponentInChildren<TongsJaw>());
+        else
+            fingers.Grip(_anchor.position, gripAxis, _radius);
         while (fingers.Moving) yield return null;
     }
 

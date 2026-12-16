@@ -9414,7 +9414,7 @@ MonoBehaviour:
   handleRadius: 0.012
   palmGap: 0.015
   fingerShift: -0.005
-  gripTilt: 40
+  gripTilt: 12
   slide: 0
   reachSeconds: 0.35
   reachArc: 0.06
@@ -10743,7 +10743,7 @@ MonoBehaviour:
   handleRadius: 0.025
   palmGap: 0.015
   fingerShift: -0.012
-  gripTilt: 40
+  gripTilt: 12
   slide: 0
   reachSeconds: 0.35
   reachArc: 0.06

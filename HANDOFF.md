@@ -89,13 +89,14 @@
 3. RefinementScene 구도·조명·소품 위치는 사용자 확인 대기, 가공 기능은 기획 대기. Customize → Ok → Refinement 경로는 v0.17.2 Sword 구조 변경 후 미검증(타이틀 → 재련 기본 검 경로만 플레이로 확인).
 4. 미검증: UsdzImportBlocker / 부착 슬라이드(사용자 눈) / v0.2.0 Codex 변경 / 실기기 입력 / 가드가 있을 때 핸들 위치.
 6. 사용자 삭제 대기(MCP 삭제 차단): 빈 Data/Parts/BladeFits/BladeA_Fit.asset, Assets/Readme.asset·TutorialInfo. BladeB_Fit의 옛 GuardA 보석 항목은 무시됨.
-5. **재련 씬 바닥·벽 평면화(조사 완료 12-17, 구현 전·사용자 결정 대기)** = 루트 `재련씬_바닥벽_평면화_조사요약.docx`. 권장 1차 = FloorTile 메시만 교체(돌판 윗면 9개 평면 + 저폴리 홈, 기존 텍스처·배치 20개·2m 폭·윗면 y -9.6mm 유지, 씬 배치 삼각형 약 51% 감소 추정). 2차 = 벽 뒷면 제거 + 아치·기둥 저폴리(평벽만은 약 1,200개뿐). 주의: 바닥·벽은 콜라이더가 없음(Quad의 MeshCollider 제거), 조수 구역 오른쪽 여유 약 9cm, 홈 옆면 UV와 권장안 렌더는 미검증.
-   - **평면 테스트(12-17, 사용자 판단 대기)**: 비교용 씬 `Assets/_Project/Scenes/RefinementFloorTest/RefinementFloorTest.unity`. FloorTile 4장(-1_-1, -1_0, 0_-1, 0_0)의 메시·재질 참조만 교체, 원본 씬·GLB·NavMesh는 그대로. 실측 타일 1장 4,504 → 2, 구역 18,016 → 8, 바닥 전체 90,080 → 72,072(배치 기준). 드로우콜은 거의 그대로(±1), SetPass는 2~4 증가.
-   - 기존 맵은 돌판 9개가 아틀라스에 흩어져 있어 UV·타일링 하나로는 못 쓴다 → `FloorTestAtlas.shader`가 칸별로 UV를 옮기고 줄눈은 셰이더로 그린다. 남은 차이: 줄눈 깊이·옆면 없음, 돌판 가장자리 텍스처 늘어남. 더 맞추려면 타일 윗면을 1K Base/Normal로 새로 베이크해야 함.
-   - **저폴리 홈 타일(12-17, 사용자가 2안 선택 → 비교용 씬 적용 완료, 원본 씬 적용은 사용자 확인 대기)**: `RefinementFloorTest/FloorTileLow.glb`(타일당 4,504 → 491, 원본 머티리얼·1K 텍스처 그대로). 비교용 씬 타일 20장 모두 교체(위 평면 테스트는 커밋 22faaa7에 있음, FloorTestPlane·FloorTestAtlas는 이제 미참조). 바닥 90,080 → 9,820, 씬 배치 172,464 → 92,204, 렌더링 약 43~51% 감소, 드로우콜 그대로. 재생성: `python Tools/LowPolyTile/low_poly_tile.py <원본.glb> <출력.glb>`.
-   - 원본 씬 적용 방법: GLB를 Art/Models/Refinement로 옮기고 RefinementScene의 타일 20개 MeshFilter만 교체. NavMesh는 다시 굽지 않아도 된다(저폴리로 다시 구우면 바닥 높이가 0 → 0.014m, 면적 58.32 → 58.42㎡로 조금 달라짐).
-   - 주의: GLB에 TANGENT를 직접 쓰면 glTFast가 뒤집어 읽는다 → 1픽셀 노멀맵 재질을 넣어 유니티가 계산하게 했다.
-   - 주의: 미리보기 씬에서 첫 렌더는 테스트 평면이 빠질 수 있으니 한 번 예열 렌더 후 캡처(원인 미확정).
+5. **재련 씬 바닥 최적화(12-17, 1안·2안 비교 완료 → 어느 쪽을 본 씬에 넣을지 사용자 결정 대기)**. 원본 씬·FloorTile.glb·NavMesh는 그대로. 조사 전체 = 루트 `재련씬_바닥벽_평면화_조사요약.docx`, 비교 이미지 = `Archive/FloorCompare-20261217/`(위부터 원본·1안·2안).
+   - **1안 구운 평면** = `Scenes/RefinementFloorBake/`(씬 RefinementFloorBake, FloorTileFlat.asset/.mat = 표준 URP Lit, FloorTileTop_Base/Normal.png 1K 무압축). 타일당 2, 바닥 40. 재생성: `python Tools/LowPolyTile/bake_tile_top.py <원본.glb> <출력 폴더>`. 씬 조명은 안 굽고 형상 AO만 색에 곱함. 주황색은 원본 텍스처에 그려진 색이라 남김(2안도 같음).
+   - **2안 저폴리 홈** = `Scenes/RefinementFloorTest/`(FloorTileLow.glb, 원본 머티리얼 그대로). 타일당 491, 바닥 9,820. 재생성: `low_poly_tile.py <원본.glb> <출력.glb>`.
+   - 씬 배치 삼각형 172,464 → 1안 82,424 / 2안 92,204. 드로우콜은 셋 다 같음(±1), SetPass는 1안만 +3~7. 프레임 시간(에디터, RTX 3060, 1080p)은 셋 다 1.2~1.7ms로 오차 안 — WebGL·모바일 미측정.
+   - 외관: 1안은 낮은 각도에서 줄눈이 가려지지 않아 그려진 선처럼 보이고, 화로 빛이 세면 화로 앞 줄눈이 밝아짐(표준 재질의 기본 반사). 2안은 줄눈 깊이·옆면 주황빛 유지.
+   - 적용할 때: 타일 20개의 MeshFilter(1안은 재질도)만 교체. NavMesh는 다시 굽지 말 것(2안으로 구우면 바닥 0 → 0.014m). 바닥·벽은 콜라이더 없음.
+   - 2차 후보(벽): 뒷면 제거 + 아치·기둥 저폴리(평벽만은 약 1,200개뿐).
+   - 주의: GLB에 TANGENT를 직접 쓰면 glTFast가 뒤집어 읽음 → 1픽셀 노멀맵 재질로 유니티가 계산하게 함. 미리보기 씬의 첫 렌더는 새 재질이 빠질 수 있어 예열 렌더 후 캡처. RefinementFloorTest의 FloorTestPlane·FloorTestAtlas(첫 평면 시험, 커밋 22faaa7)는 미사용.
 7. 나중: 벽·바닥 텍스처 VARCO 재생성, 그림자 재도입 여부, 기획 남은 것(능력치 계산·재단조·연마·저장·훈련 정산).
 
 ## 주의 (실수했던 것)

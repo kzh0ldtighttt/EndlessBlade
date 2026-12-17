@@ -78,6 +78,7 @@
 - **단조 순서**: 진행도 0~0.35 두께만 → 0.35~0.6 끝 30%를 좁힘 → 0.6~1 칼끝 쪽부터 늘어남(OreView.timing). **타격(v0.30.0)**: 칠 수 있으면 화면 어디를 눌러도 한 번 침(소재를 누르면 그 표면 점, 아니면 소재 가운데). 표식이 새로 뜬 뒤 1초(StrikeGuide.bonusSeconds) 안에 0.07m 안을 누르면 남은 타격을 2회 줄임(ForgingController.bonusHits, 판정 = Core/BonusWindow, 누른 순간 기준). 닿는 순간의 소리·불꽃·떨림 = StrikeFeedback(보너스음 forge_bonus.wav = Tools/StrikeSfx/bonus_ring.py로 합성). 변형은 망치 접촉 프레임에서 0.06초.
 - **CoalBarrel = 담금질 통**: 안쪽 반지름 약 0.21m, 바닥 y 0.042. 자식 Touch·OilSurface(y 0.55)·OilRipple·QuenchSmoke + QuenchBarrel(quench_sizzle.wav). 위치 (1.80, 0, 0.08)(사용자 배치), 터치로 서는 자리 Forging/Stands/BarrelStand. **통·모루·진열대를 옮기면 Environment의 NavMeshSurface를 다시 굽고 Stand도 옮길 것**(안 하면 옛 자리가 보이지 않는 벽이 되고 새 통은 통과됨). 흐름: 마지막 타격 → ToQuench(열 유지) → 통 → 칼끝부터 담금 → 3초 냉각 → 꺼내 듦.
 - **광석**: Ore.glb(1,500 tri, 길이 0.19m). 타격마다 칼날 텍스처로 섞임(OreSurfaceBlend).
+- **은 광석(12-17, 에셋만·씬 미사용)** = Art/Models/Refinement/SilverOre.glb(1,500 tri, 0.108×0.071×0.190m, 바닥 가운데 피벗, 긴 축 z, 색·노멀·ORM 1K). 원본 = VARCO Refinement 플로우 노드 50b577e8(3,000 tri), 은맥 색·금속성·거칠기는 로컬에서 보정. 교체할 때 주의: OreView가 재질을 OreHeat로 바꾸고 **색 텍스처만** 가져가므로 그대로 넣으면 은의 금속 광택(ORM)이 안 나옴.
 - **2D 조수(v0.30.0, 임시)** = 루트 BlacksmithAssistant(AssistantWalker, 구역 가운데 (3.65,0,2.85)·±0.7m, +z = 방 안쪽) / Card / Picture(Quad, URP Lit 컷아웃). 네 방향 무작위 걷기 = Core/WalkPlan, 길은 NavMesh.Raycast로 확인. 판은 카메라 쪽으로 돌고, 프레임은 보는 쪽 기준으로 고름. 그림은 SourceArt 원본을 고친 뒤 `python Tools/CharacterFrames/walk_frames.py`로 다시 뽑음(키·발 위치 맞춤). 플레이어와 충돌 없음.
 
 ## 다음 할 일 (우선순위 순)
@@ -91,6 +92,9 @@
 5. **재련 씬 바닥·벽 평면화(조사 완료 12-17, 구현 전·사용자 결정 대기)** = 루트 `재련씬_바닥벽_평면화_조사요약.docx`. 권장 1차 = FloorTile 메시만 교체(돌판 윗면 9개 평면 + 저폴리 홈, 기존 텍스처·배치 20개·2m 폭·윗면 y -9.6mm 유지, 씬 배치 삼각형 약 51% 감소 추정). 2차 = 벽 뒷면 제거 + 아치·기둥 저폴리(평벽만은 약 1,200개뿐). 주의: 바닥·벽은 콜라이더가 없음(Quad의 MeshCollider 제거), 조수 구역 오른쪽 여유 약 9cm, 홈 옆면 UV와 권장안 렌더는 미검증.
    - **평면 테스트(12-17, 사용자 판단 대기)**: 비교용 씬 `Assets/_Project/Scenes/RefinementFloorTest/RefinementFloorTest.unity`. FloorTile 4장(-1_-1, -1_0, 0_-1, 0_0)의 메시·재질 참조만 교체, 원본 씬·GLB·NavMesh는 그대로. 실측 타일 1장 4,504 → 2, 구역 18,016 → 8, 바닥 전체 90,080 → 72,072(배치 기준). 드로우콜은 거의 그대로(±1), SetPass는 2~4 증가.
    - 기존 맵은 돌판 9개가 아틀라스에 흩어져 있어 UV·타일링 하나로는 못 쓴다 → `FloorTestAtlas.shader`가 칸별로 UV를 옮기고 줄눈은 셰이더로 그린다. 남은 차이: 줄눈 깊이·옆면 없음, 돌판 가장자리 텍스처 늘어남. 더 맞추려면 타일 윗면을 1K Base/Normal로 새로 베이크해야 함.
+   - **저폴리 홈 타일(12-17, 사용자가 2안 선택 → 비교용 씬 적용 완료, 원본 씬 적용은 사용자 확인 대기)**: `RefinementFloorTest/FloorTileLow.glb`(타일당 4,504 → 491, 원본 머티리얼·1K 텍스처 그대로). 비교용 씬 타일 20장 모두 교체(위 평면 테스트는 커밋 22faaa7에 있음, FloorTestPlane·FloorTestAtlas는 이제 미참조). 바닥 90,080 → 9,820, 씬 배치 172,464 → 92,204, 렌더링 약 43~51% 감소, 드로우콜 그대로. 재생성: `python Tools/LowPolyTile/low_poly_tile.py <원본.glb> <출력.glb>`.
+   - 원본 씬 적용 방법: GLB를 Art/Models/Refinement로 옮기고 RefinementScene의 타일 20개 MeshFilter만 교체. NavMesh는 다시 굽지 않아도 된다(저폴리로 다시 구우면 바닥 높이가 0 → 0.014m, 면적 58.32 → 58.42㎡로 조금 달라짐).
+   - 주의: GLB에 TANGENT를 직접 쓰면 glTFast가 뒤집어 읽는다 → 1픽셀 노멀맵 재질을 넣어 유니티가 계산하게 했다.
    - 주의: 미리보기 씬에서 첫 렌더는 테스트 평면이 빠질 수 있으니 한 번 예열 렌더 후 캡처(원인 미확정).
 7. 나중: 벽·바닥 텍스처 VARCO 재생성, 그림자 재도입 여부, 기획 남은 것(능력치 계산·재단조·연마·저장·훈련 정산).
 

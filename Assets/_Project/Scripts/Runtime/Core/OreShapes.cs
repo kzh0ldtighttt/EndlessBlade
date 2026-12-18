@@ -3,8 +3,10 @@ using UnityEngine;
 
 /// <summary>원석 형태 키 4개(원석 → 납작 → 길쭉 → 칼날)를 만들고 진행도(0~1)로 보간한다.
 /// 좌표는 원석 피벗 기준(+z = 칼끝, +y = 위, x = 폭). 바닥면은 항상 칼날 바닥(floor) 높이에 맞춘다.
-/// 단조 순서(ForgeTiming): ① 초반 — 전체가 조금씩 납작·길어짐(덩어리감 유지) ② 중반 — 끝부분만 좁아져 칼끝이 잡힘(길이는 그대로)
-/// ③ 후반 — 칼끝을 유지한 채 타격마다 같은 길이만큼 목표 길이로 늘고, 칼끝 쪽부터 몸통 쪽으로 날 단면이 잡힘. 단면(x·y)과 길이(z)의 진행을 따로 둔다.
+/// 형태 진행도 form: 0~1 = 길이 가공, 1~2 = 형태 다듬기(ForgingSession.Form).
+/// 길이 가공(ForgeTiming): ① 초반 — 전체가 조금씩 납작·길어짐(덩어리감 유지) ② 중반 — 끝부분만 좁아져 칼끝이 잡힘(길이는 그대로)
+/// ③ 후반 — 칼끝을 유지한 채 타격마다 같은 길이만큼 최종 길이로 늘고, 칼끝 쪽부터 날 단면이 lengthShape만큼 잡힘.
+/// 형태 다듬기 — 길이는 그대로, 길이 가공 끝 단면에서 폭·두께·칼끝 윤곽이 타격마다 같은 만큼 최종 칼날로 다가감. 단면(x·y)과 길이(z)의 진행을 따로 둔다.
 /// 키 사이는 선형으로 이어 키 경계에서 변화가 멈췄다가 몰리지 않게 한다.
 public static class OreShapes
 {
@@ -67,10 +69,10 @@ public static class OreShapes
         return SitOnFloor(into, floor);
     }
 
-    /// <summary>단조 순서(timing)대로 진행도의 형태를 into에 쓰고(바닥 = floor) 그 범위를 돌려준다.</summary>
-    public static Bounds Evaluate(Vector3[][] keys, float[] lengthU, float progress, ForgeTiming timing, float floor, Vector3[] into)
+    /// <summary>단조 순서(timing)대로 형태 진행도 form(0~2)의 형태를 into에 쓰고(바닥 = floor) 그 범위를 돌려준다.</summary>
+    public static Bounds Evaluate(Vector3[][] keys, float[] lengthU, float form, ForgeTiming timing, float floor, Vector3[] into)
     {
-        progress = Mathf.Clamp01(progress);
+        float progress = Mathf.Clamp01(form), shape = Mathf.Clamp01(form - 1f);
         float last = KeyCount - 1;
         float rough = timing.roughStage * Phase(progress, 0f, timing.roughEnd);
         float tip = Phase(progress, timing.roughEnd, timing.tipEnd), body = Phase(progress, timing.tipEnd, 1f);
@@ -85,16 +87,17 @@ public static class OreShapes
             var tipXY = new Vector2(roughXY.x * (1f - tip * t), roughXY.y * (1f - 0.4f * tip * t));   // 칼끝: 지금 길이 그대로, 끝 구간을 창끝처럼 곧게 좁히고 조금 얇게
             float lp = LocalProgress(body, u, timing.frontWidth);   // 후반 단면: 칼끝 쪽 → 몸통 쪽
             var bodyXY = Vector2.Lerp((Vector2)Linear(keys, i, Mathf.Lerp(rough, last, lp)), bladeXY, wt);   // 잡힌 칼끝은 그대로
-            var xy = Vector2.Lerp(tipXY, bodyXY, lp);
+            var xy = Vector2.Lerp(Vector2.Lerp(tipXY, bodyXY, lp * timing.lengthShape), bladeXY, shape);   // 길이 가공 끝 단면 → 다듬기로 최종 단면
             into[i] = new Vector3(xy.x, xy.y, Linear(keys, i, sz).z);
         }
         return SitOnFloor(into, floor);
     }
 
-    /// <summary>progress 타격이 두드릴 길이 비율: 초반 몸통 가운데 근처, 중반 끝부분, 후반 칼끝 쪽 → 몸통 쪽.</summary>
-    public static float StrikeU(float progress, ForgeTiming timing)
+    /// <summary>form 타격이 두드릴 길이 비율: 초반 몸통 가운데 근처, 중반 끝부분, 후반 칼끝 쪽 → 몸통 쪽, 다듬기는 칼날 전체를 오가며.</summary>
+    public static float StrikeU(float form, ForgeTiming timing)
     {
-        progress = Mathf.Clamp01(progress);
+        if (form > 1f) return Mathf.Lerp(0.25f, 0.9f, Mathf.PingPong((form - 1f) * 3f, 1f));
+        float progress = Mathf.Clamp01(form);
         if (progress < timing.roughEnd) return 0.5f + 0.12f * Mathf.Sin(progress * 37f);
         if (progress < timing.tipEnd) return Mathf.Lerp(0.95f, Mathf.Max(0.5f, timing.tipStart + 0.1f), Phase(progress, timing.roughEnd, timing.tipEnd));
         return Mathf.Min(timing.tipStart, FrontU(Phase(progress, timing.tipEnd, 1f), timing.frontWidth));
@@ -220,6 +223,7 @@ public struct ForgeTiming
     [Tooltip("초반이 끝났을 때 형태 단계(0 원석, 1 납작, 2 길쭉, 3 칼날). 이전 구현의 같은 시점 ≈ 1")] [Range(0f, 2f)] public float roughStage;
     [Tooltip("칼끝으로 좁히는 구간의 시작(길이 비율, 1 = 끝)")] [Range(0.3f, 0.95f)] public float tipStart;
     [Tooltip("후반 날 단면이 잡히는 전선 폭(길이 비율)")] [Range(0.05f, 1f)] public float frontWidth;
+    [Tooltip("길이 가공이 끝날 때 단면이 최종 칼날로 다가간 비율. 나머지는 형태 다듬기 타격이 나눠 맡음")] [Range(0f, 1f)] public float lengthShape;
 
-    public static ForgeTiming Default => new ForgeTiming { roughEnd = 0.35f, tipEnd = 0.6f, roughStage = 1.05f, tipStart = 0.7f, frontWidth = 0.4f };
+    public static ForgeTiming Default => new ForgeTiming { roughEnd = 0.2f, tipEnd = 0.35f, roughStage = 1.05f, tipStart = 0.7f, frontWidth = 0.4f, lengthShape = 0.6f };
 }

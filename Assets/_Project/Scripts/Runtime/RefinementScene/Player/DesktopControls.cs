@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상. 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다. 모바일에서는 꺼져 ForgingController의 터치 흐름이 그대로 쓰인다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -16,6 +16,8 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] AimSelector aim;
     [SerializeField] InspectView inspect;
     [SerializeField] InteractionHud hud;
+    [Tooltip("연마대(작업 모드에서 칼날이 올라가 있으면 크랭크·칼날 조작을 넘김)")]
+    [SerializeField] GrindingStation grinder;
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
     [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
 
@@ -40,7 +42,7 @@ public class DesktopControls : MonoBehaviour
         if (keyboard == null || mouse == null || GamePause.BlocksInput) return;
         bool use = keyboard.eKey.wasPressedThisFrame;
         if (_inspecting) { Inspect(mouse); return; }
-        if (work.Working) { Work(mouse, use); return; }
+        if (work.Working) { Work(keyboard, mouse, use); return; }
         _leaving = false;
         if (work.Busy) { hud.Clear(); return; }
         Roam(keyboard, mouse, use, relocked);
@@ -67,12 +69,15 @@ public class DesktopControls : MonoBehaviour
         else work.Handle(action);
     }
 
-    void Work(Mouse mouse, bool use)
+    void Work(Keyboard keyboard, Mouse mouse, bool use)
     {
         _leaving |= use;   // 동작 중에 누르면 끝난 뒤 종료
         hud.ShowWork(!work.Busy);
         if (work.Busy) return;
         if (_leaving) work.Leave();
+        else if (grinder && grinder.Active)   // 연마: 우클릭으로 크랭크를 잡고 위아래로 흔듦, A/D 칼날 좌우, W/S 앞·뒷면, 좌클릭 누르는 동안 숫돌에 댐
+            grinder.Drive(Axis(keyboard.dKey, keyboard.aKey), keyboard.wKey.wasPressedThisFrame ? 1 : keyboard.sKey.wasPressedThisFrame ? -1 : 0,
+                mouse.leftButton.isPressed, mouse.rightButton.wasPressedThisFrame, mouse.rightButton.isPressed, mouse.position.ReadValue(), mouse.delta.ReadValue().y);
         else if (mouse.leftButton.wasPressedThisFrame) work.Press(mouse.position.ReadValue());
     }
 

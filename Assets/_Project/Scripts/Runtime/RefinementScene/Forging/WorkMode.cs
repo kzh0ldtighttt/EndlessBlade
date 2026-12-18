@@ -4,7 +4,8 @@ using UnityEngine.AI;
 
 /// <summary>작업 모드 진입·종료와 자유 이동 중 집기·내려놓기. 입력 장치를 모르며, PC의 E와 추후 모바일 입력이 같은 Enter·Leave·Handle을 부른다.
 /// 모루는 들어온 쪽 넓은 면의 상판 가운데 앞으로 짧게 옮겨 서며 좌우축을 모루의 긴 축에 맞추고(설 자리가 없으면 들어가지 않음), 다른 작업대와 종료는 선 자리 그대로다.
-/// 연마대는 담금질까지 마친 칼날을 들었을 때(또는 이미 올려 둔 뒤)만 쓰고, 들어가면 든 칼날을 올려 3차 작업으로 넘어간다.
+/// 연마대는 담금질까지 마친 칼날을 들었을 때(또는 칼날이 연마대 위에 있을 때)만 쓰고, 연마대 앞 자리로 옮겨 서서 든 칼날을 올린 뒤 연마(GrindingStation)를 받는다.
+/// 연마 중(Grinding)에 올린 칼날은 집지 않고, 충분히 갈면(Ground) 일반 재료처럼 집어 회수한다.
 /// 작업 모드 안의 클릭은 기존 탭 판정(ForgingController.Tap)을 그 작업대에만 쓴다.
 /// 종료하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.</summary>
 public class WorkMode : MonoBehaviour
@@ -48,9 +49,9 @@ public class WorkMode : MonoBehaviour
     /// <summary>조준한 대상에 지금 할 일. 손이 닿지 않으면 None(안내도 실행도 없음).</summary>
     public AimAction Decide(AimKind aimed, WorkStation station)
     {
-        if (grind && OreAt == grind && aimed == AimKind.Material) aimed = station == grind ? AimKind.Station : AimKind.None;   // 연마대에 올린 칼날은 집지 않고 3차 작업 대상
+        if (grind && OreAt == grind && aimed == AimKind.Material && forging.Step == ForgeStep.Grinding) aimed = station == grind ? AimKind.Station : AimKind.None;   // 연마 중인 칼날은 집지 않고 3차 작업 대상
         var action = AimRules.Decide(aimed, Hands, OreHot);
-        if (grind && action == AimAction.Use && station == grind && OreAt != grind && !(forging.CanGrind && HeldItem)) return AimAction.None;   // 칼날 없이는 안내도 없음
+        if (grind && action == AimAction.Use && station == grind && !forging.OnGrinder && !(forging.CanGrind && HeldItem)) return AimAction.None;   // 칼날 없이는 안내도 없음
         return Reaches(action, station) ? action : AimAction.None;
     }
 
@@ -74,6 +75,11 @@ public class WorkMode : MonoBehaviour
         {
             if (!AnvilSpot(out var pose)) return false;
             spot = pose;
+        }
+        else if (grind && station == grind)   // 연마대 앞 정해진 자리(칼날·숫돌·크랭크가 다 보이는 곳)
+        {
+            if (NavMesh.Raycast(player.transform.position, grind.Stand.position, out _, NavMesh.AllAreas)) return false;
+            spot = new Pose(new Vector3(grind.Stand.position.x, player.transform.position.y, grind.Stand.position.z), grind.Stand.rotation);
         }
         StartCoroutine(Run(EnterRun(station, spot)));
         return true;
@@ -134,7 +140,7 @@ public class WorkMode : MonoBehaviour
             yield return forging.PutOnGrind(hand.Holding ? hand.Put(motions.GrindRest) : motions.OntoGrind());
             OreAt = grind;
         }
-        if (NeedsOre && OreAt == station) yield return forging.Resume();   // 두고 간 작업을 이어서
+        if (NeedsOre && OreAt == station && station != grind) yield return forging.Resume();   // 두고 간 작업을 이어서(연마대는 칼날을 집지 않음)
     }
 
     IEnumerator LeaveRun()

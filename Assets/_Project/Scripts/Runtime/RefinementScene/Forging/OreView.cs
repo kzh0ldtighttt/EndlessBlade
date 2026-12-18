@@ -59,8 +59,8 @@ public class OreView : MonoBehaviour
     public bool IsMorphing => _t < 1f;
     /// <summary>집게가 무는 자리의 지금 두께(m, 원석 로컬 y).</summary>
     public float HoldThickness => _holdThickness;
-    /// <summary>progress 타격이 두드리는 지점의 윗면, 이 오브젝트 로컬.</summary>
-    public Vector3 FrontLocal(float progress) => OreShapes.PointAt(_pivot, _u, OreShapes.StrikeU(progress, timing), 0.03f);
+    /// <summary>형태 진행도 form 타격이 두드리는 지점의 윗면, 이 오브젝트 로컬.</summary>
+    public Vector3 FrontLocal(float form) => OreShapes.PointAt(_pivot, _u, OreShapes.StrikeU(form, timing), 0.03f);
     public Collider Touch => touch;
     /// <summary>지금 형태의 칼끝(+z 끝, 폭·두께 가운데), 이 오브젝트 로컬.</summary>
     public Vector3 TipLocal => new Vector3(_shape.center.x, _shape.center.y, _shape.max.z);
@@ -149,7 +149,12 @@ public class OreView : MonoBehaviour
         surface.sharedMesh = _mesh;
     }
 
-    public void SetHeat(float heat) => glow.SetSurface(heat, _shown, _alpha);
+    /// <summary>열량, 담금질 냉각 진행도, 광택 단계(0~1)를 표면에 반영한다(매 프레임).</summary>
+    public void SetSurface(float heat, float quench, float polish)
+    {
+        glow.SetFinish(quench, polish);
+        glow.SetSurface(heat, Mathf.Clamp01(_shown * 0.5f), _alpha);
+    }
 
     /// <summary>원석 → 칼날 외형 전환(0 = 원석만, 1 = 칼날만). 형태가 완성된 뒤 revealSeconds 동안 진행한다.</summary>
     void Reveal(float dt)
@@ -181,13 +186,13 @@ public class OreView : MonoBehaviour
         return transform.TransformPoint(local);
     }
 
-    /// <summary>망치가 닿은 순간 호출: 그 프레임에 바로 변형을 시작해 morphSeconds × strikes 안에 끝내고, 다음 타격까지 그 형태를 유지한다.
-    /// strikes = 이번 타격이 몇 타격분인지(보너스는 그만큼 길게 펴서 한 번에 튀지 않게).</summary>
-    public void MorphTo(float progress, int strikes = 1)
+    /// <summary>망치가 닿은 순간 호출: 그 프레임에 바로 형태 진행도 form(0~2, ForgingSession.Form)으로 변형을 시작해 morphSeconds × strikes 안에 끝내고,
+    /// 다음 타격까지 그 형태를 유지한다. strikes = 이번 타격이 몇 타격분인지(보너스는 그만큼 길게 펴서 한 번에 튀지 않게).</summary>
+    public void MorphTo(float form, int strikes = 1)
     {
         _seconds = morphSeconds * Mathf.Max(1, strikes);
         _from = _shown;
-        _to = Mathf.Clamp01(progress);
+        _to = Mathf.Clamp(form, 0f, 2f);
         _t = 0f;
         Step(Time.deltaTime);   // 접촉 프레임에 첫 변형(코루틴은 Update 뒤에 돌아 이 프레임 Update는 이미 지남)
     }
@@ -205,7 +210,7 @@ public class OreView : MonoBehaviour
         Apply(Mathf.Lerp(_from, _to, e));
         if (_t < 1f) return;
         Bake();
-        if (_to >= 1f) BeginFade();
+        if (_to >= 2f) BeginFade();
     }
 
     /// <summary>형태 완성(1차 작업 끝): 칼날을 켜고 원석에서 칼날로 외형을 넘긴다(재질이 없으면 바로 교체).</summary>

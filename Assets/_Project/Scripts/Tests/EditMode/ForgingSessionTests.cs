@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class ForgingSessionTests
 {
-    static ForgingSession New(int seed = 1) => new ForgingSession(10, 30, 60f, 0.25f, 1.5f, 3f, new System.Random(seed));
+    static ForgingSession New(int seed = 1) => new ForgingSession(10, 30, 5, 10, 60f, 0.25f, 1.5f, 3f, new System.Random(seed));
 
     static void Do(ForgingSession s, ForgeTarget t)
     {
@@ -32,16 +32,18 @@ public class ForgingSessionTests
     }
 
     [Test]
-    public void TargetHits_IsDrawnOnceWithinBothEnds()
+    public void TargetHits_AreDrawnOncePerPhaseWithinBothEnds()
     {
-        bool saw10 = false, saw30 = false;
+        bool saw10 = false, saw30 = false, saw5 = false, saw10s = false;
         for (int seed = 0; seed < 2000; seed++)
         {
             var s = New(seed);
-            Assert.That(s.TargetHits, Is.InRange(10, 30));
-            saw10 |= s.TargetHits == 10; saw30 |= s.TargetHits == 30;
+            Assert.That(s.LengthHits, Is.InRange(10, 30));
+            Assert.That(s.ShapeHits, Is.InRange(5, 10));
+            Assert.AreEqual(s.LengthHits + s.ShapeHits, s.TargetHits);
+            saw10 |= s.LengthHits == 10; saw30 |= s.LengthHits == 30; saw5 |= s.ShapeHits == 5; saw10s |= s.ShapeHits == 10;
         }
-        Assert.IsTrue(saw10 && saw30, "양 끝 포함");
+        Assert.IsTrue(saw10 && saw30 && saw5 && saw10s, "양 끝 포함");
     }
 
     [Test]
@@ -111,10 +113,27 @@ public class ForgingSessionTests
         Assert.IsFalse(s.TryBegin(ForgeTarget.Grind), "올리는 동작 중 중복 입력 막힘");
         s.Finish();
         Assert.AreEqual(ForgeStep.Grinding, s.Step, "연마대에 올리면 3차 작업");
-        Assert.IsTrue(s.IsDone);
+        Assert.IsFalse(s.IsDone, "올린 것만으로 완료가 아님");
+        Assert.IsFalse(s.CanComplete, "연마 전엔 회수·완료 없음");
         Assert.AreEqual(ForgeTarget.None, s.Next);
         Assert.AreEqual(1, s.Durability);
         Assert.AreEqual(s.TargetHits, s.Hits, "형태 타수는 그대로");
+        for (int i = 1; i <= 7; i++)
+        {
+            bool took = s.RegisterStroke();
+            Assert.AreEqual(i <= 5, took, "광택 단계는 5회까지");
+            Assert.AreEqual(Mathf.Min(i, 5) / 5f, s.Polish, 1e-5f);
+            Assert.AreEqual(i >= 3 ? ForgeStep.Ground : ForgeStep.Grinding, s.Step, "3회부터 회수 가능");
+        }
+        Assert.IsTrue(s.CanComplete);
+        s.Lift();
+        Assert.IsFalse(s.OnGrinder);
+        Assert.IsFalse(s.RegisterStroke(), "연마대를 떠난 칼날은 스트로크 없음");
+        Assert.AreEqual(1f, s.Polish, "회수 뒤에도 광택 유지");
+        Assert.AreEqual(1f, s.QuenchProgress, "담금질 진행도 유지");
+        Do(s, ForgeTarget.Complete);
+        Assert.AreEqual(ForgeStep.Done, s.Step);
+        Assert.IsTrue(s.IsDone);
     }
 
     [Test]
@@ -169,7 +188,7 @@ public class ForgingSessionTests
         }
         Assert.AreEqual(s.TargetHits, s.Hits);
         Assert.IsTrue(s.IsShaped);
-        Assert.AreEqual(1f, s.Progress);
+        Assert.AreEqual(2f, s.Form);
         Assert.IsFalse(s.TryBegin(ForgeTarget.Ore), "형태 완성 뒤엔 가열부터(바로 타격 없음)");
         Assert.IsFalse(s.RegisterHit());
     }
@@ -250,7 +269,7 @@ public class ForgingSessionTests
     [Test]
     public void BonusHit_CutsTwo_AndFinishesOnce()
     {
-        var s = new ForgingSession(3, 3, 30f, 0.25f, 3f, 3f, new System.Random(1));
+        var s = new ForgingSession(2, 2, 1, 1, 30f, 0.25f, 3f, 3f, new System.Random(1));
         void Do(ForgeTarget t) { Assert.IsTrue(s.TryBegin(t)); s.Finish(); }
         void Hit(int count) { Assert.IsTrue(s.TryBegin(ForgeTarget.Ore)); Assert.IsTrue(s.RegisterHit(count)); Assert.IsFalse(s.RegisterHit(count), "한 동작에 한 번"); s.Finish(); }
         Do(ForgeTarget.Tongs); Do(ForgeTarget.Ore); s.Tick(3f, true); Do(ForgeTarget.Anvil);
@@ -258,7 +277,7 @@ public class ForgingSessionTests
         Assert.AreEqual(2, s.Hits);
         Hit(2);   // 남은 1회에 보너스
         Assert.AreEqual(3, s.Hits, "목표를 넘지 않음");
-        Assert.AreEqual(1f, s.Progress);
+        Assert.AreEqual(2f, s.Form);
         Assert.AreEqual(ForgeStep.ToForge, s.Step, "완료 전환은 한 번");
         Assert.IsFalse(s.TryBegin(ForgeTarget.Ore), "완성 뒤 추가 타격 없음");
         Assert.IsFalse(s.RegisterHit(2));
@@ -349,7 +368,7 @@ public class ForgingSessionTests
         var timing = ForgeTiming.Default;
         var work = new Vector3[rock.Length];
         var start = OreShapes.Evaluate(keys, u01, 0f, timing, profile.Floor, work);
-        var early = OreShapes.Evaluate(keys, u01, 1f / 16f, timing, profile.Floor, work);
+        var early = OreShapes.Evaluate(keys, u01, 1f / 30f, timing, profile.Floor, work);   // 길이 가공 첫 타격(최소 30타)
         Assert.Greater(early.size.y, start.size.y * 0.8f, "첫 타격 뒤에도 두께 대부분 유지");
         Assert.Less(early.size.z, start.size.z * 1.3f, "첫 타격 뒤 길이도 조금만 늘어남");
         var rough = OreShapes.Evaluate(keys, u01, timing.roughEnd, timing, profile.Floor, work);
@@ -400,5 +419,106 @@ public class ForgingSessionTests
         int tip = 0;
         foreach (float v in u01) if (v > 0.9f) tip++;
         Assert.GreaterOrEqual(tip, rock.Length / 12, "칼끝 구간에도 꼭짓점이 고르게 배정됨");
+    }
+    [Test]
+    public void BonusAcrossBoundary_PutsRemainderIntoShapePhase()
+    {
+        var s = new ForgingSession(3, 3, 2, 2, 30f, 0.25f, 3f, 3f, new System.Random(1));
+        Do(s, ForgeTarget.Tongs); Do(s, ForgeTarget.Ore); s.Tick(3f, true); Do(s, ForgeTarget.Anvil);
+        void Hit(int count) { Assert.IsTrue(s.TryBegin(ForgeTarget.Ore)); s.RegisterHit(count); s.Finish(); }
+        Hit(1); Hit(1);
+        Assert.AreEqual(2f / 3f, s.Form, 1e-5f);
+        Hit(2);   // 길이 남은 1타 + 다듬기 1타
+        Assert.AreEqual(4, s.Hits);
+        Assert.AreEqual(1.5f, s.Form, 1e-5f, "경계를 넘은 1타는 형태 다듬기에 반영");
+        Hit(1);
+        Assert.AreEqual(2f, s.Form);
+        Assert.AreEqual(ForgeStep.ToForge, s.Step);
+    }
+
+    [Test]
+    public void GrindStroke_CountsOnlyRootToTip_WithoutLiftOrBacktrack()
+    {
+        var g = new GrindStroke(0.1f, 0.03f, 0.05f);
+        int Run(float from, float to, bool touching, float step = 0.02f)
+        {
+            int done = 0;
+            for (float u = from; step > 0 ? u <= to + 1e-4f : u >= to - 1e-4f; u += step) if (g.Step(u, touching)) done++;
+            return done;
+        }
+        Assert.AreEqual(1, Run(0f, 1f, true), "밑동 → 칼끝 끝까지 = 1회");
+        Assert.AreEqual(0, Run(0.3f, 1f, true), "가운데서 시작하면 안 셈");
+        for (int i = 0; i < 20; i++) { Run(0f, 0.5f, true); Assert.AreEqual(0, Run(0.5f, 0f, true, -0.02f), "제자리 왕복으로는 안 끝남"); }
+        Run(0f, 0.6f, true);
+        g.Step(0.62f, false);
+        Assert.AreEqual(0, Run(0.62f, 1f, true), "떼면 그 스트로크는 버림");
+        Run(0f, 0.6f, true);
+        g.Step(1.1f, true);
+        Assert.AreEqual(0, Run(0.6f, 1f, true), "칼날 밖으로 나가면 다시");
+        Assert.AreEqual(1, Run(0f, 1f, true), "다시 밑동에서 시작하면 셈");
+    }
+
+    [Test]
+    public void CrankSpin_AcceleratesByShaking_CapsAndCoasts()
+    {
+        var c = new CrankSpin(4f, 2f, 0.5f);
+        c.Tick(0.1f, 0.05f);
+        float first = c.Speed;
+        Assert.Greater(first, 0f, "흔들면 가속");
+        for (int i = 0; i < 200; i++) c.Tick(0.02f, (i % 2 == 0 ? 1f : -1f) * 0.05f);
+        Assert.AreEqual(2f, c.Speed, 1e-5f, "최고 속도에서 멈춤");
+        Assert.AreEqual(1f, c.Ratio, 1e-5f);
+        c.Tick(1f, 0f);
+        Assert.AreEqual(1.5f, c.Speed, 1e-4f, "놓으면 서서히 줄어듦");
+        c.Tick(10f, 0f);
+        Assert.AreEqual(0f, c.Speed);
+    }
+
+    [Test]
+    public void OreShapes_ShapePhase_KeepsLength_StepsEvenly_EndsAtBlade()
+    {
+        var bladePts = new Vector3[400];
+        for (int i = 0; i < bladePts.Length; i++)
+        {
+            float u = i / 399f;
+            bladePts[i] = new Vector3((i % 2 == 0 ? -1f : 1f) * 0.05f * (1f - u * u), (i % 4 < 2 ? 0f : 0.02f) + 0.01f, (u - 0.5f));
+        }
+        var profile = BladeProfile.Measure(bladePts, 16);
+        var rock = new Vector3[200];
+        for (int i = 0; i < rock.Length; i++)
+        {
+            float angle = i * 2.399963f;
+            float y = 2f * i / (rock.Length - 1) - 1f;
+            float r = Mathf.Sqrt(1f - y * y);
+            rock[i] = new Vector3(Mathf.Cos(angle) * r, Mathf.Sin(angle) * r, y) * 0.07f;
+        }
+        var keys = OreShapes.BuildKeys(rock, new Vector3(0.16f, 0.03f, 0.2f), new Vector3(0.1f, 0.03f, 0.7f), profile, out var u01);
+        var timing = ForgeTiming.Default;
+        var lengthEnd = new Vector3[rock.Length];
+        var endBounds = OreShapes.Evaluate(keys, u01, 1f, timing, profile.Floor, lengthEnd);
+        var uniform = OreShapes.Evaluate(keys, 1f, profile.Floor, new Vector3[rock.Length]);
+        Assert.AreEqual(uniform.size.z, endBounds.size.z, 1e-4f, "길이 가공 끝 = 최종 길이");
+        var nearly = new Vector3[rock.Length];
+        OreShapes.Evaluate(keys, u01, 1f - 1e-4f, timing, profile.Floor, nearly);
+        for (int i = 0; i < rock.Length; i++) Assert.Less((nearly[i] - lengthEnd[i]).magnitude, 1e-3f, "길이 가공 → 다듬기 경계에서 형태가 이어짐");
+        const int hits = 15;
+        var prev = (Vector3[])lengthEnd.Clone();
+        var cur = new Vector3[rock.Length];
+        float most = 0f, total = 0f;
+        for (int h = 1; h <= hits; h++)
+        {
+            var b = OreShapes.Evaluate(keys, u01, 1f + (float)h / hits, timing, profile.Floor, cur);
+            Assert.AreEqual(endBounds.size.z, b.size.z, 1e-4f, "다듬기 동안 길이 고정 h=" + h);
+            float step = 0f;
+            for (int i = 0; i < rock.Length; i++) step = Mathf.Max(step, (cur[i] - prev[i]).magnitude);
+            most = Mathf.Max(most, step);
+            total += step;
+            System.Array.Copy(cur, prev, cur.Length);
+        }
+        Assert.Greater(total, 0f, "다듬기 타격마다 단면이 바뀜");
+        Assert.LessOrEqual(most, 1.5f * total / hits, "한 타격에 몰리지 않음");
+        var final = new Vector3[rock.Length];
+        OreShapes.Evaluate(keys, 1f, profile.Floor, final);
+        for (int i = 0; i < rock.Length; i++) Assert.Less((cur[i] - final[i]).magnitude, 1e-4f, "마지막 타격 = 칼날 형태(칼날 전환 기준과 같음)");
     }
 }

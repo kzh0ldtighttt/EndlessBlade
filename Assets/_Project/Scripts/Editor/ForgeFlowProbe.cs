@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
 /// <summary>재사용 검증 도구: 재련 씬 플레이 중 실제 PC 입력(가상 키보드·마우스)으로 조작하고, 프레임마다 손·광석 상태를 기록한다.
-/// 사용(execute_code): ForgeFlowProbe.BeginInput() → Aim(점)·Press(Key.E)·Click(화면 점) → Track("GloveL","GloveR") → … → Dump() → EndInput().
+/// 사용(execute_code): ForgeFlowProbe.BeginInput() → Aim(점)·Press(Key.E)·Click(화면 점)·Hold(키, 누름)·Pointer(점, 버튼, 이동) → Track("GloveL","GloveR") → … → Dump() → EndInput().
 /// EndInput은 가상 장치를 지우고 실제 장치·입력 설정을 되돌린다(남기면 사용자가 플레이할 때 키가 안 먹힘).
 /// 기록 좌표는 플레이어 몸(발 위치·좌우 회전) 기준(m, x 오른쪽, y 위, z 앞)이고 각도는 몸 기준 오일러(도)다.</summary>
 public static class ForgeFlowProbe
@@ -19,7 +19,8 @@ public static class ForgeFlowProbe
     static readonly StringBuilder Log = new StringBuilder();
     static int _frame, _every, _strikes, _bonusEvery, _clickFrame = -1, _hitsBefore;
     static float _lengthBefore;
-    static bool _holdHeat;
+    static bool _holdHeat, _boundaryBonus, _lastBonus;
+    static readonly System.Collections.Generic.HashSet<Key> Held = new System.Collections.Generic.HashSet<Key>();
 
     public static void BeginInput()
     {
@@ -36,6 +37,7 @@ public static class ForgeFlowProbe
 
     public static void EndInput()
     {
+        Held.Clear();
         if (_keyboard != null) InputSystem.RemoveDevice(_keyboard);
         if (_mouse != null) InputSystem.RemoveDevice(_mouse);
         _keyboard = null; _mouse = null;
@@ -50,6 +52,19 @@ public static class ForgeFlowProbe
         InputSystem.QueueStateEvent(_keyboard, new KeyboardState(key));
         Next(() => InputSystem.QueueStateEvent(_keyboard, new KeyboardState()));
     }
+
+    /// <summary>키를 누른 채로 두거나(down) 뗀다. 여러 키를 함께 누를 수 있다.</summary>
+    public static void Hold(Key key, bool down)
+    {
+        if (down) Held.Add(key); else Held.Remove(key);
+        var state = new KeyboardState();
+        foreach (var k in Held) state.Set(k, true);
+        InputSystem.QueueStateEvent(_keyboard, state);
+    }
+
+    /// <summary>마우스 상태를 그대로 넣는다(buttons: 1 = 왼쪽, 2 = 오른쪽, delta = 이번 프레임 이동 픽셀).</summary>
+    public static void Pointer(Vector2 screen, int buttons, Vector2 delta) =>
+        InputSystem.QueueStateEvent(_mouse, new MouseState { position = screen, delta = delta, buttons = (ushort)buttons });
 
     /// <summary>화면 점(픽셀, 왼쪽 아래 원점)을 좌클릭한다.</summary>
     public static void Click(Vector2 screen)
@@ -115,9 +130,9 @@ public static class ForgeFlowProbe
 
     /// <summary>모루 작업 모드에서 칠 수 있을 때마다 한 번 클릭해 형태가 완성될 때까지 친다. bonusEvery번째 타격은 표시를 눌러 보너스(0 = 없음),
     /// 나머지는 소재 밖을 눌러 일반 타격. holdHeat면 열을 1로 유지(식는 대기 생략). 타격마다 타수·길이 변화를 기록에 남긴다(Dump).</summary>
-    public static void StrikeAll(int bonusEvery, bool holdHeat)
+    public static void StrikeAll(int bonusEvery, bool holdHeat, bool boundaryBonus = false)
     {
-        _strikes = 0; _bonusEvery = bonusEvery; _holdHeat = holdHeat; _clickFrame = -1;
+        _strikes = 0; _bonusEvery = bonusEvery; _holdHeat = holdHeat; _boundaryBonus = boundaryBonus; _clickFrame = -1;
         EditorApplication.update -= StrikeTick;
         EditorApplication.update += StrikeTick;
     }
@@ -143,7 +158,7 @@ public static class ForgeFlowProbe
         {
             _clickFrame = -1;
             if (hits != _hitsBefore)
-                Log.Append("strike ").Append(++_strikes).Append(_strikes % Mathf.Max(1, _bonusEvery) == 0 && _bonusEvery > 0 ? " bonus" : " normal")
+                Log.Append("strike ").Append(++_strikes).Append(_lastBonus ? " bonus" : " normal").Append(" form=").Append(((float)type.GetProperty("Form").GetValue(session)).ToString("F3"))
                    .Append(" hits ").Append(_hitsBefore).Append("->").Append(hits).Append(" L ").Append(_lengthBefore.ToString("F4")).Append("->").Append(ore.Length.ToString("F4"))
                    .Append(" dL=").Append(((ore.Length - _lengthBefore) * 1000f).ToString("F1")).Append("mm W=").Append(ore.Width.ToString("F3")).Append(" finished=").Append(ore.IsFinished).AppendLine();   // 타수가 그대로면 빠진 클릭 → 아래에서 다시 누름
         }
@@ -156,7 +171,8 @@ public static class ForgeFlowProbe
         }
         var guide = Object.FindAnyObjectByType<StrikeGuide>();
         var marker = (Transform)typeof(StrikeGuide).GetField("marker", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(guide);
-        bool bonus = _bonusEvery > 0 && (_strikes + 1) % _bonusEvery == 0;
+        bool bonus = (_bonusEvery > 0 && (_strikes + 1) % _bonusEvery == 0) || (_boundaryBonus && hits == (int)type.GetProperty("LengthHits").GetValue(session) - 1);   // boundaryBonus: 길이 가공 남은 1타에 보너스(경계 넘김)
+        _lastBonus = bonus;
         if (bonus && !marker.gameObject.activeSelf) return;   // 표시가 뜰 때까지
         _hitsBefore = hits;
         _lengthBefore = ore.Length;

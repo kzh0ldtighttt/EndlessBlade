@@ -1,20 +1,25 @@
 using System;
 
 public enum ForgeTarget { None, Tongs, Ore, Anvil, Quench, Grind, Complete }
-public enum ForgeStep { SelectTongs, PickOre, ToForge, ToAnvil, Strike, ToQuench, Quenching, ToGrind, Grinding, Done }
+public enum ForgeStep { SelectTongs, PickOre, ToForge, ToAnvil, Strike, ToQuench, Quenching, ToGrind, Grinding, Ground, Done }
 
 /// <summary>재련 가공의 진행 상태(씬과 무관한 순수 로직): 단계 순서, 목표·누적 타격, 열량(불에 닿은 동안 가열·선형 냉각), 재가열 분기.
-/// 1차 모루 단조(목표 타수에 닿은 타격에서 칼날 형태 완성) → 2차 화로 재가열·기름 담금질(내구도 +1) → 3차 연마대에 올림(또는 진열대에 놓아 완료).
+/// 1차 모루 단조(길이 가공 타수 + 형태 다듬기 타수, 마지막 타격에서 칼날 완성) → 2차 화로 재가열·기름 담금질(내구도 +1)
+/// → 3차 연마대에서 끝까지 민 스트로크(pickStrokes회면 회수 가능, polishSteps회까지 광택 단계 상승) → 진열대에 놓아 완료(담금질 뒤 바로 놓아도 완료).
 /// 컨트롤러가 동작 시작(TryBegin)·끝(Finish)·망치가 닿은 순간(RegisterHit)·시간 경과(Tick)를 알려 준다.</summary>
 public sealed class ForgingSession
 {
     readonly float _coolSeconds, _minHeat, _heatSeconds, _finalSeconds;
+    readonly int _pickStrokes, _polishSteps;
     bool _cooling;
     float _finalFrom, _finalTime;   // 기름 속 냉각: 시작 열량, 지난 시간
     ForgeTarget _pending;
 
     public ForgeStep Step { get; private set; }
-    public int TargetHits { get; }
+    /// <summary>길이 가공 목표 타수, 그 뒤 형태 다듬기 목표 타수(작업 시작 때 한 번씩 뽑음). 합 = 1차 전체 타수.</summary>
+    public int LengthHits { get; }
+    public int ShapeHits { get; }
+    public int TargetHits => LengthHits + ShapeHits;
     public int Hits { get; private set; }
     /// <summary>0 = 원래 색, 1 = 새빨갛게 달아오름.</summary>
     public float Heat { get; private set; }
@@ -25,20 +30,35 @@ public sealed class ForgingSession
     public bool OreOnAnvil { get; private set; }
     /// <summary>마지막 타격까지 끝나 칼날 형태가 됨.</summary>
     public bool IsShaped => Hits >= TargetHits;
-    /// <summary>담금질까지 마친 칼날을 진열대에 내려놓아 완료할 수 있음(연마대로 가도 됨).</summary>
-    public bool CanComplete => !Busy && Step == ForgeStep.ToGrind;
-    /// <summary>칼날을 내려놓아 이 흐름이 끝남(진열대 완료 또는 연마대에 올림).</summary>
-    public bool IsDone => Step == ForgeStep.Done || Step == ForgeStep.Grinding;
-    public float Progress => (float)Hits / TargetHits;
+    /// <summary>담금질(또는 연마)까지 마친 칼날을 진열대에 내려놓아 완료할 수 있음.</summary>
+    public bool CanComplete => !Busy && (Step == ForgeStep.ToGrind || Step == ForgeStep.Ground);
+    /// <summary>진열대에 놓아 이 흐름이 끝남.</summary>
+    public bool IsDone => Step == ForgeStep.Done;
+    /// <summary>형태 진행도: 0~1 = 길이 가공(1에서 최종 길이), 1~2 = 형태 다듬기(2에서 최종 형태). 보너스가 경계를 넘으면 남은 타수가 다음 구간에 들어간다.</summary>
+    public float Form => FormAt(Hits);
+    public float FormAt(float hits) => hits <= LengthHits ? hits / LengthHits : Math.Min(2f, 1f + (hits - LengthHits) / ShapeHits);
+    /// <summary>기름 속 냉각 진행도(0~1, 담금질을 마친 뒤엔 1 유지).</summary>
+    public float QuenchProgress => _finalTime / _finalSeconds;
+    /// <summary>끝까지 민 연마 스트로크 수(polishSteps에서 멈춤).</summary>
+    public int Strokes { get; private set; }
+    /// <summary>광택 단계(0~1 = 스트로크 수 / polishSteps).</summary>
+    public float Polish => (float)Strokes / _polishSteps;
+    /// <summary>칼날이 연마대 위에 있어 연마할 수 있음(연마 중이거나 회수 가능해진 뒤).</summary>
+    public bool OnGrinder { get; private set; }
     /// <summary>기름 속에서 다 식음(꺼내면 2차 작업 끝).</summary>
     public bool IsQuenched => Step == ForgeStep.Quenching && _finalTime >= _finalSeconds;
     /// <summary>한 번 달군 뒤 열량이 하한까지 식음 → 화로로 다시 달궈야 함(형태 완성 뒤에는 없음).</summary>
     public bool NeedsReheat => _cooling && !IsShaped && Heat <= _minHeat;
 
-    public ForgingSession(int minHits, int maxHits, float coolSeconds, float minHeat, float heatSeconds, float finalCoolSeconds, Random rng)
+    public ForgingSession(int minLengthHits, int maxLengthHits, int minShapeHits, int maxShapeHits, float coolSeconds, float minHeat, float heatSeconds, float finalCoolSeconds,
+        Random rng, int pickStrokes = 3, int polishSteps = 5)
     {
-        if (minHits < 1 || maxHits < minHits) throw new ArgumentOutOfRangeException(nameof(maxHits), "타격 범위는 1 <= 최소 <= 최대");
-        TargetHits = rng.Next(minHits, maxHits + 1);   // 양 끝 포함, 작업 시작 때 한 번만
+        if (minLengthHits < 1 || maxLengthHits < minLengthHits) throw new ArgumentOutOfRangeException(nameof(maxLengthHits), "길이 타격 범위는 1 <= 최소 <= 최대");
+        if (minShapeHits < 1 || maxShapeHits < minShapeHits) throw new ArgumentOutOfRangeException(nameof(maxShapeHits), "형태 타격 범위는 1 <= 최소 <= 최대");
+        LengthHits = rng.Next(minLengthHits, maxLengthHits + 1);   // 양 끝 포함, 작업 시작 때 한 번만
+        ShapeHits = rng.Next(minShapeHits, maxShapeHits + 1);
+        _polishSteps = Math.Max(1, polishSteps);
+        _pickStrokes = Math.Max(1, Math.Min(_polishSteps, pickStrokes));
         _coolSeconds = Math.Max(0.01f, coolSeconds);
         _heatSeconds = Math.Max(0.01f, heatSeconds);
         _finalSeconds = Math.Max(0.01f, finalCoolSeconds);
@@ -87,17 +107,18 @@ public sealed class ForgingSession
             case ForgeTarget.Ore when Step == ForgeStep.PickOre: Step = ForgeStep.ToForge; break;
             case ForgeTarget.Anvil: OreOnAnvil = true; Step = ForgeStep.Strike; break;
             case ForgeTarget.Quench: Durability++; Step = ForgeStep.ToGrind; break;   // 꺼냄 → 연마대로
-            case ForgeTarget.Grind: OreOnAnvil = false; Step = ForgeStep.Grinding; break;
+            case ForgeTarget.Grind: OreOnAnvil = false; OnGrinder = true; Step = Strokes >= _pickStrokes ? ForgeStep.Ground : ForgeStep.Grinding; break;
             case ForgeTarget.Complete: OreOnAnvil = false; Step = ForgeStep.Done; break;
         }
         _pending = ForgeTarget.None;
     }
 
-    /// <summary>동작 사이에 원석을 모루에서 집어 감. 타격 수는 그대로이고 (형태 가공 중이면) 다시 모루에 올려야 한다.</summary>
+    /// <summary>동작 사이에 원석을 모루(연마대)에서 집어 감. 타격 수는 그대로이고 (형태 가공 중이면) 다시 모루에 올려야 한다.</summary>
     public void Lift()
     {
         if (Busy) return;
         OreOnAnvil = false;
+        OnGrinder = false;
         if (Step == ForgeStep.Strike) Step = ForgeStep.ToAnvil;
     }
 
@@ -110,6 +131,15 @@ public sealed class ForgingSession
         if (!IsShaped) return true;
         Step = ForgeStep.ToForge;   // 1차 끝 → 모루에서 다시 집어 화로로
         _cooling = false;
+        return true;
+    }
+
+    /// <summary>연마대 위에서 끝까지 민 스트로크 한 번. 광택 단계가 오르고(polishSteps까지), pickStrokes회부터 회수할 수 있다. 받았으면 true.</summary>
+    public bool RegisterStroke()
+    {
+        if (!OnGrinder || Busy || Strokes >= _polishSteps) return false;
+        Strokes++;
+        if (Strokes >= _pickStrokes) Step = ForgeStep.Ground;
         return true;
     }
 

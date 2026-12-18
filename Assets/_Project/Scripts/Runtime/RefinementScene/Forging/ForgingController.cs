@@ -33,9 +33,12 @@ public class ForgingController : MonoBehaviour
     [SerializeField] GameObject[] hideInPlay;
 
     [Header("타격")]
-    [Tooltip("목표 타격 수 범위(양 끝 포함, 작업 시작 때 한 번 뽑음, 화면에는 안 보임)")]
-    [SerializeField, Min(1)] int minHits = 30;
-    [SerializeField, Min(1)] int maxHits = 40;
+    [Tooltip("1차 길이 가공 목표 타수 범위(양 끝 포함, 작업 시작 때 한 번 뽑음, 화면에는 안 보임). 끝나면 최종 길이")]
+    [SerializeField, Min(1)] int minLengthHits = 30;
+    [SerializeField, Min(1)] int maxLengthHits = 50;
+    [Tooltip("이어지는 형태 다듬기 목표 타수 범위(길이 고정, 폭·두께·칼끝 윤곽). 끝나면 칼날 완성")]
+    [SerializeField, Min(1)] int minShapeHits = 10;
+    [SerializeField, Min(1)] int maxShapeHits = 20;
     [Tooltip("보너스 타격 한 번이 줄이는 남은 타격 수")]
     [SerializeField, Min(1)] int bonusHits = 2;
 
@@ -48,6 +51,12 @@ public class ForgingController : MonoBehaviour
     [SerializeField, Min(0.1f)] float heatSeconds = 3f;
     [Tooltip("담금질: 칼날이 기름 속에서 다 식는 시간(초)")]
     [SerializeField, Min(0.1f)] float finalCoolSeconds = 3f;
+
+    [Header("연마")]
+    [Tooltip("끝까지 민 스트로크 이 횟수부터 연마대에서 칼날을 회수할 수 있음")]
+    [SerializeField, Min(1)] int pickStrokes = 3;
+    [Tooltip("광택 단계 수(스트로크마다 한 단계, 이 횟수에서 최고 광택)")]
+    [SerializeField, Min(1)] int polishSteps = 5;
 
     [Header("입력")]
     [Tooltip("이만큼(화면 높이 비율) 움직이면 탭이 아니라 시점 드래그")]
@@ -72,16 +81,23 @@ public class ForgingController : MonoBehaviour
     public bool OreOnAnvil => _session.OreOnAnvil;
     /// <summary>담금질로 오른 내구도 단계.</summary>
     public int Durability => _session.Durability;
+    /// <summary>칼날이 연마대 위에 있어 스트로크를 받음.</summary>
+    public bool OnGrinder => _session.OnGrinder;
+    public int Strokes => _session.Strokes;
+    /// <summary>끝까지 민 연마 스트로크 한 번(받았으면 true).</summary>
+    public bool RegisterStroke() => _session.RegisterStroke();
 
     void OnValidate()
     {
-        maxHits = Mathf.Max(minHits, maxHits);
+        maxLengthHits = Mathf.Max(minLengthHits, maxLengthHits);
+        maxShapeHits = Mathf.Max(minShapeHits, maxShapeHits);
+        polishSteps = Mathf.Max(pickStrokes, polishSteps);
     }
 
     void Awake()
     {
         foreach (var go in hideInPlay) if (go) go.SetActive(false);
-        _session = new ForgingSession(minHits, maxHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, new System.Random());
+        _session = new ForgingSession(minLengthHits, maxLengthHits, minShapeHits, maxShapeHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, new System.Random(), pickStrokes, polishSteps);
         _gesture = new PointerGesture(dragThreshold);
         _focusKey = FocusKey();
     }
@@ -90,11 +106,11 @@ public class ForgingController : MonoBehaviour
     {
         bool inFire = motions.Tongs.Holding && fire.Touches(ore);
         _session.Tick(Time.deltaTime, inFire, ore.IsFinished);
-        ore.SetHeat(_session.Heat);
+        ore.SetSurface(_session.Heat, _session.QuenchProgress, _session.Polish);
         if (guide)
         {
             if ((TouchInput || Station) && _session.Next == ForgeTarget.Ore && _session.OreOnAnvil)
-                guide.Show((_session.Hits + 0.5f) / _session.TargetHits);
+                guide.Show(_session.FormAt(_session.Hits + 0.5f));
             else guide.Hide();
         }
         int key = FocusKey();
@@ -254,7 +270,7 @@ public class ForgingController : MonoBehaviour
         yield return motions.ReadyHammer();
     }
 
-    /// <summary>재료를 진열대에 내려놓는다(place = 손·집게 동작). 후속 가공을 충분히 마친 칼날이면 완료가 된다.</summary>
+    /// <summary>재료를 진열대에 내려놓는다(place = 손·집게 동작). 담금질(연마)까지 마친 칼날이면 완료가 된다.</summary>
     public IEnumerator PutOnBench(IEnumerator place)
     {
         bool complete = _session.TryBegin(ForgeTarget.Complete);
@@ -280,7 +296,7 @@ public class ForgingController : MonoBehaviour
     {
         if (!_session.RegisterHit(_bonus ? bonusHits : 1)) return;
         feedback.Play(_strikePoint, strength, _bonus);
-        ore.MorphTo(_session.Progress, _bonus ? bonusHits : 1);
+        ore.MorphTo(_session.Form, _bonus ? bonusHits : 1);
     }
 
     int FocusKey() => (int)_session.Step * 2 + (_session.NeedsReheat ? 1 : 0);

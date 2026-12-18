@@ -150,9 +150,9 @@ public class OreView : MonoBehaviour
     }
 
     /// <summary>열량, 담금질 냉각 진행도, 광택 단계(0~1)를 표면에 반영한다(매 프레임).</summary>
-    public void SetSurface(float heat, float quench, float polish)
+    public void SetSurface(float heat, float quench)
     {
-        glow.SetFinish(quench, polish);
+        glow.SetFinish(quench);
         glow.SetSurface(heat, Mathf.Clamp01(_shown * 0.5f), _alpha);
     }
 

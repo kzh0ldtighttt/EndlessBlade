@@ -3,16 +3,22 @@ using NUnit.Framework;
 public class AimRulesTests
 {
     [TestCase(AimKind.Station, HandState.Empty, true, AimAction.Use)]
-    [TestCase(AimKind.Station, HandState.ToolsWithMaterial, true, AimAction.Use)]
+    [TestCase(AimKind.Station, HandState.Tongs | HandState.TongsMaterial | HandState.Hammer, true, AimAction.Use)]
     [TestCase(AimKind.Display, HandState.Empty, false, AimAction.None)]   // 진열대는 빈손이면 무반응
-    [TestCase(AimKind.Display, HandState.Material, false, AimAction.PutDown)]
-    [TestCase(AimKind.Display, HandState.Tools, false, AimAction.PutDown)]
+    [TestCase(AimKind.Display, HandState.HandMaterial, false, AimAction.PutDown)]
+    [TestCase(AimKind.Display, HandState.Hammer, false, AimAction.PutDown)]
     [TestCase(AimKind.Material, HandState.Empty, false, AimAction.PickByHand)]
     [TestCase(AimKind.Material, HandState.Empty, true, AimAction.None)]   // 뜨거운 재료는 빈손이면 무반응
-    [TestCase(AimKind.Material, HandState.Tools, true, AimAction.PickWithTongs)]
-    [TestCase(AimKind.Material, HandState.Tools, false, AimAction.PickWithTongs)]
-    [TestCase(AimKind.Tools, HandState.Empty, false, AimAction.PickTools)]
-    [TestCase(AimKind.Tools, HandState.Material, false, AimAction.None)]
+    [TestCase(AimKind.Material, HandState.Tongs, true, AimAction.PickWithTongs)]
+    [TestCase(AimKind.Material, HandState.Tongs | HandState.Hammer, false, AimAction.PickWithTongs)]
+    [TestCase(AimKind.Material, HandState.Hammer, false, AimAction.None)]   // 오른손에 망치, 집게 없음
+    [TestCase(AimKind.Tongs, HandState.Empty, false, AimAction.PickTongs)]
+    [TestCase(AimKind.Tongs, HandState.Hammer | HandState.HandMaterial, false, AimAction.PickTongs)]   // 왼손은 비어 있음
+    [TestCase(AimKind.Tongs, HandState.Tongs, false, AimAction.None)]
+    [TestCase(AimKind.Hammer, HandState.Empty, false, AimAction.PickHammer)]
+    [TestCase(AimKind.Hammer, HandState.Tongs | HandState.TongsMaterial, false, AimAction.PickHammer)]
+    [TestCase(AimKind.Hammer, HandState.HandMaterial, false, AimAction.None)]   // 오른손이 재료를 듦
+    [TestCase(AimKind.Hammer, HandState.Hammer, false, AimAction.None)]
     [TestCase(AimKind.None, HandState.Empty, false, AimAction.None)]
     public void Decide(AimKind aimed, HandState hands, bool hot, AimAction expected) => Assert.AreEqual(expected, AimRules.Decide(aimed, hands, hot));
 

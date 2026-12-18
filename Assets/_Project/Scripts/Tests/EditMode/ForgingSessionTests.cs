@@ -114,22 +114,26 @@ public class ForgingSessionTests
         s.Finish();
         Assert.AreEqual(ForgeStep.Grinding, s.Step, "연마대에 올리면 3차 작업");
         Assert.IsFalse(s.IsDone, "올린 것만으로 완료가 아님");
-        Assert.IsFalse(s.CanComplete, "연마 전엔 회수·완료 없음");
-        Assert.AreEqual(ForgeTarget.None, s.Next);
         Assert.AreEqual(1, s.Durability);
         Assert.AreEqual(s.TargetHits, s.Hits, "형태 타수는 그대로");
-        for (int i = 1; i <= 7; i++)
-        {
-            bool took = s.RegisterStroke();
-            Assert.AreEqual(i <= 5, took, "광택 단계는 5회까지");
-            Assert.AreEqual(Mathf.Min(i, 5) / 5f, s.Polish, 1e-5f);
-            Assert.AreEqual(i >= 3 ? ForgeStep.Ground : ForgeStep.Grinding, s.Step, "3회부터 회수 가능");
-        }
-        Assert.IsTrue(s.CanComplete);
+        Assert.IsTrue(s.SetGrind(0.4f));
+        Assert.AreEqual(0.4f, s.Grind, 1e-6f);
+        Assert.AreEqual(ForgeStep.Grinding, s.Step, "덜 갈리면 연마 중");
         s.Lift();
-        Assert.IsFalse(s.OnGrinder);
-        Assert.IsFalse(s.RegisterStroke(), "연마대를 떠난 칼날은 스트로크 없음");
-        Assert.AreEqual(1f, s.Polish, "회수 뒤에도 광택 유지");
+        Assert.IsFalse(s.OnGrinder, "집게에 문 채 연마대를 떠남");
+        Assert.IsFalse(s.SetGrind(0.9f), "연마대를 떠난 칼날은 연마 없음");
+        Assert.AreEqual(ForgeTarget.Grind, s.Next, "다시 들어와 이어서 연마");
+        Do(s, ForgeTarget.Grind);
+        Assert.AreEqual(0.4f, s.Grind, 1e-6f, "연마율 유지");
+        s.SetGrind(0.2f);
+        Assert.AreEqual(0.4f, s.Grind, 1e-6f, "연마율은 줄지 않음");
+        s.SetGrind(1f);
+        Assert.AreEqual(ForgeStep.Ground, s.Step, "100%면 연마 완료");
+        Assert.AreEqual(ForgeTarget.None, s.Next, "연마 완료 뒤엔 연마대 작업 없음");
+        Assert.IsFalse(s.CanComplete, "연마대 위에서는 진열대 완료 없음");
+        s.Lift();
+        Assert.IsTrue(s.CanComplete);
+        Assert.AreEqual(1f, s.Grind, "회수 뒤에도 연마율 유지");
         Assert.AreEqual(1f, s.QuenchProgress, "담금질 진행도 유지");
         Do(s, ForgeTarget.Complete);
         Assert.AreEqual(ForgeStep.Done, s.Step);
@@ -302,7 +306,7 @@ public class ForgingSessionTests
         Assert.AreEqual(4, seen.Count);
         for (int i = 0; i < 20; i++)
         {
-            Assert.IsTrue(WalkPlan.TryNext(Vector2.zero, half, 0.4f, rng, p => p.x > 0.1f, out var to), "막힌 쪽은 건너뜀");
+            Assert.IsTrue(WalkPlan.TryNext(Vector2.zero, half, 0.4f, rng, p => p.x > 0.35f, out var to), "막힌 쪽은 건너뜀(대각선 x = 0.28)");
             Assert.AreEqual(new Vector2(0.4f, 0f), to);
         }
         Assert.IsFalse(WalkPlan.TryNext(Vector2.zero, half, 0.4f, rng, _ => false, out var stay));
@@ -317,6 +321,49 @@ public class ForgingSessionTests
         Assert.AreEqual(WalkSide.Back, WalkPlan.SideSeen(Vector2.up, toViewer));
         Assert.AreEqual(WalkSide.Right, WalkPlan.SideSeen(Vector2.right, toViewer));
         Assert.AreEqual(WalkSide.Left, WalkPlan.SideSeen(Vector2.left, toViewer));
+    }
+
+    [Test]
+    public void WalkPlan_Diagonal_AndCardFacing()
+    {
+        var rng = new System.Random(3);
+        bool diagonal = false;
+        for (int i = 0; i < 200 && !diagonal; i++)
+        {
+            Assert.IsTrue(WalkPlan.TryNext(Vector2.zero, Vector2.one, 0.4f, rng, _ => true, out var to));
+            Assert.AreEqual(0.4f, to.magnitude, 1e-4f, "대각선도 같은 거리");
+            diagonal = Mathf.Abs(to.x) > 0.01f && Mathf.Abs(to.y) > 0.01f;
+        }
+        Assert.IsTrue(diagonal, "대각선 이동이 나옴");
+        var toViewer = Vector2.down;
+        var diag = new Vector2(0.5f, -0.8f);   // 보는 쪽(아래)으로 오는 대각선 → 가장 가까운 앞 그림
+        Assert.AreEqual(WalkSide.Front, WalkPlan.SideSeen(diag, toViewer));
+        Assert.AreEqual(diag.normalized, WalkPlan.FrontFacing(diag, toViewer, WalkSide.Front), "앞·뒤는 걷는 방향");
+        Assert.AreEqual(Vector2.up, WalkPlan.FrontFacing(Vector2.up, toViewer, WalkSide.Back), "뒤로 걸으면 앞면이 멀어지는 쪽(보는 쪽엔 뒷면)");
+        var side = WalkPlan.FrontFacing(Vector2.right, toViewer, WalkSide.Right);
+        Assert.AreEqual(Vector2.down, side, "옆걸음은 걷는 방향에 수직인 보는 쪽");
+    }
+
+    [Test]
+    public void WanderSchedule_AlternatesRandomly_StopsNearPlayer_WithHysteresis()
+    {
+        var s = new WanderSchedule(new Vector2(1f, 2f), new Vector2(3f, 4f), 1.2f, 1.6f, new System.Random(5));
+        Assert.IsFalse(s.Walking, "대기로 시작");
+        float t = 0f;
+        while (!s.Walking) { s.Tick(0.1f, 5f); t += 0.1f; }
+        Assert.That(t, Is.InRange(2.95f, 4.05f), "대기 시간 3~4초");
+        t = 0f;
+        while (s.Walking) { s.Tick(0.1f, 5f); t += 0.1f; }
+        Assert.That(t, Is.InRange(0.95f, 2.05f), "걷기 시간 1~2초");
+        while (!s.Walking) s.Tick(0.1f, 5f);
+        s.Tick(0.1f, 1.1f);
+        Assert.IsTrue(s.PlayerNear && !s.Walking, "가까이 오면 걷던 중에도 멈춤");
+        for (int i = 0; i < 200; i++) s.Tick(0.1f, 1.4f);
+        Assert.IsTrue(s.PlayerNear && !s.Walking, "진입·해제 사이 거리에선 계속 대기(시간이 지나도)");
+        s.Tick(0.1f, 1.7f);
+        Assert.IsTrue(!s.PlayerNear && s.Walking, "멀어지면 걷기 재개");
+        s.Tick(0.1f, 1.4f);
+        Assert.IsTrue(s.Walking, "해제 뒤엔 near(1.2) 안으로 와야 다시 멈춤");
     }
 
     [Test]
@@ -437,25 +484,29 @@ public class ForgingSessionTests
     }
 
     [Test]
-    public void GrindStroke_CountsOnlyRootToTip_WithoutLiftOrBacktrack()
+    public void GrindMap_RisesOnlyInTouchedUngroundBand_AreaWeighted()
     {
-        var g = new GrindStroke(0.1f, 0.03f, 0.05f);
-        int Run(float from, float to, bool touching, float step = 0.02f)
-        {
-            int done = 0;
-            for (float u = from; step > 0 ? u <= to + 1e-4f : u >= to - 1e-4f; u += step) if (g.Step(u, touching)) done++;
-            return done;
-        }
-        Assert.AreEqual(1, Run(0f, 1f, true), "밑동 → 칼끝 끝까지 = 1회");
-        Assert.AreEqual(0, Run(0.3f, 1f, true), "가운데서 시작하면 안 셈");
-        for (int i = 0; i < 20; i++) { Run(0f, 0.5f, true); Assert.AreEqual(0, Run(0.5f, 0f, true, -0.02f), "제자리 왕복으로는 안 끝남"); }
-        Run(0f, 0.6f, true);
-        g.Step(0.62f, false);
-        Assert.AreEqual(0, Run(0.62f, 1f, true), "떼면 그 스트로크는 버림");
-        Run(0f, 0.6f, true);
-        g.Step(1.1f, true);
-        Assert.AreEqual(0, Run(0.6f, 1f, true), "칼날 밖으로 나가면 다시");
-        Assert.AreEqual(1, Run(0f, 1f, true), "다시 밑동에서 시작하면 셈");
+        var area = new float[20];
+        for (int i = 0; i < 20; i++) area[i] = i % 10 < 5 ? 2f : 1f;   // 칸 10개 × 두 면, 밑동 쪽 절반이 두 배 넓음
+        var m = new GrindMap(area);
+        float total = 0f; foreach (var a in area) total += a;
+        float added = m.Apply(0, 0.0f, 0.2f, 0.01f);
+        Assert.AreEqual(0.01f, added, 1e-5f, "닿은 띠가 덜 갈렸으면 요청한 만큼 오름");
+        Assert.AreEqual(0.01f, m.Progress, 1e-5f);
+        Assert.AreEqual(0f, m.Level[m.Index(1, 0)], "반대 면은 그대로");
+        Assert.AreEqual(0f, m.Level[m.Index(0, 2)], "띠 밖은 그대로");
+        Assert.AreEqual(m.Level[m.Index(0, 0)], m.Level[m.Index(0, 1)], 1e-6f, "띠 안은 고르게");
+        for (int i = 0; i < 200; i++) m.Apply(0, 0f, 0.2f, 0.01f);
+        Assert.AreEqual(1f, m.Level[m.Index(0, 0)], 1e-5f);
+        Assert.AreEqual(4f / total, m.Progress, 1e-4f, "다 갈린 칸에 계속 대도 그 칸 면적만큼만");
+        Assert.AreEqual(0f, m.Apply(0, 0f, 0.2f, 0.01f), "더 오르지 않음");
+        Assert.AreEqual(0f, m.Level[m.Index(0, 2)], "다른 칸은 오르지 않음");
+        m.Apply(0, 0.15f, 0.35f, 0.01f);
+        Assert.AreEqual(4f / total + 0.01f, m.Progress, 1e-4f, "반쯤 갈린 띠는 덜 갈린 칸에 몰아 같은 속도");
+        Assert.Greater(m.Level[m.Index(0, 2)], 0f);
+        for (int f = 0; f < 2; f++) for (int i = 0; i < 2000; i++) m.Apply(f, 0f, 1f, 0.01f);
+        Assert.IsTrue(m.IsComplete);
+        Assert.AreEqual(1f, m.Progress, 1e-5f);
     }
 
     [Test]

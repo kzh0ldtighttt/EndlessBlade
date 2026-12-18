@@ -3,17 +3,22 @@ using UnityEngine;
 
 public enum WalkSide { Front, Back, Left, Right }
 
-/// <summary>네 방향 무작위 걷기 계산(씬과 무관한 순수 로직).</summary>
+/// <summary>8방향(대각선 포함) 무작위 걷기 계산(씬과 무관한 순수 로직). 그림은 앞·뒤·좌·우 4종 중 가장 가까운 쪽.</summary>
 public static class WalkPlan
 {
-    static readonly Vector2[] Axes = { Vector2.up, Vector2.down, Vector2.left, Vector2.right };
+    const float Diagonal = 0.70710678f;
+    static readonly Vector2[] Axes =
+    {
+        Vector2.up, Vector2.down, Vector2.left, Vector2.right,
+        new Vector2(Diagonal, Diagonal), new Vector2(-Diagonal, Diagonal), new Vector2(Diagonal, -Diagonal), new Vector2(-Diagonal, -Diagonal),
+    };
 
-    /// <summary>at에서 앞·뒤·좌·우를 무작위 순서로 보고, 구역(가운데 0, ±half) 안이면서 clear(길이 막히지 않음)인 첫 도착점을 고른다. 모두 안 되면 false.</summary>
+    /// <summary>at에서 8방향을 무작위 순서로 보고, 구역(가운데 0, ±half) 안이면서 clear(길이 막히지 않음)인 첫 도착점을 고른다. 모두 안 되면 false.</summary>
     public static bool TryNext(Vector2 at, Vector2 half, float distance, System.Random rng, Func<Vector2, bool> clear, out Vector2 to)
     {
-        for (int tried = 0; tried != 15;)
+        for (int tried = 0; tried != 255;)
         {
-            int i = rng.Next(4);
+            int i = rng.Next(Axes.Length);
             if ((tried & 1 << i) != 0) continue;
             tried |= 1 << i;
             to = at + Axes[i] * distance;
@@ -29,5 +34,13 @@ public static class WalkPlan
         float near = Vector2.Dot(move, toViewer), right = Vector2.Dot(move, new Vector2(-toViewer.y, toViewer.x));
         if (Mathf.Abs(near) >= Mathf.Abs(right)) return near >= 0f ? WalkSide.Front : WalkSide.Back;
         return right >= 0f ? WalkSide.Right : WalkSide.Left;
+    }
+
+    /// <summary>side 그림으로 걸을 때 판 앞면이 향할 수평 방향(단위). 앞·뒤 = 걷는 방향(뒤로 걸으면 보는 쪽엔 뒷면), 좌·우 = 걷는 방향에 수직인 보는 쪽.</summary>
+    public static Vector2 FrontFacing(Vector2 move, Vector2 toViewer, WalkSide side)
+    {
+        if (side == WalkSide.Front || side == WalkSide.Back) return move.normalized;
+        var across = new Vector2(-move.y, move.x).normalized;
+        return Vector2.Dot(across, toViewer) >= 0f ? across : -across;
     }
 }

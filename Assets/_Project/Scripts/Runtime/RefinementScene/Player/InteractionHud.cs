@@ -28,7 +28,7 @@ public class InteractionHud : MonoBehaviour
         _action = action;
         _station = station;
         prompt.text = action == AimAction.Use ? string.Format(useFormat, station.DisplayName)
-                    : action == AimAction.PickTools ? pickToolsText
+                    : action == AimAction.PickTongs ? pickToolsText
                     : action == AimAction.PutDown ? putDownText
                     : action == AimAction.None ? "" : pickText;
     }

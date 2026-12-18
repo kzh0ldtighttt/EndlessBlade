@@ -14,24 +14,27 @@ public class AimSelector : MonoBehaviour
     public AimKind Find(out WorkStation station)
     {
         station = null;
-        float stationDistance = float.MaxValue, oreDistance = float.MaxValue, toolDistance = float.MaxValue;
+        float stationDistance = float.MaxValue, oreDistance = float.MaxValue, tongsDistance = float.MaxValue, hammerDistance = float.MaxValue;
         var hands = work.Hands;
-        bool oreFree = hands == HandState.Empty || hands == HandState.Tools, toolsFree = hands == HandState.Empty || hands == HandState.Material;
+        bool oreFree = !AimRules.Has(hands, HandState.TongsMaterial | HandState.HandMaterial);
+        bool tongsFree = !AimRules.Has(hands, HandState.Tongs), hammerFree = !AimRules.Has(hands, HandState.Hammer);
         int n = Physics.RaycastNonAlloc(new Ray(view.transform.position, view.transform.forward), _hits, reach, ~0, QueryTriggerInteraction.Collide);
         for (int i = 0; i < n; i++)
         {
             var c = _hits[i].collider;
             float d = _hits[i].distance;
             if (c == work.OreTouch) { if (oreFree) oreDistance = d; }
-            else if (c == work.TongsTouch || c == work.HammerTouch) { if (toolsFree) toolDistance = Mathf.Min(toolDistance, d); }
+            else if (c == work.TongsTouch) { if (tongsFree) tongsDistance = d; }
+            else if (c == work.HammerTouch) { if (hammerFree) hammerDistance = d; }
             else if (d < stationDistance)
                 foreach (var s in stations)
                     if (s.Touch == c) { station = s; stationDistance = d; break; }
         }
+        float toolDistance = Mathf.Min(tongsDistance, hammerDistance);
         bool ore = oreDistance <= toolDistance;
         float item = Mathf.Min(oreDistance, toolDistance);
         if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.OreAt : work.Bench)))
-            return ore ? AimKind.Material : AimKind.Tools;
+            return ore ? AimKind.Material : tongsDistance <= hammerDistance ? AimKind.Tongs : AimKind.Hammer;
         if (!station) return AimKind.None;
         return station == work.Bench ? AimKind.Display : AimKind.Station;
     }

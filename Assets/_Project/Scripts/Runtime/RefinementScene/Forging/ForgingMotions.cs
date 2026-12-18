@@ -55,13 +55,18 @@ public class ForgingMotions : MonoBehaviour
     Pose TipRight(Transform spot) =>
         new Pose(spot.position, Vector3.Dot(spot.forward, viewer.right) < 0f ? Quaternion.AngleAxis(180f, Vector3.up) * spot.rotation : spot.rotation);
 
-    /// <summary>왼손 집게, 오른손 망치를 각자 손을 뻗어 쥐고 든다.</summary>
-    public IEnumerator TakeTools() => Both(Take(leftHand, () => tongs.Carry()), Take(rightHand, () => hammer.Carry()));
+    /// <summary>왼손 집게, 오른손 망치를 각자 손을 뻗어 쥐고 든다(터치 흐름).</summary>
+    public IEnumerator TakeTools() => Both(TakeTongs(), TakeHammer());
+    public IEnumerator TakeTongs() => Take(leftHand, () => tongs.Carry());
+    public IEnumerator TakeHammer() => Take(rightHand, () => hammer.Carry());
 
     public IEnumerator PutHammerDown() => PutDown(rightHand, () => hammer.PutDown());
 
-    /// <summary>집게와 망치를 작업대 원래 자리에 내려놓고 손을 뗀다.</summary>
-    public IEnumerator PutToolsDown() => Both(PutDown(leftHand, () => tongs.PutDown()), PutHammerDown());
+    /// <summary>들고 있는 집게·망치를 한꺼번에 각자 작업대 원래 자리에 내려놓고 손을 뗀다.</summary>
+    public IEnumerator PutToolsDown() => Both(tongs.InHand ? PutDown(leftHand, () => tongs.PutDown()) : Nothing(), hammer.InHand ? PutHammerDown() : Nothing());
+
+    /// <summary>망치를 들고 있을 때만 든 자세로(놓인 망치는 그대로).</summary>
+    IEnumerator CarryHammer() => hammer.InHand ? hammer.Carry() : Nothing();
 
     /// <summary>원석을 그 자리에서 집게로 문다(lifting = 집어 들 각도로, 아니면 누르는 각도로).</summary>
     public IEnumerator Grip(bool lifting) => lifting ? tongs.Grab(ore) : tongs.Follow(ore);
@@ -72,14 +77,14 @@ public class ForgingMotions : MonoBehaviour
     public IEnumerator LetGo()
     {
         tongs.Release();
-        return Both(tongs.Carry(), hammer.Carry());
+        return Both(tongs.Carry(), CarryHammer());
     }
 
     /// <summary>모루에서 충분히 들어 올린 뒤 든다.</summary>
     public IEnumerator LiftFromAnvil()
     {
         yield return Place(ore.transform.position + Vector3.up * anvilClearance, ore.transform.rotation, 0f);
-        yield return Both(tongs.Carry(anvilSpot.position.y + 0.02f), hammer.Carry());
+        yield return Both(tongs.Carry(anvilSpot.position.y + 0.02f), CarryHammer());
     }
 
     public IEnumerator OntoAnvil()
@@ -90,7 +95,7 @@ public class ForgingMotions : MonoBehaviour
         yield return Place(rest.position, rest.rotation, 0f);
     }
 
-    public IEnumerator ReadyHammer() => hammer.Ready(ore.TopCenter);
+    public IEnumerator ReadyHammer() => hammer.InHand ? hammer.Ready(ore.TopCenter) : Nothing();
 
     /// <summary>통 입구 위로 옮겨 칼끝부터 수직으로 담그고, 다 식으면 입구 위까지 수직으로 꺼낸 뒤 든다.</summary>
     public IEnumerator Quench(Action onSurface, Func<bool> cooled)
@@ -102,8 +107,14 @@ public class ForgingMotions : MonoBehaviour
     /// <summary>작업대 위에 재료를 내려놓고 집게를 뗀다.</summary>
     public IEnumerator OntoBench() => PlaceAndRelease(Rested(BenchRest));
 
-    /// <summary>연마대 위에 칼날을 내려놓고 집게를 뗀다.</summary>
-    public IEnumerator OntoGrind() => PlaceAndRelease(GrindRest);
+    /// <summary>집게로 문 칼날을 숫돌 위 대기 자세로 옮긴다(집게는 놓지 않고 문 각도 그대로 따라감, 이후 연마대가 칼날을 움직임).</summary>
+    public IEnumerator OntoGrind()
+    {
+        var rest = GrindRest;
+        tongs.Keep();
+        yield return Place(rest.position + Vector3.up * anvilClearance, rest.rotation, 0.05f);
+        yield return Place(rest.position, rest.rotation, 0f);
+    }
 
     IEnumerator PlaceAndRelease(Pose rest)
     {
@@ -128,6 +139,8 @@ public class ForgingMotions : MonoBehaviour
         yield return putDown();
         if (hand) yield return hand.Release();
     }
+
+    static IEnumerator Nothing() { yield break; }
 
     IEnumerator Both(IEnumerator a, IEnumerator b)
     {

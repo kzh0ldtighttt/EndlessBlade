@@ -66,6 +66,8 @@ public class HammerRig : MonoBehaviour
     public float Lift { get; private set; }
 
     public Collider Touch => touch;
+    /// <summary>손에 들려 있음(작업대에 놓이지 않음).</summary>
+    public bool InHand => _mode != Mode.Rest;
 
     void Awake()
     {

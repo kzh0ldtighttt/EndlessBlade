@@ -75,7 +75,14 @@ public class DesktopControls : MonoBehaviour
         hud.ShowWork(!work.Busy);
         if (work.Busy) return;
         if (_leaving) work.Leave();
-        else if (grinder && grinder.Active)   // 연마: 우클릭으로 크랭크를 잡고 위아래로 흔듦, A/D 칼날 좌우, W/S 앞·뒷면, 좌클릭 누르는 동안 숫돌에 댐
+        else if (grinder && grinder.Active && Notches(mouse) > 0f && work.HeldItem)   // 휠 업 = 집게에 문 칼날 감상(그동안 연마 입력은 뗀 상태)
+        {
+            grinder.Halt();
+            _inspecting = true;
+            inspect.Begin(work.HeldItem);
+            hud.ShowInspect(true);
+        }
+        else if (grinder && grinder.Active)   // 연마: 우클릭으로 크랭크를 잡고 위아래로 흔듦, A/D 칼날 좌우, W/S 앞·뒷면(닿지 않을 때), 좌클릭 누르는 동안 숫돌에 댐
             grinder.Drive(Axis(keyboard.dKey, keyboard.aKey), keyboard.wKey.wasPressedThisFrame ? 1 : keyboard.sKey.wasPressedThisFrame ? -1 : 0,
                 mouse.leftButton.isPressed, mouse.rightButton.wasPressedThisFrame, mouse.rightButton.isPressed, mouse.position.ReadValue(), mouse.delta.ReadValue().y);
         else if (mouse.leftButton.wasPressedThisFrame) work.Press(mouse.position.ReadValue());

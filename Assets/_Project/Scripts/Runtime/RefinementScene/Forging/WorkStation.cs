@@ -15,6 +15,8 @@ public class WorkStation : MonoBehaviour
     [SerializeField] Transform body;
     [Tooltip("옆면으로 치는 긴 방향 범위(m, 본체 기준 최소·최대). 이 밖은 뿔·좁은 끝 쪽")]
     [SerializeField] Vector2 sideRange = new Vector2(-0.5f, 0.5f);
+    [Tooltip("쓸 수 있는 넓은 면: 0 = 양쪽, -1 = 본체 로컬 -z 쪽, +1 = +z 쪽")]
+    [SerializeField, Range(-1, 1)] int side;
     [Tooltip("넓은 면 상판의 가운데(앞에 설 자리의 긴 축 위치). 비우면 본체 위치")]
     [SerializeField] Transform top;
 
@@ -32,11 +34,12 @@ public class WorkStation : MonoBehaviour
         return true;
     }
 
-    /// <summary>viewer가 본체의 넓은 옆면 쪽에 서 있는지.</summary>
+    /// <summary>viewer가 본체의 (쓸 수 있는) 넓은 옆면 쪽에 서 있는지. 좁은 끝·반대 면이면 false.</summary>
     public bool Beside(Vector3 viewer)
     {
         if (!body) return true;
-        float along = Vector3.Dot(viewer - body.position, body.right);
-        return along >= sideRange.x && along <= sideRange.y;
+        var offset = viewer - body.position;
+        float along = Vector3.Dot(offset, body.right);
+        return along >= sideRange.x && along <= sideRange.y && (side == 0 || Vector3.Dot(offset, body.forward) * side > 0f);
     }
 }

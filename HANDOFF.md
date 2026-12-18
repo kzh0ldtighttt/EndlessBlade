@@ -6,8 +6,7 @@
 
 > v0.34.0: 1차 단조 = 길이 가공(30~50타, 칼끝 → 칼끝 쪽부터 연장) + 형태 다듬기(10~20타, 길이 고정, 폭·두께·윤곽만), 경계 넘는 보너스는 남은 1타를 다음 구간으로. 담금질 = 기름 속 냉각 진행도만큼 열색 → 회색 강철(HeatGlow 한 곳에서 열색·강철색·광택 합성, MPB). 연마대 = 받침대·숫돌·크랭크 분리 모델 + GrindingStation(우클릭 크랭크 잡고 위아래 흔들기 → 숫돌 가속·최고 속도, A/D 칼날 좌우, W/S 앞·뒷면, 좌클릭 = 충분히 돌 때 숫돌에 댐, 밑동→칼끝 3회면 회수 가능, 5회까지 광택 단계).
 > v0.33.0: 가공 흐름 = 1차 모루 단조(30~40타, 마지막 타격에 칼날 완성·드러남) → 2차 화로 재가열·기름 담금질(내구도 +1) → 3차 임시 연마대(GrindStation)에 올림. 후속 가공 사이클 삭제. 모루 진입 = 상판 가운데 앞, 놓는 칼날은 칼끝이 플레이어 오른쪽.
-> v0.32.0: 단조 타격마다 길이가 고르게 늘어남(마지막 타격 몰림 수정), 모루 E 진입 시 넓은 면 앞으로 옮겨 서며 긴 축에 정렬, 집게로 광석을 든 왼손 = 오른손 좌우 반전 자세.
-> v0.31.0: 재련 씬 바닥 타일 LOD(가까이 저폴리 홈, 3m(PC 6m)부터 구운 평면, Cross Fade 0.5초).
+> v0.32.0: 단조 길이 고르게, 모루 넓은 면 앞 정렬, 집게 왼손 좌우 반전 자세. v0.31.0: 재련 바닥 타일 LOD.
 
 ### 기본
 - Unity 6000.4 / URP 17.4 / 세로 1080x1920 / Input System. 씬: TitleScene(0) → CustomizeScene(1, 구 SampleScene) → RefinementScene(2, 구 TestScene). 이름은 모두 GUID를 유지한 채 바꿈.
@@ -66,16 +65,16 @@
 - **CoalBarrel = 담금질 통**((1.80,0,0.08), 사용자 배치): Touch·OilSurface(y 0.55)·OilRipple·QuenchSmoke·QuenchBarrel. **통·모루·진열대·연마대를 옮기면 NavMeshSurface 다시 굽고 Stand도 옮길 것.** 흐름: 마지막 타격(ToForge) → 모루에서 다시 집어 화로 → 1까지 달굼(ToQuench) → 통 → 3초 냉각(색 = QuenchProgress) → 내구도 +1(세션 값만) → ToGrind.
 - **광석**: Ore.glb(1,500 tri, 길이 0.19m). 타격마다 칼날 텍스처로 섞임(OreSurfaceBlend).
 - **은 광석(12-17, 에셋만·씬 미사용)** = Art/Models/Refinement/SilverOre.glb(1,500 tri, 0.108×0.071×0.190m, 바닥 가운데 피벗, 긴 축 z, 색·노멀·ORM 1K). 원본 = VARCO Refinement 플로우 노드 50b577e8(3,000 tri), 은맥 색·금속성·거칠기는 로컬에서 보정. 교체할 때 주의: OreView가 재질을 OreHeat로 바꾸고 **색 텍스처만** 가져가므로 그대로 넣으면 은의 금속 광택(ORM)이 안 나옴.
-- **2D 조수(v0.30.0, 임시)** = 루트 BlacksmithAssistant(AssistantWalker, (3.65,0,2.85)±0.7m 무작위 걷기 = Core/WalkPlan). 그림 = Tools/CharacterFrames/walk_frames.py로 다시 뽑음.
+- **2D 조수(v0.35.0)** = 루트 BlacksmithAssistant(AssistantWalker + AssistantFace, 구역 (3.65,0,2.85)±0.7m). Card = 1cm 흰 등신대: Picture(앞면, -z) · BackPicture(뒷모습) · Edge0~4(흰 실루엣 층, BlacksmithAssistantEdge.mat 양면) · Picture/Face(표정). 키 1.82m(1.3배), 발 y 0. 8방향 걷기(Core/WalkPlan), 판은 걸음 시작 때만 돎(FrontFacing), 걷기 2~5초·대기 2~6초 무작위·플레이어 1.3m 안이면 대기, 1.7m 밖이면 재개(Core/WanderSchedule). 표정 3~10초 무작위, 정면 대기 프레임에만. 그림 = `python Tools/CharacterFrames/walk_frames.py`(대기·실루엣·표정 위치 출력 → AssistantFace.centers/size).
 
 ## 다음 할 일 (우선순위 순)
 - **사용자 수정 사항 대기(12-18 v0.34.0 테스트 후 "수정 사항 다시 알려줄게")**. 받으면 그것부터. 연마 입력 검증 중 끊김: 정상 스트로크·왕복 무효·느린 숫돌 무효는 확인, **손 뗐다 다시 누르기 무효·5회 광택 상한·회수 뒤 광택 유지·감상·진열대 완료는 플레이 미확인**(EditMode 테스트로만).
 - 추가 구현 뒤 WebGL 빌드(사용자 예정): 가열색·냉각 전환(v0.21.0), GLB 축소 효과(.data 전후)·모바일 웹 인벤토리 첫 표시 시간·실기기 터치·일시 정지 버튼 확인. HTTPS 호스팅 정보를 받으면 실제 배포. PH_PauseButton은 최종 이미지로 교체 필요.
 0. 연마대 모델 결함(그대로 둠): 숫돌 앞면 녹은 덩어리, 테두리 축 잘린 자국, 받침대 상판 얼룩, 진짜 숫돌 홈 없음(기둥 사이 0.36m 숫돌을 끝에 얹음). 남은 플레이 검증: 감상 중 일시 정지 / 세로 화면 운반 자세 / 실기기 터치. 보너스음 사용자 확정 대기. TongsRig·ForgingController 분리 후보. WebGL에서 커서 잠금 Esc = 일시 정지 처리 확인.
 1. 화로: 불꽃 파티클이 캡처 왼쪽 끝이라 안 보임, 캡처가 오돌토돌(미확인), 삽입 때 칼날 꼭짓점 16개가 화로 메시 안 판정(오차 가능).
-3. RefinementScene 구도·조명·소품 위치는 사용자 확인 대기, 가공 기능은 기획 대기. Customize → Ok → Refinement 경로는 v0.17.2 Sword 구조 변경 후 미검증(타이틀 → 재련 기본 검 경로만 플레이로 확인).
-4. 미검증: UsdzImportBlocker / 부착 슬라이드(사용자 눈) / v0.2.0 Codex 변경 / 실기기 입력 / 가드가 있을 때 핸들 위치.
-6. 사용자 삭제 대기(MCP 삭제 차단): 빈 Data/Parts/BladeFits/BladeA_Fit.asset, Assets/Readme.asset·TutorialInfo. BladeB_Fit의 옛 GuardA 보석 항목은 무시됨.
+3. RefinementScene 구도·조명·소품은 사용자 확인 대기. Customize → Ok → Refinement 경로는 v0.17.2 뒤 미검증.
+4. 미검증: UsdzImportBlocker / 부착 슬라이드 / 실기기 입력 / 가드가 있을 때 핸들 위치.
+6. 사용자 삭제 대기: 빈 BladeFits/BladeA_Fit.asset, Assets/Readme.asset·TutorialInfo.
 5. **재련 씬 바닥 LOD(v0.31.0)**: Environment/Floor 타일 = FloorLod/FloorTileLod.prefab(가까이 FloorTileLow.glb — Scenes/RefinementFloorTest 참조라 지우면 깨짐, 멀리 FloorTileFlat). **NavMesh 다시 구우면 FloorTileFar도 수집되니 바닥 y 0 확인.**
 7. 나중: 벽·바닥 텍스처 VARCO 재생성, 그림자 재도입 여부, 기획 남은 것(능력치 계산·재단조·연마·저장·훈련 정산).
 

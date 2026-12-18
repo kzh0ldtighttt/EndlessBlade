@@ -3,7 +3,8 @@ using UnityEngine;
 /// <summary>열량(0~1)만큼 렌더러를 새빨갛게 물들이고 빛나게 한다(MaterialPropertyBlock, 머티리얼 원본은 그대로).
 /// 셰이더마다 속성 이름이 달라 렌더러별로 지정한다(URP Lit = _BaseColor/_EmissionColor, glTF = baseColorFactor/emissiveFactor).
 /// 원래 색은 처음 칠할 때 렌더러의 PropertyBlock(파츠 색 톤 등) → 없으면 머티리얼 색에서 읽는다.
-/// 열색·발광(열량), 담금질 강철색(냉각 진행도), 광택(연마 단계)을 여기 한 곳에서 합쳐 같은 블록에 쓴다(서로 덮어쓰지 않음). 공유 재질 에셋은 바꾸지 않는다.</summary>
+/// 열색·발광(열량), 담금질 강철색(냉각 진행도)을 여기 한 곳에서 합쳐 같은 블록에 쓴다(서로 덮어쓰지 않음). 공유 재질 에셋은 바꾸지 않는다.
+/// 연마 광택은 위치마다 달라 GrindGloss가 같은 블록의 metallicRoughness 텍스처로 칠하고, 그동안(GlossMapped) 완성 칼날의 금속성 계수는 연마 끝 값으로 둔다.</summary>
 public class HeatGlow : MonoBehaviour
 {
     [System.Serializable]
@@ -31,11 +32,9 @@ public class HeatGlow : MonoBehaviour
     [Tooltip("담금질 뒤 거칠기(1 = 무광). 은은한 반사")]
     [SerializeField, Range(0f, 1f)] float quenchRoughness = 0.55f;
     [SerializeField, Range(0f, 1f)] float quenchMetallic = 0.7f;
-    [Tooltip("연마를 끝까지(최고 단계) 했을 때 거칠기. 낮을수록 조명 반사가 선명")]
+    [Tooltip("연마를 끝까지(연마율 100%) 했을 때 거칠기. 낮을수록 조명 반사가 선명")]
     [SerializeField, Range(0f, 1f)] float polishRoughness = 0.12f;
     [SerializeField, Range(0f, 1f)] float polishMetallic = 0.9f;
-    [Tooltip("광택 단계가 오를 때 따라가는 속도(단계 비율/초)")]
-    [SerializeField, Min(0.01f)] float polishRate = 0.5f;
 
     static readonly int Roughness = Shader.PropertyToID("roughnessFactor");
     static readonly int Metallic = Shader.PropertyToID("metallicFactor");
@@ -45,8 +44,19 @@ public class HeatGlow : MonoBehaviour
     Color[] _base;
     Vector3[] _finish;
     int[] _colorId, _emissionId;
-    float _heat = -1f, _progress = -1f, _oreAlpha = 1f, _quench, _polish, _polishTarget, _drawnQuench = -1f, _drawnPolish = -1f;
+    float _heat = -1f, _progress = -1f, _oreAlpha = 1f, _quench, _drawnQuench = -1f;
     int _finishedIndex = -1;
+    bool _glossMapped, _drawnGloss;
+
+    /// <summary>연마 0%(담금질 직후)·100% 때 거칠기와 금속성(위치별 광택 텍스처의 기준).</summary>
+    public float QuenchRoughness => quenchRoughness;
+    public float PolishRoughness => polishRoughness;
+    public float QuenchMetallic => quenchMetallic;
+    public float PolishMetallic => polishMetallic;
+    public Renderer FinishedRenderer => _finishedIndex >= 0 ? targets[_finishedIndex].renderer : null;
+
+    /// <summary>완성 칼날 광택을 위치별 텍스처가 맡음: 금속성 계수 = 연마 끝 값(텍스처가 덜 갈린 곳을 낮춤), 거칠기 계수 = 담금질 값(텍스처가 갈린 곳을 낮춤).</summary>
+    public void SetGlossMapped(bool mapped) => _glossMapped = mapped;
 
     // 출처: Wikipedia "Red heat"의 Chapman 표(Workshop Technology, 1972) — 어두운 빨강 705~814°C, 체리 815~870, 밝은 체리 871~981, 주황 982~1092, 노랑 1093~1258.
     // 열량 0 ≈ 600°C, 0.25 ≈ 800, 0.5 ≈ 900, 0.75 ≈ 1000, 1 ≈ 1100°C(노랑, 흰빛 직전)로 잡았다.
@@ -95,21 +105,16 @@ public class HeatGlow : MonoBehaviour
     float ReadFloat(Material mat, int id, float fallback)
         => _block.HasFloat(id) ? _block.GetFloat(id) : mat.HasProperty(id) ? mat.GetFloat(id) : fallback;
 
-    /// <summary>담금질 냉각 진행도(0~1)와 광택 단계 목표(0~1). 광택은 polishRate로 서서히 따라간다. 다음 SetSurface에서 반영.</summary>
-    public void SetFinish(float quench, float polish)
-    {
-        _quench = Mathf.Clamp01(quench);
-        _polishTarget = Mathf.Clamp01(polish);
-    }
+    /// <summary>담금질 냉각 진행도(0~1). 다음 SetSurface에서 반영.</summary>
+    public void SetFinish(float quench) => _quench = Mathf.Clamp01(quench);
 
     /// <summary>oreAlpha = 원석(완성 칼날이 아닌 대상)의 불투명도. 형태가 완성되면 원석이 사라지고 칼날이 드러난다.</summary>
     public void SetSurface(float heat, float progress, float oreAlpha = 1f)
     {
-        _polish = Mathf.MoveTowards(_polish, _polishTarget, polishRate * Time.deltaTime);
-        if (progress == _progress && oreAlpha == _oreAlpha && _quench == _drawnQuench && _polish == _drawnPolish
+        if (progress == _progress && oreAlpha == _oreAlpha && _quench == _drawnQuench && _glossMapped == _drawnGloss
             && (heat == _heat || (heat > 0f && Mathf.Abs(heat - _heat) < 0.002f))) return;
         _drawnQuench = _quench;
-        _drawnPolish = _polish;
+        _drawnGloss = _glossMapped;
         if (_block == null) Init();   // 모든 Awake(파츠 색 톤 적용) 뒤에 원래 색을 읽도록 처음 칠할 때
         _heat = heat;
         _progress = progress;
@@ -126,8 +131,8 @@ public class HeatGlow : MonoBehaviour
             _block.SetColor(_emissionId[i], glowColor * (emissionIntensity * heat));
             float rough = Mathf.Lerp(Mathf.Lerp(oreRoughness, _finish[i].x, progress), quenchRoughness, _quench);
             float metal = Mathf.Lerp(Mathf.Lerp(0f, _finish[i].y, progress), quenchMetallic, _quench);
-            _block.SetFloat(Roughness, Mathf.Lerp(rough, polishRoughness, _polish));   // 연마 단계만큼 반사가 선명해짐
-            _block.SetFloat(Metallic, Mathf.Lerp(metal, polishMetallic, _polish));
+            _block.SetFloat(Roughness, rough);
+            _block.SetFloat(Metallic, _glossMapped && i == _finishedIndex ? polishMetallic : metal);
             _block.SetFloat(NormalScale, Mathf.Lerp(_finish[i].z * 0.15f, _finish[i].z, progress));
             r.SetPropertyBlock(_block);
         }

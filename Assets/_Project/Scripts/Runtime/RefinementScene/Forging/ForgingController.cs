@@ -52,12 +52,6 @@ public class ForgingController : MonoBehaviour
     [Tooltip("담금질: 칼날이 기름 속에서 다 식는 시간(초)")]
     [SerializeField, Min(0.1f)] float finalCoolSeconds = 3f;
 
-    [Header("연마")]
-    [Tooltip("끝까지 민 스트로크 이 횟수부터 연마대에서 칼날을 회수할 수 있음")]
-    [SerializeField, Min(1)] int pickStrokes = 3;
-    [Tooltip("광택 단계 수(스트로크마다 한 단계, 이 횟수에서 최고 광택)")]
-    [SerializeField, Min(1)] int polishSteps = 5;
-
     [Header("입력")]
     [Tooltip("이만큼(화면 높이 비율) 움직이면 탭이 아니라 시점 드래그")]
     [SerializeField, Range(0.001f, 0.1f)] float dragThreshold = 0.015f;
@@ -83,21 +77,23 @@ public class ForgingController : MonoBehaviour
     public int Durability => _session.Durability;
     /// <summary>칼날이 연마대 위에 있어 스트로크를 받음.</summary>
     public bool OnGrinder => _session.OnGrinder;
-    public int Strokes => _session.Strokes;
-    /// <summary>끝까지 민 연마 스트로크 한 번(받았으면 true).</summary>
-    public bool RegisterStroke() => _session.RegisterStroke();
+    /// <summary>전체 연마율(0~1).</summary>
+    public float Grind => _session.Grind;
+    /// <summary>연마대에서 계산한 전체 연마율을 넘긴다(100%면 연마 완료).</summary>
+    public bool SetGrind(float progress) => _session.SetGrind(progress);
+    /// <summary>마지막 타격까지 끝나 칼날 형태가 됨(모루에서 망치가 더 필요 없음).</summary>
+    public bool IsShaped => _session.IsShaped;
 
     void OnValidate()
     {
         maxLengthHits = Mathf.Max(minLengthHits, maxLengthHits);
         maxShapeHits = Mathf.Max(minShapeHits, maxShapeHits);
-        polishSteps = Mathf.Max(pickStrokes, polishSteps);
     }
 
     void Awake()
     {
         foreach (var go in hideInPlay) if (go) go.SetActive(false);
-        _session = new ForgingSession(minLengthHits, maxLengthHits, minShapeHits, maxShapeHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, new System.Random(), pickStrokes, polishSteps);
+        _session = new ForgingSession(minLengthHits, maxLengthHits, minShapeHits, maxShapeHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, new System.Random());
         _gesture = new PointerGesture(dragThreshold);
         _focusKey = FocusKey();
     }
@@ -106,7 +102,7 @@ public class ForgingController : MonoBehaviour
     {
         bool inFire = motions.Tongs.Holding && fire.Touches(ore);
         _session.Tick(Time.deltaTime, inFire, ore.IsFinished);
-        ore.SetSurface(_session.Heat, _session.QuenchProgress, _session.Polish);
+        ore.SetSurface(_session.Heat, _session.QuenchProgress);
         if (guide)
         {
             if ((TouchInput || Station) && _session.Next == ForgeTarget.Ore && _session.OreOnAnvil)
@@ -241,11 +237,11 @@ public class ForgingController : MonoBehaviour
         _moving = false;
     }
 
-    /// <summary>자유 이동·작업 재개에서 도구를 든다(처음이면 도구 선택 단계도 끝냄).</summary>
-    public IEnumerator TakeTools()
+    /// <summary>자유 이동에서 왼손으로 집게를 든다(처음이면 도구 선택 단계도 끝냄).</summary>
+    public IEnumerator TakeTongs()
     {
         bool first = _session.TryBegin(ForgeTarget.Tongs);
-        yield return motions.TakeTools();
+        yield return motions.TakeTongs();
         if (first) _session.Finish();
     }
 
@@ -278,10 +274,10 @@ public class ForgingController : MonoBehaviour
         if (complete) _session.Finish();
     }
 
-    /// <summary>담금질까지 마친 칼날을 연마대에 올릴 수 있음.</summary>
+    /// <summary>담금질까지 마친(연마가 남은) 칼날을 연마대에 올릴 수 있음.</summary>
     public bool CanGrind => _session.Next == ForgeTarget.Grind;
 
-    /// <summary>든 칼날을 연마대에 올린다(place = 손·집게 동작). 3차 작업으로 넘어간다.</summary>
+    /// <summary>집게로 든 칼날을 숫돌 위로 옮긴다(place = 집게 동작). 3차 작업으로 넘어간다.</summary>
     public IEnumerator PutOnGrind(IEnumerator place)
     {
         if (!_session.TryBegin(ForgeTarget.Grind)) yield break;

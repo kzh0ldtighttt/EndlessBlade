@@ -48,7 +48,7 @@ public class OreView : MonoBehaviour
     float[] _u;
     Matrix4x4 _toMesh;
     Bounds _shape;
-    float _floor, _shown, _from, _to, _t = 1f, _alpha = 1f, _holdThickness;
+    float _floor, _shown, _from, _to, _t = 1f, _seconds, _alpha = 1f, _holdThickness;
     MeshRenderer _rock;
     OreFade _fade;
     Vector3[] _revealStart, _blade;   // _blade: 완성 칼날 꼭짓점(피벗 좌표)
@@ -180,9 +180,11 @@ public class OreView : MonoBehaviour
         return transform.TransformPoint(local);
     }
 
-    /// <summary>망치가 닿은 순간 호출: 그 프레임에 바로 변형을 시작해 morphSeconds 안에 끝내고, 다음 타격까지 그 형태를 유지한다.</summary>
-    public void MorphTo(float progress)
+    /// <summary>망치가 닿은 순간 호출: 그 프레임에 바로 변형을 시작해 morphSeconds × strikes 안에 끝내고, 다음 타격까지 그 형태를 유지한다.
+    /// strikes = 이번 타격이 몇 타격분인지(보너스는 그만큼 길게 펴서 한 번에 튀지 않게).</summary>
+    public void MorphTo(float progress, int strikes = 1)
     {
+        _seconds = morphSeconds * Mathf.Max(1, strikes);
         _from = _shown;
         _to = Mathf.Clamp01(progress);
         _t = 0f;
@@ -196,7 +198,7 @@ public class OreView : MonoBehaviour
 
     void Step(float dt)
     {
-        _t = morphSeconds > 0f ? Mathf.Min(1f, _t + dt / morphSeconds) : 1f;
+        _t = _seconds > 0f ? Mathf.Min(1f, _t + dt / _seconds) : 1f;
         float e = 1f - (1f - _t) * (1f - _t);   // 충격처럼 처음에 크게
         Apply(Mathf.Lerp(_from, _to, e));
         if (_t < 1f) return;

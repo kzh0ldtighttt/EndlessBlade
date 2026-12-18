@@ -49,6 +49,8 @@ public class TongsRig : MonoBehaviour
     [SerializeField] HandReach hand;
     [Tooltip("들고 다닐 때 왼손목이 몸 가운데에서 왼쪽으로 떨어진 거리(m): 세로 화면(x), 가로 화면(y). 빈 집게·광석·칼날 모두 같음")]
     [SerializeField] Vector2 wristSide = new Vector2(0.254f, 0.355f);
+    [Tooltip("오른손 장갑. 덩어리 재료를 물고 들 때 왼손을 이 손의 좌우 반전 자세(손목 높이·앞뒤·각도)에 맞춤. 비우면 oreHoldPosition 기준")]
+    [SerializeField] Transform mirrorHand;
     [SerializeField, Min(0.05f)] float moveSeconds = 0.45f;
 
     Mode _mode;
@@ -167,7 +169,7 @@ public class TongsRig : MonoBehaviour
         var rot = Quaternion.Slerp(_from.rotation, to.rotation, s);
         bool follow = _mode == Mode.Follow && _attached && _ore;
         transform.SetPositionAndRotation(follow ? _ore.transform.TransformPoint(_bite) - rot * GripOffset : Vector3.Lerp(_from.position, to.position, s), rot);
-        if (_mode == Mode.Carry && hand) transform.position += Body * Vector3.right * (s * WristShift());
+        if (_mode == Mode.Carry && hand && !MirrorsHand) transform.position += Body * Vector3.right * (s * WristShift());
         if (jaw && _ore && (_attached || _mode == Mode.Carry) && _thickness != _gripped)   // 닿으면 닫고, 두드려 얇아지면 따라 조임
         {
             _gripped = _thickness;
@@ -195,8 +197,18 @@ public class TongsRig : MonoBehaviour
     float WristShift() =>
         -(Screen.width > Screen.height ? wristSide.y : wristSide.x) - (Quaternion.Inverse(Body) * (hand.HeldWrist - viewer.position)).x;
 
+    /// <summary>덩어리 재료를 물고 들 때 왼손을 오른손의 좌우 반전 자세에 맞춤(긴 소재·칼날은 기존 운반 자세).</summary>
+    bool MirrorsHand => _ore && !_ore.IsLong && mirrorHand && hand;
+
     Pose CarryPose()
     {
+        if (MirrorsHand)
+        {
+            var wrist = HandMirror.Mirror(new Pose(mirrorHand.position, mirrorHand.rotation), viewer.position, Body);
+            var local = Quaternion.Inverse(transform.rotation);   // 손은 손잡이에 고정돼 집게 기준 자세가 변하지 않음
+            var rot = wrist.rotation * Quaternion.Inverse(local * hand.transform.rotation);
+            return new Pose(wrist.position - rot * (local * (hand.transform.position - transform.position)), rot);
+        }
         if (!_ore)
         {
             bool wide = Screen.width > Screen.height;

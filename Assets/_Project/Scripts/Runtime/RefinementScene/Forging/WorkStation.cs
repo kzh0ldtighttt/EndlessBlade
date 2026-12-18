@@ -21,6 +21,15 @@ public class WorkStation : MonoBehaviour
     public Collider Touch => touch;
     public Transform Stand => transform;
 
+    /// <summary>feet 쪽 넓은 면 앞에 설 자리(좌우축 = 본체 긴 축, 긴 축 위치·면 거리 = 이 설 자리). 본체가 없으면 false.</summary>
+    public bool TryFacing(Vector3 feet, out Pose pose)
+    {
+        pose = default;
+        if (!body) return false;
+        pose = WorkSpot.Facing(body.position, body.right, transform.position, feet);
+        return true;
+    }
+
     /// <summary>viewer가 본체의 넓은 옆면 쪽에 서 있는지.</summary>
     public bool Beside(Vector3 viewer)
     {

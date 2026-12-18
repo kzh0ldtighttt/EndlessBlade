@@ -743,6 +743,7 @@ MonoBehaviour:
     roughStage: 1.05
     tipStart: 0.7
     frontWidth: 0.4
+    lengthCurve: 0.4
   holdInset: 0.03
   tongsClearance: 0.13
   touchPadding: 0.03
@@ -7552,6 +7553,7 @@ MonoBehaviour:
   shakeDecay: 0.06
   hand: {fileID: 1102215086}
   wristSide: {x: 0.254, y: 0.355}
+  mirrorHand: {fileID: 1450997181}
   moveSeconds: 0.6
 --- !u!4 &837228363
 Transform:
@@ -8096,6 +8098,8 @@ MonoBehaviour:
   bench: {fileID: 1364191512}
   reach: {fileID: 12358290}
   anvil: {fileID: 1376984580}
+  player: {fileID: 12358284}
+  spotTolerance: 0.1
 --- !u!114 &938783884
 MonoBehaviour:
   m_ObjectHideFlags: 0

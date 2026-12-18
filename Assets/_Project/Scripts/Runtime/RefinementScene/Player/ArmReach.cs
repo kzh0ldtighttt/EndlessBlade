@@ -21,7 +21,9 @@ public class ArmReach : MonoBehaviour
     /// <summary>든 것을 진열대에 놓을 자리(재료가 없으면 도구 자리).</summary>
     public bool ToBench => motions.Tongs.Holding || hand.Holding ? Within(At(motions.BenchRest)) : ToTools;
     /// <summary>모루는 넓은 옆면 쪽에 서 있을 때만.</summary>
-    public bool ToAnvil => anvil.Beside(viewer.position) && Within(motions.AnvilPosition);
+    public bool ToAnvil => ToAnvilFrom(viewer.position);
+    /// <summary>눈이 eye에 있을 때 모루에 닿는지(옮겨 설 자리 확인용).</summary>
+    public bool ToAnvilFrom(Vector3 eye) => anvil.Beside(eye) && Within(motions.AnvilPosition, eye, motions.Tongs.InHand ? tongs : 0f);
     public bool ToBarrel => Within(motions.Barrel.Surface);
 
     /// <summary>재료가 pose에 있을 때 집게나 손이 쥐는 점.</summary>
@@ -29,5 +31,7 @@ public class ArmReach : MonoBehaviour
 
     bool Within(Vector3 point) => Within(point, motions.Tongs.InHand ? tongs : 0f);
 
-    bool Within(Vector3 point, float extra) => (point - viewer.position + Vector3.up * shoulderDrop).sqrMagnitude <= (arm + extra) * (arm + extra);
+    bool Within(Vector3 point, float extra) => Within(point, viewer.position, extra);
+
+    bool Within(Vector3 point, Vector3 eye, float extra) => (point - eye + Vector3.up * shoulderDrop).sqrMagnitude <= (arm + extra) * (arm + extra);
 }

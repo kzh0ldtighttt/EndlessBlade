@@ -267,7 +267,7 @@ public class ForgingController : MonoBehaviour
     {
         if (!_session.RegisterHit(_bonus ? bonusHits : 1)) return;
         feedback.Play(_strikePoint, strength, _bonus);
-        if (!ore.IsFinished) ore.MorphTo(_session.Progress);   // 후속 가공은 완성 형태 그대로
+        if (!ore.IsFinished) ore.MorphTo(_session.Progress, _bonus ? bonusHits : 1);   // 후속 가공은 완성 형태 그대로
     }
 
     int FocusKey() => (int)_session.Step * 2 + (_session.NeedsReheat ? 1 : 0);

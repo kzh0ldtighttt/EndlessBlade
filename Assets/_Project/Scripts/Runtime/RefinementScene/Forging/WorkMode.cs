@@ -1,8 +1,10 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.AI;
 
 /// <summary>작업 모드 진입·종료와 자유 이동 중 집기·내려놓기. 입력 장치를 모르며, PC의 E와 추후 모바일 입력이 같은 Enter·Leave·Handle을 부른다.
-/// 진입·종료 모두 선 자리 그대로다. 작업 모드 안의 클릭은 기존 탭 판정(ForgingController.Tap)을 그 작업대에만 쓴다.
+/// 모루는 들어온 쪽 넓은 면 앞으로 짧게 옮겨 서며 좌우축을 모루의 긴 축에 맞추고(설 자리가 없으면 들어가지 않음), 다른 작업대와 종료는 선 자리 그대로다.
+/// 작업 모드 안의 클릭은 기존 탭 판정(ForgingController.Tap)을 그 작업대에만 쓴다.
 /// 종료하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.</summary>
 public class WorkMode : MonoBehaviour
 {
@@ -14,6 +16,9 @@ public class WorkMode : MonoBehaviour
     [SerializeField] WorkStation bench;
     [SerializeField] ArmReach reach;
     [SerializeField] WorkStation anvil;
+    [SerializeField] PlayerRig player;
+    [Tooltip("모루 앞 설 자리와 NavMesh 사이 허용 거리(m). 더 떨어지면 설 수 없는 자리로 보고 들어가지 않음")]
+    [SerializeField, Min(0.01f)] float spotTolerance = 0.1f;
 
     bool _busy;
 
@@ -55,12 +60,29 @@ public class WorkMode : MonoBehaviour
         }
     }
 
-    /// <summary>선 자리에서 작업 모드로 들어간다. 이미 작업 중이거나 움직이는 중, 손이 닿지 않으면 false.</summary>
+    /// <summary>작업 모드로 들어간다. 이미 작업 중이거나 움직이는 중, 손이 닿지 않거나 모루 앞에 설 자리가 없으면 false.</summary>
     public bool Enter(WorkStation station)
     {
         if (Busy || Working || !Reaches(AimAction.Use, station)) return false;
-        StartCoroutine(Run(EnterRun(station)));
+        Pose? spot = null;
+        if (station == anvil)
+        {
+            if (!AnvilSpot(out var pose)) return false;
+            spot = pose;
+        }
+        StartCoroutine(Run(EnterRun(station, spot)));
         return true;
+    }
+
+    /// <summary>들어온 쪽 넓은 면 앞의 설 자리: NavMesh 위이고(모루와 겹치지 않음), 지금 자리에서 막힘 없이 가며, 거기서 모루에 손이 닿아야 한다.</summary>
+    bool AnvilSpot(out Pose pose)
+    {
+        var feet = player.transform.position;
+        if (!anvil.TryFacing(feet, out pose)) return false;
+        if (!NavMesh.SamplePosition(pose.position, out var hit, spotTolerance, NavMesh.AllAreas)) return false;
+        if (NavMesh.Raycast(feet, hit.position, out _, NavMesh.AllAreas)) return false;
+        pose.position = new Vector3(hit.position.x, feet.y, hit.position.z);
+        return reach.ToAnvilFrom(pose.position + player.EyeOffset);
     }
 
     /// <summary>작업을 마치고 자유 이동으로. 동작 중이면 false(끝난 뒤 다시 부를 것).</summary>
@@ -92,11 +114,11 @@ public class WorkMode : MonoBehaviour
         _busy = false;
     }
 
-    IEnumerator EnterRun(WorkStation station)
+    IEnumerator EnterRun(WorkStation station, Pose? spot)
     {
         Working = true;
         forging.Station = station.Stand;
-        yield return framing.Enter(forging.LookTarget(station.Stand), station.WorkFov);
+        yield return framing.Enter(forging.LookTarget(station.Stand), station.WorkFov, spot);
         if (hand.Holding && station == anvil)
         {
             yield return hand.Put(motions.Rested(motions.AnvilRest));

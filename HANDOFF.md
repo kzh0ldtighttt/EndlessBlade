@@ -2,8 +2,9 @@
 
 > 2026-12-16 정리(버전별 상세는 CHANGELOG.md). 이전 전체본은 git **31fad71**, **279b3c6**, **0e429d1**, 폐기된 2D 무대는 **acdb900**.
 
-## 현재 상태 (v0.31.0)
+## 현재 상태 (v0.32.0)
 
+> v0.32.0: 단조 타격마다 길이가 고르게 늘어남(마지막 타격 몰림 수정), 모루 E 진입 시 넓은 면 앞으로 옮겨 서며 긴 축에 정렬, 집게로 광석을 든 왼손 = 오른손 좌우 반전 자세.
 > v0.31.0: 재련 씬 바닥 타일 LOD(가까이 저폴리 홈, 3m(PC 6m)부터 구운 평면, Cross Fade 0.5초).
 > v0.30.0: 재가열하려고 칼날을 다시 집을 때 손목 꺾임 수정, 화면 어디를 눌러도 타격 + 1초 표시 보너스(2회), 구석을 걷는 2D 조수(임시).
 
@@ -22,7 +23,7 @@
 
 - **일시 정지(v0.20.0~1)**: PauseOverlay.prefab(Overlay 999)을 세 씬에 하나씩(**타이틀 포함 — 12-16 사용자 변경**, 타이틀은 PH_PauseButton만 꺼 Esc 전용, TitleStart는 BlocksInput 동안 시작 안 함). Esc 또는 PH_PauseButton → GamePause.Pause()(timeScale 0 + AudioListener.pause), 새 키·클릭·터치로 재개. 화면 = 25% 검정 Dim + pause 글자(흑백 방식 폐기). 재개 누름을 뗄 때까지 GamePause.BlocksInput → 게임 입력 무시, UI는 투명 CanvasGroup이 막음. 씬 언로드 시 시간·소리 복원.
 - **씬 전환(v0.20.1)** = SceneTransition(static): TitleStart·CustomizeExit가 TryBegin()(정지 중이면 거절) → 실행 중 ScreenFader가 다음 씬을 다 밝힌 뒤 End(). Active 동안 GamePause는 정지에 안 들어감. 새 전환 코드는 반드시 TryBegin을 거칠 것.
-- 도구: Tools/BlenderEdit(블렌더 보정 절차·스크립트, README 먼저), Tools/ModelInspect/inspect_glb.py(GLB 검수), Tools/GlbTextures/glb_textures.py(GLB 텍스처 list/downscale/compare), Tools/BuildSize/build_size.py(빌드·.data 크기), 메뉴 EndlessBlade/누락 참조 검사(Editor/MissingReferenceAudit — 빌드 씬·_Project 프리팹, 현재 기존 누락 7개 = RefinementScene VFX Lights·Sparkles 파티클 메시/재질).
+- 도구: Editor/ForgeFlowProbe(플레이 중 가상 키보드·마우스 입력 + 손·광석 프레임 기록, 사용법은 파일 머리말. 끝나면 EndInput 필수), Tools/BlenderEdit(블렌더 보정 절차·스크립트, README 먼저), Tools/ModelInspect/inspect_glb.py(GLB 검수), Tools/GlbTextures/glb_textures.py(GLB 텍스처 list/downscale/compare), Tools/BuildSize/build_size.py(빌드·.data 크기), 메뉴 EndlessBlade/누락 참조 검사(Editor/MissingReferenceAudit — 빌드 씬·_Project 프리팹, 현재 기존 누락 7개 = RefinementScene VFX Lights·Sparkles 파티클 메시/재질).
 
 ### TitleScene
 - 아무 곳이나 누르면 TitleStart: clang_1 → 0.3초 → 0.7초 페이드(화면·BGM) → **RefinementScene(임시, 12-14 사용자 요청 — 되돌리려면 TitleStart.nextScene = CustomizeScene)** → 0.5초 밝아짐. BGM = `Title BGM`.
@@ -55,10 +56,10 @@
 ### RefinementScene
 - **PC 조작(v0.25.0)**: Player의 DesktopControls(입력)·AimSelector(조준)·InspectView(감상), Forging의 WorkMode(진입·종료·집기)·ForgingMotions(동작 코루틴), Forging/Stands/*의 WorkStation(이름·콜라이더), Forging/Hands의 HandCarry(손으로 든 재료), Forging/InteractionHud(프리팹). E 결정 = Core/AimRules 하나(표시와 실행 공용). DesktopControls.scheme: Auto = 모바일이면 터치, 아니면 PC(에디터에서 터치 흐름을 볼 땐 Touch로).
   - 모바일에서 작업 모드를 쓸 땐 WorkMode.Enter/Leave/Handle을 부르면 됨(입력 장치 모름). 작업 모드 안 클릭 = 기존 ForgingController.Tap(걷기·시선 이동은 터치 방식에서만. PC는 ForgingController.Station 지점만 받음).
-  - **진입·종료(E)**: 모루·기름통만 작업 모드가 있음. 선 자리 그대로(자동 이동 없음), WorkFraming이 시선·화각만 바꾸고 종료 때 복원. 종료하면 재료는 모루에 남고 도구는 계속 듦. 진열대(도구 작업대)는 든 채 조준하면 놓기만(재료 먼저, 다음에 도구를 **원래 자리**에 — 새 자리 만들지 말 것). 3회 이상 마친 칼날을 진열대에 놓으면 완료.
+  - **진입·종료(E)**: 모루·기름통만 작업 모드가 있음. 모루는 들어온 쪽 넓은 면 앞(AnvilStand의 긴 축 위치·면 거리를 반대 면에도 그대로, Core/WorkSpot)으로 0.45초 옮겨 서며 좌우축을 모루 긴 축(본체 로컬 x)에 맞춤 — 그 자리가 NavMesh 밖이거나(spotTolerance 0.1m) 지금 자리에서 NavMesh.Raycast가 막히거나 거기서 손이 안 닿으면 진입 취소(문구 없음). 기름통은 선 자리 그대로. WorkFraming이 시선·화각(+자리)을 바꾸고 종료 때 시선·화각만 복원. 종료하면 재료는 모루에 남고 도구는 계속 듦. 진열대(도구 작업대)는 든 채 조준하면 놓기만(재료 먼저, 다음에 도구를 **원래 자리**에 — 새 자리 만들지 말 것). 3회 이상 마친 칼날을 진열대에 놓으면 완료.
   - **닿는 거리(v0.28.0)** = Player의 ArmReach(어깨에서 실제로 손이 갈 점까지, arm 1.05m, 집게를 들면 +tongs 0.2m). 안내·E·작업 모드 클릭·터치 탭이 모두 이 판정을 씀. 터치에서 먼 탭은 걷기만 하고 다시 탭해야 실행. 모루는 WorkStation.body(모델 로컬 x = 긴 방향)·sideRange(-0.65~0.35, 뿔은 +x) 안에 서야 함.
   - **가열(v0.28.0)** = Props/Forge/FireZone(상자 = 불 영역, 기즈모 표시)에 든 재료의 메시 꼭짓점이 하나라도 들어가면 ForgingSession.Tick(inFire)이 열을 올리고, 빠지면 바로 식음. 열량 0.25를 넘으면 모루로 갈 수 있고, 후속 사이클은 끝까지 달궈야 담금질. 터치의 자동 시선은 다 달궈질 때까지 미룸(먼저 돌리면 불에서 빠짐).
-  - **운반 자세(v0.29.0)**: 재료는 문(쥔) 순간의 각도 그대로 집게·손과 한 몸(들어 올리는 동안 자동 회전 없음). 집게 = TongsRig: 왼손목 좌우 자리 wristSide(가로 0.355m)가 빈 집게·광석·칼날 모두 같음(양손 폭 0.709m). 집을 때 왼쪽에서 다가가(liftAim 40°) 집게 쪽 가장자리를 물어 광석이 오른쪽 안에 옴(OreView.BiteLocal). 긴 소재·칼날은 시선에서 20~60°(longAim) 안으로만 다가가 물고, 드는 동안 **물린 점을 축으로 칼날이 돌아** 집게 방향(longYaw 15°)에 맞음(v0.30.0). 집게째 돌려 맞추면 왼손목이 꺾이니 되돌리지 말 것. 맨손 = HandCarry.wristPosition(카메라 기준, 광석·칼날 공통). **칼날을 쥐는 형태(holdInset 0.08, bladePosition·bladeEuler)는 사용자가 그대로 두라고 함 — 바꾸지 말 것.**
+  - **운반 자세(v0.29.0)**: 재료는 문(쥔) 순간의 각도 그대로 집게·손과 한 몸. **집게로 든 덩어리 광석은 왼손을 오른손(GloveR, TongsRig.mirrorHand)의 몸 기준 좌우 반전 자세에 맞춤(v0.32.0, Core/HandMirror)** — 예전엔 무는 점을 oreHoldPosition(숙임 20°에서 멈춤)에 둬서 고개를 숙이면 왼손이 높게 남았음. 긴 소재·칼날은 기존 운반 자세(wristSide). 집게 = TongsRig: 왼손목 좌우 자리 wristSide(가로 0.355m)가 빈 집게·광석·칼날 모두 같음(양손 폭 0.709m). 집을 때 왼쪽에서 다가가(liftAim 40°) 집게 쪽 가장자리를 물어 광석이 오른쪽 안에 옴(OreView.BiteLocal). 긴 소재·칼날은 시선에서 20~60°(longAim) 안으로만 다가가 물고, 드는 동안 **물린 점을 축으로 칼날이 돌아** 집게 방향(longYaw 15°)에 맞음(v0.30.0). 집게째 돌려 맞추면 왼손목이 꺾이니 되돌리지 말 것. 맨손 = HandCarry.wristPosition(카메라 기준, 광석·칼날 공통). **칼날을 쥐는 형태(holdInset 0.08, bladePosition·bladeEuler)는 사용자가 그대로 두라고 함 — 바꾸지 말 것.**
   - 감상(v0.29.0): 원본은 손에 그대로 두고 InspectCopy(렌더러만 복제, 색·발광은 매 프레임 원본에서 읽음)를 fadeSeconds 동안 투명 재질(OreFade)로 띄우고 지움. Inspect 레이어(9)를 InspectRig 겹침 카메라가 따로 그리고 메인 카메라는 피사계 심도(Rendering/InspectBlur.asset)로 흐림. InspectRig도 **MainCamera 태그**여야 레트로 팔레트가 유지됨(스택 마지막 카메라에만 적용됨).
   - **문구는 합의된 6개만**: [E] <이름> 사용 / [E] 집기 / [E] 집게 집기 / [E] 진열대에 놓기 / [E] 작업 마치기·[휠 클릭] 감상 종료(둘 다 우측 하단 CornerPrompt). 추가 전 CLAUDE.md "사용자에게 보이는 문구" 규칙대로 먼저 물을 것. 옛 "터치하세요" 안내(ForgingHud·PH_ForgingHud)는 삭제함.
   - **손·집게(v0.27.0)**: HandReach(뻗기·파지 자세·소매) + GloveFingers(펴기→Ready→Grip) + FingerChain(손가락 하나, 닿을 때까지 굽힘) + HandleRods(손잡이 막대 1~2개) + WristJoint(`cuff` 뼈를 팔꿈치 쪽으로 꺾음). 빈손 = 씬의 장갑 Transform(PC), idlePosition/Euler(세로).
@@ -76,7 +77,7 @@
 - 불·빛(v0.17.0, 미완): Environment/Fx의 ForgeFlames·ForgeEmbers·CoalFlames + ForgeFire·CoalGlow 조명 LightFlicker(intensity가 Light Intensity를 덮어씀, period 0.67초). 불 소리 = 각 Vefects 프리팹의 AudioSource, 전체 볼륨 = Environment/Fx의 SfxVolume(플레이 중에만). GlobalVolume(RefinementVolume.asset) — 카메라 후처리는 꺼 둠.
 - 텍스처: 7개 GLB는 1K, 나머지 VARCO GLB 21개는 노멀 맵이 아직 2K.
 - **냉각 전환·가열색**: FinalCoolProgress로 원석 투명화(OreFade) + 칼날이 안쪽에서 펴짐(BladeReveal, fadeGap 3mm). 가열색 = HeatGlow.heatColor(0≈600°C~1≈1100°C). 발광은 _EMISSIVE가 켜진 OreHeat.mat에서만 보임.
-- **단조 순서**: 진행도 0~0.35 두께만 → 0.35~0.6 끝 30%를 좁힘 → 0.6~1 칼끝 쪽부터 늘어남(OreView.timing). **타격(v0.30.0)**: 칠 수 있으면 화면 어디를 눌러도 한 번 침(소재를 누르면 그 표면 점, 아니면 소재 가운데). 표식이 새로 뜬 뒤 1초(StrikeGuide.bonusSeconds) 안에 0.07m 안을 누르면 남은 타격을 2회 줄임(ForgingController.bonusHits, 판정 = Core/BonusWindow, 누른 순간 기준). 닿는 순간의 소리·불꽃·떨림 = StrikeFeedback(보너스음 forge_bonus.wav = Tools/StrikeSfx/bonus_ring.py로 합성). 변형은 망치 접촉 프레임에서 0.06초.
+- **단조 순서(v0.32.0)**: 길이는 단계와 따로 타격마다 늘어남(원석 → 칼날 실제 길이를 timing.lengthCurve 0.4로 후반에 조금 빠르게, 키 사이 선형). 단면은 0~0.6 동안 계속 얇아지고(초반 빠르게), 0.35~0.6 끝 30%를 좁힘, 0.6~1 칼끝 쪽부터 날 단면. 실측 30타: 일반 16.6→37.5mm/타, 보너스(2타분) 35~68mm를 변형 시간 2배로. 예전엔 0.35~0.6 길이 정지 + 마지막 타격에 최대 231mm 몰림. **타격(v0.30.0)**: 칠 수 있으면 화면 어디를 눌러도 한 번 침(소재를 누르면 그 표면 점, 아니면 소재 가운데). 표식이 새로 뜬 뒤 1초(StrikeGuide.bonusSeconds) 안에 0.07m 안을 누르면 남은 타격을 2회 줄임(ForgingController.bonusHits, 판정 = Core/BonusWindow, 누른 순간 기준). 닿는 순간의 소리·불꽃·떨림 = StrikeFeedback(보너스음 forge_bonus.wav = Tools/StrikeSfx/bonus_ring.py로 합성). 변형은 망치 접촉 프레임에서 0.06초.
 - **CoalBarrel = 담금질 통**: 안쪽 반지름 약 0.21m, 바닥 y 0.042. 자식 Touch·OilSurface(y 0.55)·OilRipple·QuenchSmoke + QuenchBarrel(quench_sizzle.wav). 위치 (1.80, 0, 0.08)(사용자 배치), 터치로 서는 자리 Forging/Stands/BarrelStand. **통·모루·진열대를 옮기면 Environment의 NavMeshSurface를 다시 굽고 Stand도 옮길 것**(안 하면 옛 자리가 보이지 않는 벽이 되고 새 통은 통과됨). 흐름: 마지막 타격 → ToQuench(열 유지) → 통 → 칼끝부터 담금 → 3초 냉각 → 꺼내 듦.
 - **광석**: Ore.glb(1,500 tri, 길이 0.19m). 타격마다 칼날 텍스처로 섞임(OreSurfaceBlend).
 - **은 광석(12-17, 에셋만·씬 미사용)** = Art/Models/Refinement/SilverOre.glb(1,500 tri, 0.108×0.071×0.190m, 바닥 가운데 피벗, 긴 축 z, 색·노멀·ORM 1K). 원본 = VARCO Refinement 플로우 노드 50b577e8(3,000 tri), 은맥 색·금속성·거칠기는 로컬에서 보정. 교체할 때 주의: OreView가 재질을 OreHeat로 바꾸고 **색 텍스처만** 가져가므로 그대로 넣으면 은의 금속 광택(ORM)이 안 나옴.
@@ -98,6 +99,7 @@
 7. 나중: 벽·바닥 텍스처 VARCO 재생성, 그림자 재도입 여부, 기획 남은 것(능력치 계산·재단조·연마·저장·훈련 정산).
 
 ## 주의 (실수했던 것)
+- (12-18) execute_code에서 Mouse.current.position을 읽으면 에디터 상태라 0으로 보임(가상 입력은 게임 쪽엔 들어감) → 입력 확인은 InputSystem.onAfterUpdate의 Dynamic 갱신에서. GameObject.Find("GloveL")은 자식 메시(같은 이름)를 찾음 → "Player/Main Camera/Hands/GloveL" 전체 경로로. 모루 작업을 마치면 칼날은 모루에 남으니 담금질 전에 다시 집을 것.
 - (12-18) 빌드 대상이 WebGL이라 에디터 플레이 중엔 품질이 Mobile로 고정되고 PC 품질을 고를 수 없음(SetQualityLevel 무시). PC 값 확인은 플레이 중 QualitySettings.lodBias=2로 대신함. 플레이 중 전체 삼각형 수(UnityStats)는 파티클로 출렁여 LOD 판정에 못 씀 → 타일 하나를 임시 카메라·단색 재질로 렌더해 판정.
 - (12-16) 손 각도를 값만 바꿔 가며 맞추지 말 것 — 먼저 원인(리깅 가중치, 손 기준점, 손잡이 축·굵기 실측)을 확인. 망치는 손잡이 축이 자루 중심에서 5mm 어긋나 손가락이 파고들었음. 진열대를 조준해 확인할 땐 도구가 없는 빈 자리를 볼 것(도구를 가리키면 안내가 안 뜨는 것이 정상).
 - (12-16) "손목 위치를 맞춰" 같은 요청에서 쥐는 형태·칼날 기울기까지 바꿔 지적받음 → 지목한 값만 바꿀 것. 상태를 바꿔치기한 화면(광석 쥔 손에 칼날)은 실제 파지와 다르니 실제로 집어서 확인할 것.

@@ -56,6 +56,16 @@ public class PlayerRig : MonoBehaviour
     /// <summary>지금 시선(도: x 좌우, y 위아래, 아래가 +).</summary>
     public Vector2 Gaze => new Vector2(_yaw, _pitch);
 
+    /// <summary>발에서 눈까지(월드).</summary>
+    public Vector3 EyeOffset => head.position - transform.position;
+
+    /// <summary>발이 feet에 있을 때 point를 바라보는 시선.</summary>
+    public Vector2 GazeFrom(Vector3 feet, Vector3 point)
+    {
+        var (yaw, pitch) = ViewAngles(point - feet - EyeOffset);
+        return new Vector2(yaw, pitch);
+    }
+
     /// <summary>선 자리에서 point를 바라보는 시선.</summary>
     public Vector2 GazeAt(Vector3 point)
     {

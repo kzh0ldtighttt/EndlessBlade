@@ -411,7 +411,7 @@ public class ForgingSessionTests
         OreShapes.Evaluate(keys, u01, (timing.roughEnd + timing.tipEnd) * 0.5f, timing, profile.Floor, roughPts);
         for (int i = 0; i < roughPts.Length; i++) if (u01[i] > 0.85f) midTip = Mathf.Max(midTip, Mathf.Abs(roughPts[i].x));
         Assert.Less(midTip, roughTip, "칼끝 타격 동안 끝부분 폭이 줄어듦(넓어지지 않음)");
-        Assert.Greater(OreShapes.StrikeU(0.5f, timing), 0.8f, "중반엔 끝부분을 침");
+        Assert.Greater(OreShapes.StrikeU((timing.roughEnd + timing.tipEnd) * 0.5f, timing), 0.8f, "중반엔 끝부분을 침");
         Assert.Greater(OreShapes.StrikeU(0.7f, timing), OreShapes.StrikeU(0.95f, timing), "후반엔 칼끝 쪽 → 몸통 쪽");
         var front = OreShapes.Evaluate(keys, u01, 1f, timing, profile.Floor, work);
         var uniform = OreShapes.Evaluate(keys, 1f, profile.Floor, new Vector3[rock.Length]);

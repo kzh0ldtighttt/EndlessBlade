@@ -225,7 +225,7 @@ public class OreView : MonoBehaviour
     void Apply(float progress)
     {
         _shown = progress;
-        _surfaceBlend.Apply(progress);
+        _surfaceBlend.Apply(progress * 0.5f);   // 표면 텍스처는 형태 다듬기 끝(form 2)에 칼날 텍스처가 됨(교체 때 색이 튀지 않게)
         _shape = OreShapes.Evaluate(_keys, _u, progress, timing, _floor, _work);
         System.Array.Copy(_work, _pivot, _work.Length);
         _holdThickness = OreShapes.ThicknessNear(_pivot, Mathf.Min(_shape.center.z, _shape.min.z + holdInset), 0.02f);

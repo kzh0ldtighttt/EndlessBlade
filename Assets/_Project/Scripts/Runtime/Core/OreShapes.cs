@@ -24,22 +24,44 @@ public static class OreShapes
         var ext = Vector3.Max(b.extents, Vector3.one * 1e-5f);
         lengthU = RankU(rock, b.center.z, ext.z);
         float zc = blade.CenterZ;
+        var sxy = new Vector2[rock.Length];
+        var bandMax = new Vector2[SpreadBands];
+        for (int i = 0; i < rock.Length; i++)
+        {
+            var d = rock[i] - b.center;
+            var n = new Vector3(d.x / ext.x, d.y / ext.y, d.z / ext.z);
+            float r = Mathf.Sqrt(Mathf.Max(1e-4f, 1f - n.z * n.z));
+            sxy[i] = new Vector2(Mathf.Clamp(n.x / r, -1f, 1f), Mathf.Clamp(n.y / r, -1f, 1f));
+            int band = Mathf.Min(SpreadBands - 1, (int)(lengthU[i] * SpreadBands));
+            bandMax[band] = Vector2.Max(bandMax[band], new Vector2(Mathf.Abs(sxy[i].x), Mathf.Abs(sxy[i].y)));
+        }
         for (int i = 0; i < rock.Length; i++)
         {
             var d = rock[i] - b.center;
             var n = new Vector3(d.x / ext.x, d.y / ext.y, d.z / ext.z);
             float u = lengthU[i];
-            float r = Mathf.Sqrt(Mathf.Max(1e-4f, 1f - n.z * n.z));
-            float sx = Mathf.Clamp(n.x / r, -1f, 1f), sy = Mathf.Clamp(n.y / r, -1f, 1f);
+            float sx = sxy[i].x, sy = sxy[i].y;
 
             keys[0][i] = new Vector3(d.x, rock[i].y, d.z + zc);
             keys[1][i] = new Vector3(n.x * flatSize.x, n.y * flatSize.y, n.z * flatSize.z) * 0.5f + new Vector3(0f, 0f, zc);
             keys[2][i] = new Vector3(sx * barSize.x * 0.5f, sy * barSize.y * 0.5f, zc + (u - 0.5f) * barSize.z);
             blade.Sample(u, out var range, out float z);
-            float taper = 1f - 0.7f * sx * sx;
-            keys[3][i] = new Vector3(Mathf.Lerp(range.x, range.y, (sx + 1f) * 0.5f), (range.z + range.w) * 0.5f + sy * (range.w - range.z) * 0.5f * taper, z);
+            var reach = BandReach(bandMax, u);   // 구간마다 가장 바깥 꼭짓점이 칼날 가장자리에 닿게(최종 원석 실루엣 = 칼날 실루엣)
+            float bx = Mathf.Clamp(sx / reach.x, -1f, 1f), by = Mathf.Clamp(sy / reach.y, -1f, 1f);
+            float taper = 1f - 0.7f * bx * bx;
+            keys[3][i] = new Vector3(Mathf.Lerp(range.x, range.y, (bx + 1f) * 0.5f), (range.z + range.w) * 0.5f + by * (range.w - range.z) * 0.5f * taper, z);
         }
         return keys;
+    }
+
+    const int SpreadBands = 16;
+
+    /// <summary>길이 비율 u에서 구간별 최대 |sx|·|sy|를 이웃 구간과 선형 보간(0 나눗셈 방지).</summary>
+    static Vector2 BandReach(Vector2[] bandMax, float u)
+    {
+        float f = Mathf.Clamp(u * bandMax.Length - 0.5f, 0f, bandMax.Length - 1f);
+        int a = (int)f, c = Mathf.Min(a + 1, bandMax.Length - 1);
+        return Vector2.Max(Vector2.Lerp(bandMax[a], bandMax[c], f - a), new Vector2(0.05f, 0.05f));
     }
 
     /// <summary>길이(z) 순위로 0~1을 고르게 배정. 같은 z(UV 이음매로 겹친 꼭짓점)는 같은 값이라 틈이 생기지 않는다.</summary>

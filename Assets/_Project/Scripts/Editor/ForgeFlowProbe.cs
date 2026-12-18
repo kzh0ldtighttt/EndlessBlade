@@ -17,7 +17,10 @@ public static class ForgeFlowProbe
     static InputSettings.BackgroundBehavior _background;
     static Transform[] _tracked;
     static readonly StringBuilder Log = new StringBuilder();
-    static int _frame, _every, _strikes, _bonusEvery, _clickFrame = -1, _hitsBefore;
+    static int _frame, _every, _strikes, _bonusEvery, _clickFrame = -1, _hitsBefore, _stopAt = int.MaxValue, _shakeFrames;
+    static Vector2 _shakeAt;
+    static float _shakePixels;
+    static int _shakeButtons;
     static float _lengthBefore;
     static bool _holdHeat, _boundaryBonus, _lastBonus;
     static readonly System.Collections.Generic.HashSet<Key> Held = new System.Collections.Generic.HashSet<Key>();
@@ -130,9 +133,11 @@ public static class ForgeFlowProbe
 
     /// <summary>모루 작업 모드에서 칠 수 있을 때마다 한 번 클릭해 형태가 완성될 때까지 친다. bonusEvery번째 타격은 표시를 눌러 보너스(0 = 없음),
     /// 나머지는 소재 밖을 눌러 일반 타격. holdHeat면 열을 1로 유지(식는 대기 생략). 타격마다 타수·길이 변화를 기록에 남긴다(Dump).</summary>
-    public static void StrikeAll(int bonusEvery, bool holdHeat, bool boundaryBonus = false)
+    /// <param name="stopAt">타수가 이 값 이상이 되면 멈춤(이어 치려면 다시 부름, 타격 번호는 이어짐)</param>
+    public static void StrikeAll(int bonusEvery, bool holdHeat, bool boundaryBonus = false, int stopAt = int.MaxValue, bool restart = true)
     {
-        _strikes = 0; _bonusEvery = bonusEvery; _holdHeat = holdHeat; _boundaryBonus = boundaryBonus; _clickFrame = -1;
+        if (restart) _strikes = 0;
+        _bonusEvery = bonusEvery; _holdHeat = holdHeat; _boundaryBonus = boundaryBonus; _clickFrame = -1; _stopAt = stopAt;
         EditorApplication.update -= StrikeTick;
         EditorApplication.update += StrikeTick;
     }
@@ -163,6 +168,12 @@ public static class ForgeFlowProbe
                    .Append(" dL=").Append(((ore.Length - _lengthBefore) * 1000f).ToString("F1")).Append("mm W=").Append(ore.Width.ToString("F3")).Append(" finished=").Append(ore.IsFinished).AppendLine();   // 타수가 그대로면 빠진 클릭 → 아래에서 다시 누름
         }
         var forging = Object.FindAnyObjectByType<ForgingController>();
+        if (hits >= _stopAt && forging.Step == ForgeStep.Strike)
+        {
+            Log.Append("paused hits=").Append(hits).AppendLine();
+            EditorApplication.update -= StrikeTick;
+            return;
+        }
         if (forging.Step != ForgeStep.Strike)
         {
             Log.Append("done step=").Append(forging.Step).Append(" hits=").Append(hits).Append('/').Append(type.GetProperty("TargetHits").GetValue(session)).AppendLine();
@@ -178,6 +189,27 @@ public static class ForgeFlowProbe
         _lengthBefore = ore.Length;
         _clickFrame = Time.frameCount;
         Click(bonus ? (Vector2)Camera.main.WorldToScreenPoint(marker.position) : new Vector2(8f, 8f));
+    }
+
+    /// <summary>buttons(2 = 오른쪽)를 누른 채 at에서 frames 프레임 동안 위아래로 pixels씩 번갈아 흔든다(크랭크). 끝나면 버튼을 뗀다.</summary>
+    public static void Shake(Vector2 at, float pixels, int frames, int buttons = 2)
+    {
+        _shakeAt = at; _shakePixels = pixels; _shakeFrames = frames; _shakeButtons = buttons;
+        Pointer(at, buttons, Vector2.zero);
+        EditorApplication.update -= ShakeTick;
+        EditorApplication.update += ShakeTick;
+    }
+
+    static void ShakeTick()
+    {
+        if (!EditorApplication.isPlaying || _shakeFrames-- <= 0)
+        {
+            EditorApplication.update -= ShakeTick;
+            if (EditorApplication.isPlaying) Pointer(_shakeAt, 0, Vector2.zero);
+            return;
+        }
+        float dy = (_shakeFrames % 2 == 0 ? 1f : -1f) * _shakePixels;
+        Pointer(_shakeAt + new Vector2(0f, dy * 0.5f), _shakeButtons, new Vector2(0f, dy));
     }
 
     static void Next(System.Action action)

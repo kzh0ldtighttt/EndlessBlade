@@ -28,6 +28,11 @@ public class GrindGloss : MonoBehaviour
     /// <summary>전체 연마율(0~1).</summary>
     public float Progress => _map?.Progress ?? 0f;
     public GrindMap Map => _map;
+    /// <summary>길이 칸별 칼날 반폭(최대 = 1, 뿌리 → 칼끝). 진행도 아이콘 실루엣용.</summary>
+    public float[] Width { get; private set; }
+
+    /// <summary>지도가 있거나 지금 만들 수 있으면 true(연마 전에도 진행도를 보여 줄 때).</summary>
+    public bool Ready => _map != null || Build();
 
     /// <summary>face 면의 칼날 길이 비율 [from, to] 띠를 전체 연마율 amount만큼 간다(처음 부를 때 지도를 만든다).</summary>
     public void Grind(int face, float from, float to, float amount)
@@ -56,6 +61,13 @@ public class GrindGloss : MonoBehaviour
         for (int i = 0; i < verts.Length; i++) { p[i] = toOre.MultiplyPoint3x4(verts[i]); root = Mathf.Min(root, p[i].z); tip = Mathf.Max(tip, p[i].z); }
         float length = Mathf.Max(1e-4f, tip - root);
         var area = new float[bins * 2];
+        float xMin = float.MaxValue, xMax = float.MinValue;
+        foreach (var v in p) { xMin = Mathf.Min(xMin, v.x); xMax = Mathf.Max(xMax, v.x); }
+        float cx = (xMin + xMax) * 0.5f, widest = 1e-6f;
+        var width = new float[bins];
+        foreach (var v in p) { int b = Bin(v.z, root, length); width[b] = Mathf.Max(width[b], Mathf.Abs(v.x - cx)); widest = Mathf.Max(widest, width[b]); }
+        for (int b = 0; b < bins; b++) width[b] /= widest;
+        Width = width;
         _cell = new int[textureSize * textureSize];
         for (int i = 0; i < _cell.Length; i++) _cell[i] = -1;
         for (int t = 0; t < tris.Length; t += 3)

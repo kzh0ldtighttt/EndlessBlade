@@ -6,6 +6,8 @@ public class AimSelector : MonoBehaviour
     [SerializeField] Camera view;
     [SerializeField] WorkMode work;
     [SerializeField] WorkStation[] stations;
+    [Tooltip("2D 조수(볼 꼬집기 대상)")]
+    [SerializeField] AssistantPinch assistant;
     [Tooltip("조준 광선 길이(m). 실제로 쓸 수 있는 거리는 ArmReach가 정함")]
     [SerializeField, Min(0.1f)] float reach = 2f;
 
@@ -14,7 +16,7 @@ public class AimSelector : MonoBehaviour
     public AimKind Find(out WorkStation station)
     {
         station = null;
-        float stationDistance = float.MaxValue, oreDistance = float.MaxValue, tongsDistance = float.MaxValue, hammerDistance = float.MaxValue;
+        float stationDistance = float.MaxValue, oreDistance = float.MaxValue, tongsDistance = float.MaxValue, hammerDistance = float.MaxValue, assistantDistance = float.MaxValue;
         var hands = work.Hands;
         bool oreFree = !AimRules.Has(hands, HandState.TongsMaterial | HandState.HandMaterial);
         bool tongsFree = !AimRules.Has(hands, HandState.Tongs), hammerFree = !AimRules.Has(hands, HandState.Hammer);
@@ -26,11 +28,13 @@ public class AimSelector : MonoBehaviour
             if (c == work.OreTouch) { if (oreFree) oreDistance = d; }
             else if (c == work.TongsTouch) { if (tongsFree) tongsDistance = d; }
             else if (c == work.HammerTouch) { if (hammerFree) hammerDistance = d; }
+            else if (assistant && c == assistant.Touch) { if (!assistant.Running) assistantDistance = d; }
             else if (d < stationDistance)
                 foreach (var s in stations)
                     if (s.Touch == c) { station = s; stationDistance = d; break; }
         }
         float toolDistance = Mathf.Min(tongsDistance, hammerDistance);
+        if (assistantDistance < Mathf.Min(Mathf.Min(oreDistance, toolDistance), stationDistance)) return AimKind.Assistant;
         bool ore = oreDistance <= toolDistance;
         float item = Mathf.Min(oreDistance, toolDistance);
         if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.OreAt : work.Bench)))

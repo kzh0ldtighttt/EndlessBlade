@@ -83,6 +83,8 @@ public class ForgingController : MonoBehaviour
     public bool SetGrind(float progress) => _session.SetGrind(progress);
     /// <summary>마지막 타격까지 끝나 칼날 형태가 됨(모루에서 망치가 더 필요 없음).</summary>
     public bool IsShaped => _session.IsShaped;
+    /// <summary>집게로 문 재료가 화로 불 영역에 들어가 있음(이번 프레임).</summary>
+    public bool InFire { get; private set; }
 
     void OnValidate()
     {
@@ -100,7 +102,7 @@ public class ForgingController : MonoBehaviour
 
     void Update()
     {
-        bool inFire = motions.Tongs.Holding && fire.Touches(ore);
+        bool inFire = InFire = motions.Tongs.Holding && fire.Touches(ore);
         _session.Tick(Time.deltaTime, inFire, ore.IsFinished);
         ore.SetSurface(_session.Heat, _session.QuenchProgress);
         if (guide)

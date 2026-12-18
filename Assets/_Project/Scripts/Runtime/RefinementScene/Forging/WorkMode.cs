@@ -22,13 +22,15 @@ public class WorkMode : MonoBehaviour
     [Tooltip("3차 작업 연마대")]
     [SerializeField] WorkStation grind;
     [SerializeField] PlayerRig player;
+    [Tooltip("2D 조수 볼 꼬집기(E 상호 작용)")]
+    [SerializeField] AssistantPinch assistant;
     [Tooltip("모루 앞 설 자리와 NavMesh 사이 허용 거리(m). 더 떨어지면 설 수 없는 자리로 보고 들어가지 않음")]
     [SerializeField, Min(0.01f)] float spotTolerance = 0.1f;
 
     bool _busy;
 
     public bool Working { get; private set; }
-    public bool Busy => _busy || forging.Busy;
+    public bool Busy => _busy || forging.Busy || (assistant && assistant.Running);
     /// <summary>도구·재료를 두는 진열대(작업 모드 없음).</summary>
     public WorkStation Bench => bench;
     /// <summary>재료가 놓인 작업대(들고 있으면 의미 없음).</summary>
@@ -80,6 +82,7 @@ public class WorkMode : MonoBehaviour
             case AimAction.PickTongs: return reach.ToTongs;
             case AimAction.PickHammer: return reach.ToHammer;
             case AimAction.PutDown: return reach.ToBench;
+            case AimAction.Interact: return assistant && reach.ToPoint(assistant.CheekPoint);
             default: return reach.ToOre;
         }
     }
@@ -126,6 +129,7 @@ public class WorkMode : MonoBehaviour
     public bool Handle(AimAction action)
     {
         if (Busy || Working || !Reaches(action, null)) return false;
+        if (action == AimAction.Interact) { assistant.Begin(); return true; }
         StartCoroutine(Run(action == AimAction.PutDown ? PutRun() : PickRun(action)));
         return true;
     }

@@ -3,7 +3,8 @@ using UnityEngine.AI;
 
 /// <summary>대장간 구석의 2D 조수(이 오브젝트 = 이동 구역 가운데, +z = 방 안쪽). 두께 1cm 흰 판(등신대) 앞면에 그림, 뒷면에 뒷모습을 붙여
 /// 구역 안에서 걷기·대기를 무작위 시간으로 되풀이한다(8방향, 길 전체가 내비메시 위인 곳만). 플레이어가 가까우면 멈춰 대기한다(WanderSchedule).
-/// 판은 걸음을 시작할 때만 걷는 방향에 맞춰 짧게 돌고 걷는 동안·멈춘 동안은 그대로다(보는 쪽을 따라 돌지 않음).</summary>
+/// 판은 걸음을 시작할 때만 걷는 방향에 맞춰 짧게 돌고 걷는 동안·멈춘 동안은 그대로다(보는 쪽을 따라 돌지 않음).
+/// 다른 행동(구경·메롱·볼 꼬집기)은 TravelTo(구역 밖도 NavMesh 경로로, 속도 배율)·Hold(그 자리에 서서 한 점을 봄)·Resume(배회로, 구역 밖이면 먼저 돌아옴)으로 부린다.</summary>
 public class AssistantWalker : MonoBehaviour
 {
     [Tooltip("움직이는 판(이 오브젝트 자식, 원점 = 발바닥, 앞면 = -z 쪽)")]
@@ -48,7 +49,16 @@ public class AssistantWalker : MonoBehaviour
 
     static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
 
+    enum Mode { Wander, Travel, Hold }
+
     readonly System.Random _rng = new System.Random();
+    readonly Vector3[] _corners = new Vector3[32];
+    NavMeshPath _path;
+    Mode _mode;
+    int _cornerCount, _corner;
+    float _speedScale = 1f;
+    bool _homing, _hasLook;
+    Vector3 _look;
     MaterialPropertyBlock _block;
     System.Func<Vector2, bool> _clear;
     WanderSchedule _schedule;
@@ -60,10 +70,53 @@ public class AssistantWalker : MonoBehaviour
 
     public bool Walking => _schedule.Walking;
     public bool PlayerNear => _schedule.PlayerNear;
+    /// <summary>배회 중 제자리에 서 있음(다른 행동을 시작해도 되는 때).</summary>
+    public bool Idle => _mode == Mode.Wander && !_schedule.Walking && _at == _to;
+    public bool Traveling => _mode == Mode.Travel;
+    public bool Holding => _mode == Mode.Hold;
+    /// <summary>지금 이동 속도(m/s, 검증용).</summary>
+    public float CurrentSpeed => speed * (_mode == Mode.Travel ? _speedScale : 1f);
+    public float BaseSpeed => speed;
+    public Vector3 Feet => World(_at);
+    public Transform Card => card;
+
+    /// <summary>NavMesh 경로로 world까지 speedScale배 속도로 걸어가 멈춘다(도착하면 Hold, lookAt이 있으면 앞면이 그 점을 봄). 끝까지 가는 경로가 없으면 false(지금 행동 그대로).</summary>
+    public bool TravelTo(Vector3 world, float speedScale, Vector3? lookAt)
+    {
+        if (!NavMesh.SamplePosition(world, out var hit, 0.3f, NavMesh.AllAreas)) return false;
+        if (!NavMesh.CalculatePath(Feet, hit.position, NavMesh.AllAreas, _path) || _path.status != NavMeshPathStatus.PathComplete) return false;
+        _cornerCount = _path.GetCornersNonAlloc(_corners);
+        if (_cornerCount < 1) return false;
+        _corner = 0;
+        _speedScale = speedScale;
+        _hasLook = lookAt.HasValue;
+        if (_hasLook) _look = lookAt.Value;
+        _homing = false;
+        _mode = Mode.Travel;
+        BeginSegment();
+        return true;
+    }
+
+    /// <summary>그 자리에 서서 기다린다(faceTo가 있으면 앞면이 그쪽을 봄). Resume 전까지 배회하지 않는다.</summary>
+    public void Hold(Vector3? faceTo)
+    {
+        _mode = Mode.Hold;
+        _to = _at;
+        if (faceTo.HasValue) FaceToward(faceTo.Value);
+    }
+
+    /// <summary>배회로 돌아간다. 구역 밖이면 구역 가운데까지 먼저 걸어온다.</summary>
+    public void Resume()
+    {
+        _speedScale = 1f;
+        if (Inside(_at) || !TravelTo(transform.position, 1f, null)) { _mode = Mode.Wander; _to = _at; _schedule.Rest(); return; }
+        _homing = true;
+    }
 
     void Awake()
     {
         _block = new MaterialPropertyBlock();
+        _path = new NavMeshPath();
         _clear = to => !NavMesh.Raycast(World(_at), World(to), out _, NavMesh.AllAreas);
         _schedule = new WanderSchedule(walkSeconds, idleSeconds, nearDistance, farDistance, _rng);
         _frames = front;
@@ -74,13 +127,14 @@ public class AssistantWalker : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
-        var toViewer = viewer.position - World(_at);
-        toViewer.y = 0f;
-        _schedule.Tick(dt, toViewer.magnitude);
-        if (!_schedule.Walking) _to = _at;   // 가까이 오면 걷던 중에도 그 자리에서 멈춤
-        else if (_at == _to && !NextStep()) _schedule.Rest();
+        if (_mode == Mode.Wander) Wander(dt);
+        else if (_mode == Mode.Travel && _at == _to)
+        {
+            if (++_corner < _cornerCount) BeginSegment();
+            else Arrive();
+        }
         var before = _at;
-        _at = Vector2.MoveTowards(_at, _to, speed * dt);
+        _at = Vector2.MoveTowards(_at, _to, CurrentSpeed * dt);
         _walked += (_at - before).magnitude;
         card.SetPositionAndRotation(World(_at), Quaternion.RotateTowards(card.rotation, _facing, turnSpeed * dt));
         if (_at != before)
@@ -98,10 +152,56 @@ public class AssistantWalker : MonoBehaviour
         }
     }
 
+    void Wander(float dt)
+    {
+        var toViewer = viewer.position - World(_at);
+        toViewer.y = 0f;
+        _schedule.Tick(dt, toViewer.magnitude);
+        if (!_schedule.Walking) _to = _at;   // 가까이 오면 걷던 중에도 그 자리에서 멈춤
+        else if (_at == _to && !NextStep()) _schedule.Rest();
+    }
+
+    void BeginSegment()
+    {
+        _to = Local(_corners[_corner]);
+        if (_to != _at) Face(World(_to) - World(_at));
+    }
+
+    void Arrive()
+    {
+        if (_homing) { _homing = false; _mode = Mode.Wander; _schedule.Rest(); return; }
+        _mode = Mode.Hold;
+        if (_hasLook) FaceToward(_look);
+    }
+
+    /// <summary>앞면이 point를 보게 판을 돌린다(서 있을 때).</summary>
+    void FaceToward(Vector3 point)
+    {
+        var d = point - World(_at);
+        d.y = 0f;
+        if (d.sqrMagnitude > 1e-6f) _facing = Quaternion.LookRotation(-d);   // 앞면 그림은 판의 -z 쪽
+        _frames = front;
+        _masks = frontMask;
+    }
+
+    bool Inside(Vector2 local) => Mathf.Abs(local.x) <= halfSize.x && Mathf.Abs(local.y) <= halfSize.y;
+
+    Vector2 Local(Vector3 world)
+    {
+        var p = transform.InverseTransformPoint(world);
+        return new Vector2(p.x, p.z);
+    }
+
     bool NextStep()
     {
         if (!WalkPlan.TryNext(_at, halfSize, Mathf.Lerp(stepRange.x, stepRange.y, (float)_rng.NextDouble()), _rng, _clear, out _to)) return false;
-        var step = World(_to) - World(_at);
+        Face(World(_to) - World(_at));
+        return true;
+    }
+
+    /// <summary>step 방향으로 걷는 그림(앞·좌·우)과 판 방향을 정한다.</summary>
+    void Face(Vector3 step)
+    {
         var toViewer = viewer.position - World(_at);
         var move = new Vector2(step.x, step.z);
         var seen = new Vector2(toViewer.x, toViewer.z);
@@ -114,7 +214,6 @@ public class AssistantWalker : MonoBehaviour
         }
         var faceTo = WalkPlan.FrontFacing(move, seen, side);
         _facing = Quaternion.LookRotation(new Vector3(-faceTo.x, 0f, -faceTo.y));   // 앞면 그림은 판의 -z 쪽
-        return true;
     }
 
     void Show(Texture2D frontFrame, Texture2D mask, Texture2D backFrame)

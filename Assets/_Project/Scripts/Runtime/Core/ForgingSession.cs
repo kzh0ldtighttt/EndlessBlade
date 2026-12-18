@@ -5,7 +5,8 @@ public enum ForgeStep { SelectTongs, PickOre, ToForge, ToAnvil, Strike, ToQuench
 
 /// <summary>재련 가공의 진행 상태(씬과 무관한 순수 로직): 단계 순서, 목표·누적 타격, 열량(불에 닿은 동안 가열·선형 냉각), 재가열 분기.
 /// 1차 모루 단조(길이 가공 타수 + 형태 다듬기 타수, 마지막 타격에서 칼날 완성) → 2차 화로 재가열·기름 담금질(내구도 +1)
-/// → 3차 연마대에서 집게로 문 채 숫돌에 대 연마율(0~1, 연마 지도가 계산)을 올림(100%면 연마 완료, 중간에 떠났다 이어 갈 수 있음) → 진열대에 놓아 완료(담금질 뒤 바로 놓아도 완료).
+/// → 3차 연마대에서 집게로 문 채 숫돌에 대 연마율(0~1, 연마 지도가 계산)을 올림(100%면 연마 완료, 중간에 떠났다 이어 갈 수 있음) → 진열대에 놓아 완료.
+/// 연마를 마치기 전에 진열대에 놓으면 그냥 놓일 뿐이라 다시 집어 이어 간다.
 /// 컨트롤러가 동작 시작(TryBegin)·끝(Finish)·망치가 닿은 순간(RegisterHit)·시간 경과(Tick)를 알려 준다.</summary>
 public sealed class ForgingSession
 {
@@ -29,8 +30,8 @@ public sealed class ForgingSession
     public bool OreOnAnvil { get; private set; }
     /// <summary>마지막 타격까지 끝나 칼날 형태가 됨.</summary>
     public bool IsShaped => Hits >= TargetHits;
-    /// <summary>담금질(또는 연마)까지 마친 칼날을 진열대에 내려놓아 완료할 수 있음.</summary>
-    public bool CanComplete => !Busy && !OnGrinder && (Step == ForgeStep.ToGrind || Step == ForgeStep.Grinding || Step == ForgeStep.Ground);
+    /// <summary>연마까지 마친 칼날을 진열대에 내려놓아 완료할 수 있음.</summary>
+    public bool CanComplete => !Busy && !OnGrinder && Step == ForgeStep.Ground;
     /// <summary>진열대에 놓아 이 흐름이 끝남.</summary>
     public bool IsDone => Step == ForgeStep.Done;
     /// <summary>형태 진행도: 0~1 = 길이 가공(1에서 최종 길이), 1~2 = 형태 다듬기(2에서 최종 형태). 보너스가 경계를 넘으면 남은 타수가 다음 구간에 들어간다.</summary>

@@ -20,10 +20,8 @@ public class OreView : MonoBehaviour
     [SerializeField] Material heatMaterial;
     [Tooltip("칼날 형태가 완성될 때(마지막 타격) 원석에 씌울 투명 재질(발광 재질의 Transparent 사본). 에셋이어야 빌드에 투명 변형이 포함된다")]
     [SerializeField] Material fadeMaterial;
-    [Tooltip("전환 시작 때 원석 밖으로 나온 칼날 부분을 원석 표면 안쪽으로 넣어 둘 간격(m). 두 표면이 이만큼 떨어져 깊이가 겹치지 않는다")]
-    [SerializeField, Min(0.0005f)] float fadeGap = 0.003f;
-    [Tooltip("마지막 타격으로 형태가 완성된 뒤 원석 표면이 칼날로 바뀌는 시간(초)")]
-    [SerializeField, Min(0.05f)] float revealSeconds = 1f;
+    [Tooltip("마지막 타격의 변형이 끝난 순간 원석 메시를 같은 실루엣의 칼날 메시로 바꾸는 교차 시간(초). 칼날은 처음부터 최종 모양이라 모양 변화는 없다")]
+    [SerializeField, Range(0f, 0.3f)] float swapSeconds = 0.1f;
     [Tooltip("납작해진 형태(진행 1/3)의 크기(m: 폭, 두께, 길이)")]
     [SerializeField] Vector3 flatSize = new Vector3(0.17f, 0.035f, 0.2f);
     [Tooltip("길쭉해진 형태(진행 2/3)의 크기(m: 폭, 두께, 길이)")]
@@ -50,10 +48,10 @@ public class OreView : MonoBehaviour
     float[] _u;
     Matrix4x4 _toMesh;
     Bounds _shape;
-    float _floor, _shown, _from, _to, _t = 1f, _seconds, _alpha = 1f, _holdThickness, _reveal;
+    float _floor, _shown, _from, _to, _t = 1f, _seconds, _alpha = 1f, _holdThickness, _swap;
     MeshRenderer _rock;
     OreFade _fade;
-    Vector3[] _revealStart, _blade;   // _blade: 완성 칼날 꼭짓점(피벗 좌표)
+    Vector3[] _blade;   // 완성 칼날 꼭짓점(피벗 좌표)
 
     public bool IsFinished { get; private set; }
     public bool IsMorphing => _t < 1f;
@@ -124,14 +122,6 @@ public class OreView : MonoBehaviour
         glow.AddFinishedRenderer(bladeRenderer);
         _surfaceBlend = new OreSurfaceBlend(rockRenderer, _mesh, _keys[OreShapes.KeyCount - 1], blade, finished.sharedMesh.uv, oreTexture);
         finished.gameObject.SetActive(false);
-        if (fadeMaterial)   // 외형 전환 때 칼날이 원석 안에서 시작할 형태(미리 한 번 계산)
-        {
-            var rockFinal = new Vector3[rock.Length];
-            OreShapes.Evaluate(_keys, 1f, _floor, rockFinal);
-            _revealStart = BladeReveal.InsideStart(blade, rockFinal, _mesh.triangles, fadeGap);
-            var pivotToBlade = bladeToPivot.inverse;
-            for (int i = 0; i < _revealStart.Length; i++) _revealStart[i] = pivotToBlade.MultiplyPoint3x4(_revealStart[i]);
-        }
         Apply(0f);
         Bake();
     }
@@ -156,12 +146,12 @@ public class OreView : MonoBehaviour
         glow.SetSurface(heat, Mathf.Clamp01(_shown * 0.5f), _alpha);
     }
 
-    /// <summary>원석 → 칼날 외형 전환(0 = 원석만, 1 = 칼날만). 형태가 완성된 뒤 revealSeconds 동안 진행한다.</summary>
-    void Reveal(float dt)
+    /// <summary>원석 → 칼날 메시 교차(0 = 원석만, 1 = 칼날만). 마지막 변형이 끝난 뒤 swapSeconds 동안, 두 메시의 실루엣이 같아 모양은 그대로다.</summary>
+    void Swap(float dt)
     {
-        _reveal = Mathf.Min(1f, _reveal + dt / revealSeconds);
-        _alpha = 1f - _reveal;
-        _fade.Apply(_reveal);
+        _swap = swapSeconds > 0f ? Mathf.Min(1f, _swap + dt / swapSeconds) : 1f;
+        _alpha = 1f - _swap;
+        _fade.Apply(_swap);
     }
 
     /// <summary>누른 광선이 소재에 닿았는지와 그 점(이 오브젝트 로컬). 표면을 빗나가도 터치 여유 안이면 닿은 것으로 본다.</summary>
@@ -200,7 +190,7 @@ public class OreView : MonoBehaviour
     void Update()
     {
         if (_t < 1f) Step(Time.deltaTime);
-        else if (_fade != null && _reveal < 1f) Reveal(Time.deltaTime);
+        else if (_fade != null && _swap < 1f) Swap(Time.deltaTime);
     }
 
     void Step(float dt)
@@ -213,12 +203,12 @@ public class OreView : MonoBehaviour
         if (_to >= 2f) BeginFade();
     }
 
-    /// <summary>형태 완성(1차 작업 끝): 칼날을 켜고 원석에서 칼날로 외형을 넘긴다(재질이 없으면 바로 교체).</summary>
+    /// <summary>형태 완성(1차 작업 끝): 칼날을 켜고 원석에서 칼날로 메시를 넘긴다(재질이 없으면 바로 교체). 칼날이 펴지거나 모양이 바뀌는 연출은 없다.</summary>
     void BeginFade()
     {
         finished.gameObject.SetActive(true);
         IsFinished = true;
-        if (fadeMaterial) _fade = new OreFade(finished, _rock, fadeMaterial, _revealStart);
+        if (fadeMaterial) _fade = new OreFade(_rock, fadeMaterial);
         else _rock.enabled = false;
     }
 

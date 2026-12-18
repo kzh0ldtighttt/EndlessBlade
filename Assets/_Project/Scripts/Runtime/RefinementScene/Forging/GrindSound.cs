@@ -1,7 +1,7 @@
 using UnityEngine;
 
-/// <summary>연마 효과음(반복 재생): 숫돌이 돌면서 칼날이 실제로 닿을 때만 울리고, 끊기면 짧게 줄여 멈춘다.
-/// 숫돌 속도 비율(0~1)에 따라 음량·음높이가 함께 오른다.</summary>
+/// <summary>속도 따라가는 반복 효과음: 켜짐(touching)이고 속도 비율이 minRatio 이상일 때만 울리고, 끊기면 짧게 줄여 멈춘다.
+/// 속도 비율(0~1)에 따라 음량·음높이가 함께 오른다. 연마음(칼날이 닿을 때)과 크랭크 회전음(돌 때 늘 켜짐) 둘 다 이 컴포넌트를 쓴다.</summary>
 [RequireComponent(typeof(AudioSource))]
 public class GrindSound : MonoBehaviour
 {

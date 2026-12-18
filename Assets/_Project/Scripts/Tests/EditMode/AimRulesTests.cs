@@ -20,6 +20,9 @@ public class AimRulesTests
     [TestCase(AimKind.Hammer, HandState.HandMaterial, false, AimAction.None)]   // 오른손이 재료를 듦
     [TestCase(AimKind.Hammer, HandState.Hammer, false, AimAction.None)]
     [TestCase(AimKind.None, HandState.Empty, false, AimAction.None)]
+    [TestCase(AimKind.Assistant, HandState.Empty, false, AimAction.Interact)]
+    [TestCase(AimKind.Assistant, HandState.Tongs, false, AimAction.None)]
+    [TestCase(AimKind.Assistant, HandState.Hammer, false, AimAction.None)]
     public void Decide(AimKind aimed, HandState hands, bool hot, AimAction expected) => Assert.AreEqual(expected, AimRules.Decide(aimed, hands, hot));
 
     [Test]

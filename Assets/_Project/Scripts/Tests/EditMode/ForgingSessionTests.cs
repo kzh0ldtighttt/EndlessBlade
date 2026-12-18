@@ -104,7 +104,8 @@ public class ForgingSessionTests
         Assert.AreEqual(1, s.Durability, "담금질을 마치면 내구도 +1");
         Assert.AreEqual(ForgeStep.ToGrind, s.Step, "담금질 뒤엔 연마대로(모루 아님)");
         Assert.AreEqual(ForgeTarget.Grind, s.Next);
-        Assert.IsTrue(s.CanComplete, "진열대에 놓아 완료도 가능");
+        Assert.IsFalse(s.CanComplete, "연마 전엔 진열대에 놓아도 완료 아님");
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Complete));
         s.Tick(1f, inFire: true);
         Assert.AreEqual(0f, s.Heat, "담금질한 칼날은 더 달구지 않음");
         s.Finish();
@@ -141,15 +142,22 @@ public class ForgingSessionTests
     }
 
     [Test]
-    public void AfterQuench_BenchCompletes()
+    public void AfterQuench_BenchDoesNotComplete_UntilGround()
     {
         var s = ReadyToStrike();
         Shape(s);
         s.Lift();
         HeatUp(s);
         Assert.IsTrue(s.TryBegin(ForgeTarget.Quench)); s.BeginQuench(); s.Tick(3f); s.Finish();
-        Assert.IsTrue(s.TryBegin(ForgeTarget.Complete));
-        s.Finish();
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Complete), "담금질만 한 칼날은 놓아도 완료 아님");
+        Do(s, ForgeTarget.Grind);
+        s.SetGrind(0.5f);
+        s.Lift();
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Complete), "덜 간 칼날도 완료 아님");
+        Do(s, ForgeTarget.Grind);
+        s.SetGrind(1f);
+        s.Lift();
+        Do(s, ForgeTarget.Complete);
         Assert.AreEqual(ForgeStep.Done, s.Step);
         Assert.IsFalse(s.TryBegin(ForgeTarget.Grind), "완료한 뒤엔 연마대 없음");
     }
@@ -507,6 +515,20 @@ public class ForgingSessionTests
         for (int f = 0; f < 2; f++) for (int i = 0; i < 2000; i++) m.Apply(f, 0f, 1f, 0.01f);
         Assert.IsTrue(m.IsComplete);
         Assert.AreEqual(1f, m.Progress, 1e-5f);
+    }
+
+    [Test]
+    public void CrankSpin_Heavy_StartsSlow_AndPicksUpMomentum()
+    {
+        var c = new CrankSpin(4f, 2f, 0.3f, 0.3f);
+        c.Tick(0.02f, 0.05f);
+        float first = c.Speed;
+        Assert.AreEqual(4f * 0.05f * 0.3f - 0.3f * 0.02f, first, 1e-5f, "멈춰 있으면 묵직하게(같은 흔들기에 30%)");
+        for (int i = 0; i < 5; i++) c.Tick(0.02f, 0.05f);
+        Assert.Less(c.Speed, 2f, "아직 최고 속도 전");
+        float before = c.Speed;
+        c.Tick(0.02f, 0.05f);
+        Assert.Greater(c.Speed - before, first, "속도가 붙으면 같은 흔들기로 더 빨라짐");
     }
 
     [Test]

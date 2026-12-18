@@ -28,6 +28,8 @@ public class ArmReach : MonoBehaviour
     public bool ToAnvilFrom(Vector3 eye) => anvil.Beside(eye) && Within(motions.AnvilPosition, eye, motions.Tongs.InHand ? tongs : 0f);
     public bool ToBarrel => Within(motions.Barrel.Surface);
     public bool ToGrind => Within(motions.GrindPosition);
+    /// <summary>빈손으로 point(조수 볼 등)까지 닿는지.</summary>
+    public bool ToPoint(Vector3 point) => Within(point, 0f);
 
     /// <summary>재료가 pose에 있을 때 집게나 손이 쥐는 점.</summary>
     Vector3 At(Pose pose) => pose.position + pose.rotation * (motions.Tongs.InHand ? ore.HoldInner : hand.GripLocal(ore));

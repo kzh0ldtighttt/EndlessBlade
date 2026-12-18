@@ -21,7 +21,7 @@ public class DesktopControls : MonoBehaviour
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
     [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
 
-    bool _leaving, _locked, _inspecting;
+    bool _leaving, _locked, _inspecting, _waitRelease;   // _waitRelease: 감상 중 누른 좌·우 버튼을 뗄 때까지 연마 입력 무시
 
     void Awake()
     {
@@ -82,17 +82,24 @@ public class DesktopControls : MonoBehaviour
             inspect.Begin(work.HeldItem);
             hud.ShowInspect(true);
         }
-        else if (grinder && grinder.Active)   // 연마: 우클릭으로 크랭크를 잡고 위아래로 흔듦, A/D 칼날 좌우, W/S 앞·뒷면(닿지 않을 때), 좌클릭 누르는 동안 숫돌에 댐
+        else if (grinder && grinder.Active && (_waitRelease &= mouse.leftButton.isPressed || mouse.rightButton.isPressed)) grinder.Halt();
+        else if (grinder && grinder.Active)   // 연마: 우클릭을 누른 채 위아래로 움직여 크랭크를 돌림, A/D 칼날 좌우, W/S 앞·뒷면(닿지 않을 때), 좌클릭 누르는 동안 숫돌에 댐
             grinder.Drive(Axis(keyboard.dKey, keyboard.aKey), keyboard.wKey.wasPressedThisFrame ? 1 : keyboard.sKey.wasPressedThisFrame ? -1 : 0,
-                mouse.leftButton.isPressed, mouse.rightButton.wasPressedThisFrame, mouse.rightButton.isPressed, mouse.position.ReadValue(), mouse.delta.ReadValue().y);
+                mouse.leftButton.isPressed, mouse.rightButton.isPressed, mouse.delta.ReadValue().y);
         else if (mouse.leftButton.wasPressedThisFrame) work.Press(mouse.position.ReadValue());
     }
 
     void Inspect(Mouse mouse)
     {
-        if (!inspect.Active) { _inspecting = false; return; }
+        if (!inspect.Active) { _inspecting = false; _waitRelease = true; return; }
         if (mouse.middleButton.wasPressedThisFrame) inspect.End();
-        else inspect.Rotate(Notches(mouse));
+        else
+        {
+            inspect.Rotate(Notches(mouse));
+            var delta = mouse.delta.ReadValue();   // 감상 중 드래그는 감상 대상에만(연마·크랭크는 Halt 상태로 받지 않음)
+            if (mouse.leftButton.isPressed) inspect.Zoom(delta.y);
+            if (mouse.rightButton.isPressed) inspect.Pan(delta);
+        }
         hud.ShowInspect(!inspect.Closing);
     }
 

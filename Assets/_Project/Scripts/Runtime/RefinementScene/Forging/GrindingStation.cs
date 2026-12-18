@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>3차 작업 연마대(씬 연결): 크랭크·숫돌 회전, 집게에 물린 칼날의 위치·면, 접촉 불똥·소리, 오른손 크랭크 파지.
 /// 회전은 Core/CrankSpin, 위치별 연마량은 GrindGloss(Core/GrindMap), 진행은 ForgingController(세션)가 맡는다.
-/// 입력 장치를 모르고, PC는 DesktopControls가 Drive로 넘긴다: 크랭크를 잡고(grab) 흔들면(shake) 숫돌이 돌고, slide로 칼날을 좌우로 옮기고,
+/// 입력 장치를 모르고, PC는 DesktopControls가 Drive로 넘긴다: 누른 채(holding) 위아래로 흔들면(shake) 오른손이 쥔 크랭크가 돌아 숫돌이 돌고(무겁게 시작해 속도가 붙을수록 잘 돎), slide로 칼날을 좌우로 옮기고,
 /// roll로 앞·뒷면을 돌리며(닿아 있지 않을 때만), press 동안 대기 높이에서 접촉 높이로 내려 숫돌에 댄다. 닿은 면의 숫돌 폭 띠만 갈리고,
 /// 전체 연마율은 최고 속도로 덜 갈린 곳에 닿는 동안 초당 ratePerSecond씩(속도 비율만큼) 오른다. 연마 완료(Ground) 뒤에는 대지 않는다.
 /// 칼날 길이 방향 = contact.forward(칼끝 쪽, 플레이어 오른쪽). 칼날이 오른쪽으로 가면 닿는 곳은 밑동 쪽으로 옮겨 간다.</summary>
@@ -17,8 +17,6 @@ public class GrindingStation : MonoBehaviour
     [Tooltip("크랭크 회전 피벗(숫돌 축 끝, 회전축 = 로컬 axle)")]
     [SerializeField] Transform crank;
     [SerializeField] Vector3 axle = Vector3.right;
-    [Tooltip("크랭크 손잡이 판정(우클릭으로 잡음)")]
-    [SerializeField] Collider crankGrip;
     [Tooltip("숫돌 꼭대기 접촉점. forward = 칼날 길이 방향(칼끝 쪽)")]
     [SerializeField] Transform contact;
     [Tooltip("닿는 동안 접촉점에서 튀길 불똥(타격 불똥과 같은 컴포넌트)")]
@@ -27,10 +25,14 @@ public class GrindingStation : MonoBehaviour
     [SerializeField, Min(0.02f)] float sparkInterval = 0.07f;
     [SerializeField] GrindGloss gloss;
     [SerializeField] GrindSound sound;
+    [Tooltip("크랭크 회전음(속도에 따라 음량·높이, 멈추면 정지). 연마음과 따로")]
+    [SerializeField] GrindSound crankSound;
 
-    [Header("오른손")]
+    [Header("손")]
     [Tooltip("크랭크 손잡이를 쥘 오른손")]
     [SerializeField] HandReach rightHand;
+    [Tooltip("집게를 쥔 왼손. 연마 중엔 칼날을 뒤집어도 손등이 하늘을 향함")]
+    [SerializeField] HandReach leftHand;
     [Tooltip("손이 쥐는 손잡이 점(크랭크 피벗 자식, 축 = 로컬 z = 숫돌 축 방향). 크랭크와 함께 돌지만 방향은 그대로라 손이 손잡이 위에서 돌지 않음")]
     [SerializeField] Transform crankHandle;
     [SerializeField, Min(0.005f)] float handleRadius = 0.018f;
@@ -40,8 +42,10 @@ public class GrindingStation : MonoBehaviour
     [SerializeField, Min(0f)] float crankGain = 4f;
     [Tooltip("최고 속도(초당 회전)")]
     [SerializeField, Min(0.1f)] float maxSpeed = 2f;
-    [Tooltip("손을 떼면 줄어드는 속도(초당 회전/초)")]
-    [SerializeField, Min(0f)] float drag = 0.35f;
+    [Tooltip("손을 떼면 줄어드는 속도(초당 회전/초). 작을수록 오래 돎")]
+    [SerializeField, Min(0f)] float drag = 0.25f;
+    [Tooltip("멈춰 있을 때 가속 배율(0~1). 작을수록 묵직하게 시작하고, 속도가 붙을수록 1배까지 잘 돎")]
+    [SerializeField, Range(0.05f, 1f)] float heavy = 0.3f;
 
     [Header("칼날")]
     [Tooltip("좌우 이동 속도(m/초)")]
@@ -66,7 +70,7 @@ public class GrindingStation : MonoBehaviour
     float _u, _face, _faceTarget, _gap, _root, _tip, _midY, _half;
     float _slide, _shake, _sparkTimer;
     int _roll;
-    bool _press, _grabbing, _active, _touching;
+    bool _press, _active, _touching;
 
     /// <summary>연마대 작업 모드이고 칼날이 숫돌 위에 있음(입력을 받음).</summary>
     public bool Active => forging.Station == station.Stand && forging.OnGrinder;
@@ -82,26 +86,29 @@ public class GrindingStation : MonoBehaviour
 
     void Awake()
     {
-        _spin = new CrankSpin(crankGain, maxSpeed, drag);
+        _spin = new CrankSpin(crankGain, maxSpeed, drag, heavy);
         _wheelRest = wheel.localRotation;
         _crankRest = crank.localRotation;
-        _handleRotation = crankHandle.rotation;
+        // 손잡이 축 = 숫돌 쪽(안쪽), 위 = 하늘: 오른손이 엄지를 안쪽에 두고 손등을 위로 쥐면 손목은 늘 플레이어 쪽(손잡이 너머로 뒤집히지 않음).
+        // 손잡이는 크랭크와 같이 돌지 않고 이 회전을 유지하므로 한 바퀴 내내 손 자세가 같다.
+        var axleWorld = crank.parent.TransformDirection(axle).normalized;
+        var inward = Vector3.Project(wheel.position - crankHandle.position, axleWorld);
+        _handleRotation = Quaternion.LookRotation(inward.sqrMagnitude > 1e-8f ? inward.normalized : -axleWorld, Vector3.up);
+        crankHandle.rotation = _handleRotation;
     }
 
     /// <summary>이번 프레임 입력. slide = 칼날 좌우(+1 오른쪽), roll = 면 돌리기(+1/-1, 누른 프레임만), press = 숫돌에 대기,
-    /// grab = 잡기 시작(누른 프레임), holding = 잡고 있음, pointer = 화면 점, shake = 이번 프레임 위아래 이동(픽셀).</summary>
-    public void Drive(float slide, int roll, bool press, bool grab, bool holding, Vector2 pointer, float shake)
+    /// crank = 크랭크를 돌리는 중(누른 채), shake = 이번 프레임 위아래 이동(픽셀).</summary>
+    public void Drive(float slide, int roll, bool press, bool crank, float shake)
     {
         _slide = slide;
         if (roll != 0) _roll = roll;
         _press = press;
-        if (grab) _grabbing = crankGrip && crankGrip.Raycast(view.ScreenPointToRay(pointer), out _, 10f);   // 누른 순간만 판정
-        _grabbing &= holding;
-        _shake = _grabbing ? shake / Mathf.Max(1, Screen.height) : 0f;
+        _shake = crank ? shake / Mathf.Max(1, Screen.height) : 0f;
     }
 
     /// <summary>입력을 모두 뗀 상태로(감상 중 등 Drive를 부르지 않는 동안). 숫돌은 저절로 느려진다.</summary>
-    public void Halt() => Drive(0f, 0, false, false, false, Vector2.zero, 0f);
+    public void Halt() => Drive(0f, 0, false, false, 0f);
 
     void Update()
     {
@@ -116,6 +123,7 @@ public class GrindingStation : MonoBehaviour
         if (active) Work(Time.deltaTime);
         else SetTouching(false);
         sound.Set(_touching, _spin.Ratio);
+        if (crankSound) crankSound.Set(true, _spin.Ratio);
     }
 
     /// <summary>작업 시작: 칼날의 지금 자리에서 숫돌이 닿을 위치를 읽고(올려놓은 자세에서 튀지 않게) 오른손으로 크랭크 손잡이를 쥔다.</summary>
@@ -126,6 +134,7 @@ public class GrindingStation : MonoBehaviour
         _face = _faceTarget = DownFace == 1 ? 180f : 0f;
         _gap = hoverGap;
         Halt();
+        rightHand.KeepBackUp = leftHand.KeepBackUp = true;
         var eye = view.transform;
         var body = Quaternion.Inverse(Quaternion.Euler(0f, eye.eulerAngles.y, 0f));
         StartCoroutine(rightHand.Grab(crankHandle, handleRadius, new Pose(body * (crankHandle.position - eye.position), body * crankHandle.rotation)));
@@ -134,6 +143,7 @@ public class GrindingStation : MonoBehaviour
     void End()
     {
         Halt();
+        rightHand.KeepBackUp = leftHand.KeepBackUp = false;
         StartCoroutine(rightHand.Release());
     }
 

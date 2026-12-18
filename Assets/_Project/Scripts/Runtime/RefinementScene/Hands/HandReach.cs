@@ -55,6 +55,27 @@ public class HandReach : MonoBehaviour
     float _radius;
     Pose _from;
     float _blend = 1f, _bend, _bendFrom;   // 손목 꺾임 정도(0 = 편 손목)
+    float _backUp;   // 손등 하늘 맞춤 정도(0~1)
+
+    /// <summary>쥔 채 손등을 하늘 쪽으로 유지: 손잡이 축을 중심으로만 돌려 맞춰, 도구가 굴러도 손은 구르지 않는다(연마 중 집게·크랭크).</summary>
+    public bool KeepBackUp { get; set; }
+    Transform _pinch;   // 엄지·검지로 집은 점(조수 볼). 있으면 손이 이 점을 따라간다
+    Quaternion _pinchRotation;
+    /// <summary>엄지·검지 사이 점(월드).</summary>
+    public Vector3 PinchPoint => transform.TransformPoint(fingers.PinchLocal);
+
+    /// <summary>빈손으로 point까지 뻗어 엄지·검지로 집는다. 손가락은 fingerDir, 손등은 backDir 쪽. 이후 point를 따라가고 Release로 놓는다.</summary>
+    public IEnumerator Pinch(Transform point, Vector3 fingerDir, Vector3 backDir, float radius = 0.006f)
+    {
+        _pinch = point;
+        _anchor = null; _jaw = null; _hammer = null;
+        _holdingOre = _approach = false;
+        _pinchRotation = Quaternion.LookRotation(fingerDir, backDir) * Quaternion.Inverse(Quaternion.LookRotation(fingers.FingerLocal, fingers.BackLocal));
+        fingers.Ready();
+        yield return Blend(Mode.Held);
+        fingers.Pinch(point.position, _pinchRotation * fingers.ThumbLocal, radius);
+        while (fingers.Moving) yield return null;
+    }
     WristJoint _wrist;
 
     void Start() => _wrist = new WristJoint(transform, -fingers.FingerLocal);   // GloveFingers.Awake 뒤
@@ -139,6 +160,7 @@ public class HandReach : MonoBehaviour
         while (fingers.Moving) yield return null;
         yield return Blend(Mode.Idle);
         _holdingOre = false;
+        _pinch = null;
     }
 
     IEnumerator Blend(Mode mode)
@@ -166,6 +188,7 @@ public class HandReach : MonoBehaviour
             to = new Pose(position, Quaternion.Slerp(_from.rotation, to.rotation, s));
         }
         transform.SetPositionAndRotation(to.position, to.rotation);
+        _backUp = Mathf.MoveTowards(_backUp, KeepBackUp && _mode == Mode.Held ? 1f : 0f, Time.deltaTime / reachSeconds);
         _bend = Mathf.SmoothStep(_bendFrom, _mode == Mode.Held && _anchor == anchor ? 1f : 0f, _blend);
         _wrist.Aim(Elbow, maxWristBend, _bend);
         if (_jaw && _mode == Mode.Held) fingers.SetGap(_jaw.HandleGap);
@@ -177,10 +200,21 @@ public class HandReach : MonoBehaviour
     /// <summary>손잡이를 쥔 장갑 루트 자세(월드). 엄지 = 손잡이 축, 손목(손가락 반대쪽) = 팔꿈치 쪽.</summary>
     Pose GripPose()
     {
+        if (_pinch) return new Pose(_pinch.position - _pinchRotation * Vector3.Scale(fingers.PinchLocal, transform.lossyScale), _pinchRotation);
         var axis = (_anchor.rotation * _axis).normalized;
         var rot = _approach ? OreRotation
             : _anchor.rotation * (_hammer ? Quaternion.Slerp(_restGrip, _toolGrip, _hammer.Lift) : _toolGrip);
+        if (_backUp > 0f && !_approach) rot = Quaternion.Slerp(rot, BackUp(rot, axis), _backUp);
         return new Pose(GripPoint() + axis * (_anchor == anchor ? slide : 0f) - WristToGrip(rot), rot);
+    }
+
+    /// <summary>rot을 손잡이 축(axis) 둘레로만 돌려 손등이 하늘 쪽을 향하게 한 회전.</summary>
+    Quaternion BackUp(Quaternion rot, Vector3 axis)
+    {
+        var back = Vector3.ProjectOnPlane(rot * fingers.BackLocal, axis);
+        var up = Vector3.ProjectOnPlane(Vector3.up, axis);
+        if (back.sqrMagnitude < 1e-6f || up.sqrMagnitude < 1e-6f) return rot;
+        return Quaternion.AngleAxis(Vector3.SignedAngle(back, up, axis), axis) * rot;
     }
 
     /// <summary>같은 쪽 팔꿈치(월드). 고개를 숙여도 몸 기준으로 그대로다.</summary>

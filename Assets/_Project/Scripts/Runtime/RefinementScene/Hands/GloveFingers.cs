@@ -29,6 +29,10 @@ public class GloveFingers : MonoBehaviour
     [SerializeField, Min(0.01f)] float closeSeconds = 0.3f;
     [Tooltip("엄지 마디가 뿌리부터 차례로 늦게 움직이는 간격(전체 시간 대비)")]
     [SerializeField, Range(0f, 0.3f)] float thumbDelay = 0.2f;
+    [Tooltip("엄지·검지로 집을 때 두 손가락 사이 점: 손바닥 중심에서 손가락 쪽(x)·손바닥 쪽(y) 거리(m, 장갑 로컬)")]
+    [SerializeField] Vector2 pinchOffset = new Vector2(0.075f, 0.03f);
+    [Tooltip("엄지·검지로 집을 때 나머지 세 손가락을 접는 비율")]
+    [SerializeField, Range(0f, 1f)] float pinchFold = 0.7f;
 
     readonly FingerChain[] _chains = new FingerChain[Fingers];
     readonly float[] _spread = new float[Fingers];     // 모을 때 첫 마디를 손등 축으로 돌릴 각도(도)
@@ -43,6 +47,19 @@ public class GloveFingers : MonoBehaviour
     /// <summary>손목 → 손가락 뿌리 방향(장갑 루트 로컬, 손등·엄지 축에 수직).</summary>
     public Vector3 FingerLocal { get; private set; }
     public Vector3 BackLocal => backLocal.normalized;
+    /// <summary>엄지·검지로 집을 때 손가락 사이 점(장갑 루트 로컬, 스케일 전).</summary>
+    public Vector3 PinchLocal => PalmLocal + FingerLocal * pinchOffset.x - BackLocal * pinchOffset.y;
+
+    /// <summary>엄지와 검지로 point(월드)를 집는다(가는 막대 axis·radius에 닿을 때까지 굽힘). 나머지 세 손가락은 가볍게 접는다.</summary>
+    public void Pinch(Vector3 point, Vector3 axis, float radius)
+    {
+        _rods = new HandleRods { Point = transform.InverseTransformPoint(point), Axis = transform.InverseTransformDirection(axis.normalized), Radius = radius };
+        _readyTarget = _graspTarget = 1f;
+        _wrap[0] = _chains[0].Wrap(_rods, Thumb(thumbOppose));
+        _wrap[1] = _chains[1].Wrap(_rods, Spread(1, 1f));
+        for (int f = 2; f < Fingers; f++) _wrap[f] = Vector3.one * pinchFold;
+        Apply();
+    }
 
     void Awake()
     {

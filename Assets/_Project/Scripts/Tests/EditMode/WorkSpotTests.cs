@@ -3,13 +3,16 @@ using UnityEngine;
 
 public class WorkSpotTests
 {
-    static readonly Vector3 Center = new Vector3(0f, 0f, 0.1f), Axis = new Vector3(-0.866f, 0f, -0.5f), Stand = new Vector3(0.25f, 0f, -0.62f);
+    static readonly Vector3 Center = new Vector3(0.162f, 0.758f, 0.194f), Axis = new Vector3(-0.866f, 0f, -0.5f), Stand = new Vector3(0.25f, 0f, -0.62f);
 
     [Test]
-    public void Facing_SameSideKeepsStandAndAlignsRightAxis()
+    public void Facing_InFrontOfTopCenter_KeepsGapAndAlignsRightAxis()
     {
         var pose = WorkSpot.Facing(Center, Axis, Stand, new Vector3(0.6f, 0f, -0.9f));
-        Assert.Less(Vector3.Distance(pose.position, Stand), 1e-3f, "들어온 쪽이 기준 면이면 기준 자리");
+        var normal = new Vector3(-Axis.normalized.z, 0f, Axis.normalized.x);
+        Assert.AreEqual(0f, Vector3.Dot(pose.position - Center, Axis.normalized), 1e-3f, "긴 축 위치 = 상판 가운데");
+        Assert.AreEqual(Vector3.Dot(Stand - Center, normal), Vector3.Dot(pose.position - Center, normal), 1e-3f, "면 거리는 기준 자리와 같음");
+        Assert.AreEqual(0f, pose.position.y, 1e-5f, "발 높이");
         Assert.Greater(Mathf.Abs(Vector3.Dot(pose.rotation * Vector3.right, Axis.normalized)), 0.9999f, "좌우축 = 긴 축");
         Assert.Greater(Vector3.Dot(pose.rotation * Vector3.forward, Center - pose.position), 0f, "작업대를 바라봄");
     }
@@ -19,7 +22,7 @@ public class WorkSpotTests
     {
         var pose = WorkSpot.Facing(Center, Axis, Stand, new Vector3(-0.5f, 0f, 1.2f));
         var normal = new Vector3(-Axis.normalized.z, 0f, Axis.normalized.x);
-        Assert.AreEqual(Vector3.Dot(Stand - Center, Axis.normalized), Vector3.Dot(pose.position - Center, Axis.normalized), 1e-3f, "긴 축 위치는 같음");
+        Assert.AreEqual(0f, Vector3.Dot(pose.position - Center, Axis.normalized), 1e-3f, "긴 축 위치 = 상판 가운데");
         Assert.AreEqual(-Vector3.Dot(Stand - Center, normal), Vector3.Dot(pose.position - Center, normal), 1e-3f, "면에서 떨어진 거리는 반대쪽으로 같음");
         Assert.Greater(Mathf.Abs(Vector3.Dot(pose.rotation * Vector3.right, Axis.normalized)), 0.9999f);
         Assert.Greater(Vector3.Dot(pose.rotation * Vector3.forward, Center - pose.position), 0f);

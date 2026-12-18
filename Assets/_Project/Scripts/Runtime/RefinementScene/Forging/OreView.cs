@@ -18,10 +18,12 @@ public class OreView : MonoBehaviour
     [SerializeField] HeatGlow glow;
     [Tooltip("원석·칼날에 쓸 발광 재질(완성 칼날 재질 사본 + _EMISSIVE). 비우면 칼날 재질 그대로(가열 발광 안 보임)")]
     [SerializeField] Material heatMaterial;
-    [Tooltip("최종 냉각 동안 원석에 씌울 투명 재질(발광 재질의 Transparent 사본). 에셋이어야 빌드에 투명 변형이 포함된다")]
+    [Tooltip("칼날 형태가 완성될 때(마지막 타격) 원석에 씌울 투명 재질(발광 재질의 Transparent 사본). 에셋이어야 빌드에 투명 변형이 포함된다")]
     [SerializeField] Material fadeMaterial;
     [Tooltip("전환 시작 때 원석 밖으로 나온 칼날 부분을 원석 표면 안쪽으로 넣어 둘 간격(m). 두 표면이 이만큼 떨어져 깊이가 겹치지 않는다")]
     [SerializeField, Min(0.0005f)] float fadeGap = 0.003f;
+    [Tooltip("마지막 타격으로 형태가 완성된 뒤 원석 표면이 칼날로 바뀌는 시간(초)")]
+    [SerializeField, Min(0.05f)] float revealSeconds = 1f;
     [Tooltip("납작해진 형태(진행 1/3)의 크기(m: 폭, 두께, 길이)")]
     [SerializeField] Vector3 flatSize = new Vector3(0.17f, 0.035f, 0.2f);
     [Tooltip("길쭉해진 형태(진행 2/3)의 크기(m: 폭, 두께, 길이)")]
@@ -48,7 +50,7 @@ public class OreView : MonoBehaviour
     float[] _u;
     Matrix4x4 _toMesh;
     Bounds _shape;
-    float _floor, _shown, _from, _to, _t = 1f, _seconds, _alpha = 1f, _holdThickness;
+    float _floor, _shown, _from, _to, _t = 1f, _seconds, _alpha = 1f, _holdThickness, _reveal;
     MeshRenderer _rock;
     OreFade _fade;
     Vector3[] _revealStart, _blade;   // _blade: 완성 칼날 꼭짓점(피벗 좌표)
@@ -149,13 +151,12 @@ public class OreView : MonoBehaviour
 
     public void SetHeat(float heat) => glow.SetSurface(heat, _shown, _alpha);
 
-    /// <summary>원석 → 칼날 외형 전환(0 = 원석만, 1 = 칼날만). 형태가 완성된 뒤에만 의미가 있다.</summary>
-    public void SetFade(float progress)
+    /// <summary>원석 → 칼날 외형 전환(0 = 원석만, 1 = 칼날만). 형태가 완성된 뒤 revealSeconds 동안 진행한다.</summary>
+    void Reveal(float dt)
     {
-        if (_fade == null) return;
-        progress = Mathf.Clamp01(progress);
-        _alpha = 1f - progress;
-        _fade.Apply(progress);
+        _reveal = Mathf.Min(1f, _reveal + dt / revealSeconds);
+        _alpha = 1f - _reveal;
+        _fade.Apply(_reveal);
     }
 
     /// <summary>누른 광선이 소재에 닿았는지와 그 점(이 오브젝트 로컬). 표면을 빗나가도 터치 여유 안이면 닿은 것으로 본다.</summary>
@@ -194,6 +195,7 @@ public class OreView : MonoBehaviour
     void Update()
     {
         if (_t < 1f) Step(Time.deltaTime);
+        else if (_fade != null && _reveal < 1f) Reveal(Time.deltaTime);
     }
 
     void Step(float dt)
@@ -206,7 +208,7 @@ public class OreView : MonoBehaviour
         if (_to >= 1f) BeginFade();
     }
 
-    /// <summary>형태 완성: 칼날을 켜고 최종 냉각 동안 원석에서 칼날로 외형을 넘긴다(재질이 없으면 예전처럼 바로 교체).</summary>
+    /// <summary>형태 완성(1차 작업 끝): 칼날을 켜고 원석에서 칼날로 외형을 넘긴다(재질이 없으면 바로 교체).</summary>
     void BeginFade()
     {
         finished.gameObject.SetActive(true);

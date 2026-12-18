@@ -25,6 +25,7 @@ public class ArmReach : MonoBehaviour
     /// <summary>눈이 eye에 있을 때 모루에 닿는지(옮겨 설 자리 확인용).</summary>
     public bool ToAnvilFrom(Vector3 eye) => anvil.Beside(eye) && Within(motions.AnvilPosition, eye, motions.Tongs.InHand ? tongs : 0f);
     public bool ToBarrel => Within(motions.Barrel.Surface);
+    public bool ToGrind => Within(motions.GrindPosition);
 
     /// <summary>재료가 pose에 있을 때 집게나 손이 쥐는 점.</summary>
     Vector3 At(Pose pose) => pose.position + pose.rotation * (motions.Tongs.InHand ? ore.HoldInner : hand.GripLocal(ore));

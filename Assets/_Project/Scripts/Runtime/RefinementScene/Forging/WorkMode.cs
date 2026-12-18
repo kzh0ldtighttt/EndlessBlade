@@ -3,7 +3,8 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>작업 모드 진입·종료와 자유 이동 중 집기·내려놓기. 입력 장치를 모르며, PC의 E와 추후 모바일 입력이 같은 Enter·Leave·Handle을 부른다.
-/// 모루는 들어온 쪽 넓은 면 앞으로 짧게 옮겨 서며 좌우축을 모루의 긴 축에 맞추고(설 자리가 없으면 들어가지 않음), 다른 작업대와 종료는 선 자리 그대로다.
+/// 모루는 들어온 쪽 넓은 면의 상판 가운데 앞으로 짧게 옮겨 서며 좌우축을 모루의 긴 축에 맞추고(설 자리가 없으면 들어가지 않음), 다른 작업대와 종료는 선 자리 그대로다.
+/// 연마대는 담금질까지 마친 칼날을 들었을 때(또는 이미 올려 둔 뒤)만 쓰고, 들어가면 든 칼날을 올려 3차 작업으로 넘어간다.
 /// 작업 모드 안의 클릭은 기존 탭 판정(ForgingController.Tap)을 그 작업대에만 쓴다.
 /// 종료하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.</summary>
 public class WorkMode : MonoBehaviour
@@ -16,6 +17,8 @@ public class WorkMode : MonoBehaviour
     [SerializeField] WorkStation bench;
     [SerializeField] ArmReach reach;
     [SerializeField] WorkStation anvil;
+    [Tooltip("3차 작업 연마대")]
+    [SerializeField] WorkStation grind;
     [SerializeField] PlayerRig player;
     [Tooltip("모루 앞 설 자리와 NavMesh 사이 허용 거리(m). 더 떨어지면 설 수 없는 자리로 보고 들어가지 않음")]
     [SerializeField, Min(0.01f)] float spotTolerance = 0.1f;
@@ -45,7 +48,9 @@ public class WorkMode : MonoBehaviour
     /// <summary>조준한 대상에 지금 할 일. 손이 닿지 않으면 None(안내도 실행도 없음).</summary>
     public AimAction Decide(AimKind aimed, WorkStation station)
     {
+        if (grind && OreAt == grind && aimed == AimKind.Material) aimed = station == grind ? AimKind.Station : AimKind.None;   // 연마대에 올린 칼날은 집지 않고 3차 작업 대상
         var action = AimRules.Decide(aimed, Hands, OreHot);
+        if (grind && action == AimAction.Use && station == grind && OreAt != grind && !(forging.CanGrind && HeldItem)) return AimAction.None;   // 칼날 없이는 안내도 없음
         return Reaches(action, station) ? action : AimAction.None;
     }
 
@@ -53,7 +58,7 @@ public class WorkMode : MonoBehaviour
     {
         switch (action)
         {
-            case AimAction.Use: return station == anvil ? reach.ToAnvil : reach.ToBarrel;
+            case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind : reach.ToBarrel;
             case AimAction.PickTools: return reach.ToTools;
             case AimAction.PutDown: return reach.ToBench;
             default: return reach.ToOre;
@@ -123,6 +128,11 @@ public class WorkMode : MonoBehaviour
         {
             yield return hand.Put(motions.Rested(motions.AnvilRest));
             OreAt = anvil;
+        }
+        if (grind && station == grind && forging.CanGrind && HeldItem)
+        {
+            yield return forging.PutOnGrind(hand.Holding ? hand.Put(motions.GrindRest) : motions.OntoGrind());
+            OreAt = grind;
         }
         if (NeedsOre && OreAt == station) yield return forging.Resume();   // 두고 간 작업을 이어서
     }

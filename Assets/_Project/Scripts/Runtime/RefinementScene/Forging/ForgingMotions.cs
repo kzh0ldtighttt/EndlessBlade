@@ -13,10 +13,12 @@ public class ForgingMotions : MonoBehaviour
     [SerializeField] HandReach leftHand;
     [SerializeField] HandReach rightHand;
     [SerializeField] OreView ore;
-    [Tooltip("모루 상판 위 원석을 놓을 지점(원석 바닥 가운데, +z = 칼끝 방향)")]
+    [Tooltip("모루 상판 가운데 원석을 놓을 지점(원석 바닥 가운데, +z = 칼끝 방향. 칼끝은 플레이어 오른쪽으로 맞춤)")]
     [SerializeField] Transform anvilSpot;
     [Tooltip("칼날을 내려놓을 작업대 위 지점(칼날 피벗 위치·자세)")]
     [SerializeField] Transform benchSpot;
+    [Tooltip("연마대 위 칼날을 놓을 지점(칼날 피벗, +z = 칼끝 방향. 칼끝은 플레이어 오른쪽으로 맞춤)")]
+    [SerializeField] Transform grindSpot;
     [Tooltip("기름 담금질 통(CoalBarrel)")]
     [SerializeField] QuenchBarrel barrel;
     [Tooltip("원석을 모루·작업대에 올리는 시간(초)")]
@@ -31,6 +33,7 @@ public class ForgingMotions : MonoBehaviour
     public QuenchBarrel Barrel => barrel;
     public Vector3 AnvilPosition => anvilSpot.position;
     public Vector3 BenchPosition => benchSpot.position;
+    public Vector3 GrindPosition => grindSpot.position;
 
     /// <summary>집게·망치가 작업대에 놓였을 때 왼손·오른손이 쥐는 점.</summary>
     public Vector3 LeftRest => leftHand.RestPoint;
@@ -42,7 +45,15 @@ public class ForgingMotions : MonoBehaviour
     public Pose BenchRest => ore.IsLong ? new Pose(benchSpot.position, benchSpot.rotation) : _benchOre;
     /// <summary>든 재료를 rest에 내려놓을 자세: 덩어리는 손안에서 돌지 않게 지금 향한 쪽 그대로 눕힌다.</summary>
     public Pose Rested(Pose rest) => ore.IsLong ? rest : new Pose(rest.position, Quaternion.LookRotation(Vector3.ProjectOnPlane(ore.transform.forward, Vector3.up), Vector3.up));
-    public Pose AnvilRest => new Pose(anvilSpot.position, anvilSpot.rotation);
+    /// <summary>모루에 놓을 자세: 왼쪽(집게) = 뿌리, 오른쪽 = 칼끝.</summary>
+    public Pose AnvilRest => TipRight(anvilSpot);
+    public Pose GrindRest => TipRight(grindSpot);
+    /// <summary>놓인 재료의 칼끝이 플레이어 왼쪽을 향함(반대쪽 면에서 놓았음).</summary>
+    public bool TipLeft => Vector3.Dot(ore.transform.forward, viewer.right) < 0f;
+
+    /// <summary>spot 자리에서 칼끝(+z)이 플레이어 오른쪽을 향하게(어느 쪽에서 와도 같은 구도) spot을 수직축으로 뒤집은 자세.</summary>
+    Pose TipRight(Transform spot) =>
+        new Pose(spot.position, Vector3.Dot(spot.forward, viewer.right) < 0f ? Quaternion.AngleAxis(180f, Vector3.up) * spot.rotation : spot.rotation);
 
     /// <summary>왼손 집게, 오른손 망치를 각자 손을 뻗어 쥐고 든다.</summary>
     public IEnumerator TakeTools() => Both(Take(leftHand, () => tongs.Carry()), Take(rightHand, () => hammer.Carry()));
@@ -73,9 +84,10 @@ public class ForgingMotions : MonoBehaviour
 
     public IEnumerator OntoAnvil()
     {
-        yield return Both(tongs.Follow(ore), PoseTween.Move(ore.transform, anvilSpot.position + Vector3.up * anvilClearance, anvilSpot.rotation, placeSeconds, 0.08f,
-            clearOre: ore, floor: anvilSpot.position.y + 0.02f));
-        yield return Place(anvilSpot.position, anvilSpot.rotation, 0f);
+        var rest = AnvilRest;
+        yield return Both(tongs.Follow(ore), PoseTween.Move(ore.transform, rest.position + Vector3.up * anvilClearance, rest.rotation, placeSeconds, 0.08f,
+            clearOre: ore, floor: rest.position.y + 0.02f));
+        yield return Place(rest.position, rest.rotation, 0f);
     }
 
     public IEnumerator ReadyHammer() => hammer.Ready(ore.TopCenter);
@@ -88,9 +100,13 @@ public class ForgingMotions : MonoBehaviour
     }
 
     /// <summary>작업대 위에 재료를 내려놓고 집게를 뗀다.</summary>
-    public IEnumerator OntoBench()
+    public IEnumerator OntoBench() => PlaceAndRelease(Rested(BenchRest));
+
+    /// <summary>연마대 위에 칼날을 내려놓고 집게를 뗀다.</summary>
+    public IEnumerator OntoGrind() => PlaceAndRelease(GrindRest);
+
+    IEnumerator PlaceAndRelease(Pose rest)
     {
-        var rest = Rested(BenchRest);
         tongs.Keep();
         yield return Place(rest.position + Vector3.up * anvilClearance, rest.rotation, 0.05f);
         yield return Place(rest.position, rest.rotation, 0f);

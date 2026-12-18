@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
@@ -16,7 +17,9 @@ public static class ForgeFlowProbe
     static InputSettings.BackgroundBehavior _background;
     static Transform[] _tracked;
     static readonly StringBuilder Log = new StringBuilder();
-    static int _frame, _every;
+    static int _frame, _every, _strikes, _bonusEvery, _clickFrame = -1, _hitsBefore;
+    static float _lengthBefore;
+    static bool _holdHeat;
 
     public static void BeginInput()
     {
@@ -108,6 +111,57 @@ public static class ForgeFlowProbe
     {
         if (!EditorApplication.isPlaying) { Stop(); return; }
         if (_frame++ % _every == 0) Log.AppendLine(Line());
+    }
+
+    /// <summary>모루 작업 모드에서 칠 수 있을 때마다 한 번 클릭해 형태가 완성될 때까지 친다. bonusEvery번째 타격은 표시를 눌러 보너스(0 = 없음),
+    /// 나머지는 소재 밖을 눌러 일반 타격. holdHeat면 열을 1로 유지(식는 대기 생략). 타격마다 타수·길이 변화를 기록에 남긴다(Dump).</summary>
+    public static void StrikeAll(int bonusEvery, bool holdHeat)
+    {
+        _strikes = 0; _bonusEvery = bonusEvery; _holdHeat = holdHeat; _clickFrame = -1;
+        EditorApplication.update -= StrikeTick;
+        EditorApplication.update += StrikeTick;
+    }
+
+    static object Session(out System.Type type)
+    {
+        var session = typeof(ForgingController).GetField("_session", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(Object.FindAnyObjectByType<ForgingController>());
+        type = session.GetType();
+        return session;
+    }
+
+    static void StrikeTick()
+    {
+        if (!EditorApplication.isPlaying) { EditorApplication.update -= StrikeTick; return; }
+        var session = Session(out var type);
+        int hits = (int)type.GetProperty("Hits").GetValue(session);
+        if (_holdHeat && (ForgeStep)type.GetProperty("Step").GetValue(session) == ForgeStep.Strike) type.GetProperty("Heat").SetValue(session, 1f);
+        var work = Object.FindAnyObjectByType<WorkMode>();
+        var ore = Object.FindAnyObjectByType<OreView>();
+        if (_clickFrame >= 0 && Time.frameCount < _clickFrame + 3) return;   // 클릭이 처리돼 동작이 시작될 때까지
+        if (work.Busy || ore.IsMorphing) return;
+        if (_clickFrame >= 0)
+        {
+            _clickFrame = -1;
+            if (hits != _hitsBefore)
+                Log.Append("strike ").Append(++_strikes).Append(_strikes % Mathf.Max(1, _bonusEvery) == 0 && _bonusEvery > 0 ? " bonus" : " normal")
+                   .Append(" hits ").Append(_hitsBefore).Append("->").Append(hits).Append(" L ").Append(_lengthBefore.ToString("F4")).Append("->").Append(ore.Length.ToString("F4"))
+                   .Append(" dL=").Append(((ore.Length - _lengthBefore) * 1000f).ToString("F1")).Append("mm W=").Append(ore.Width.ToString("F3")).Append(" finished=").Append(ore.IsFinished).AppendLine();   // 타수가 그대로면 빠진 클릭 → 아래에서 다시 누름
+        }
+        var forging = Object.FindAnyObjectByType<ForgingController>();
+        if (forging.Step != ForgeStep.Strike)
+        {
+            Log.Append("done step=").Append(forging.Step).Append(" hits=").Append(hits).Append('/').Append(type.GetProperty("TargetHits").GetValue(session)).AppendLine();
+            EditorApplication.update -= StrikeTick;
+            return;
+        }
+        var guide = Object.FindAnyObjectByType<StrikeGuide>();
+        var marker = (Transform)typeof(StrikeGuide).GetField("marker", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(guide);
+        bool bonus = _bonusEvery > 0 && (_strikes + 1) % _bonusEvery == 0;
+        if (bonus && !marker.gameObject.activeSelf) return;   // 표시가 뜰 때까지
+        _hitsBefore = hits;
+        _lengthBefore = ore.Length;
+        _clickFrame = Time.frameCount;
+        Click(bonus ? (Vector2)Camera.main.WorldToScreenPoint(marker.position) : new Vector2(8f, 8f));
     }
 
     static void Next(System.Action action)

@@ -15,18 +15,20 @@ public class WorkStation : MonoBehaviour
     [SerializeField] Transform body;
     [Tooltip("옆면으로 치는 긴 방향 범위(m, 본체 기준 최소·최대). 이 밖은 뿔·좁은 끝 쪽")]
     [SerializeField] Vector2 sideRange = new Vector2(-0.5f, 0.5f);
+    [Tooltip("넓은 면 상판의 가운데(앞에 설 자리의 긴 축 위치). 비우면 본체 위치")]
+    [SerializeField] Transform top;
 
     public string DisplayName => displayName;
     public float WorkFov => workFov;
     public Collider Touch => touch;
     public Transform Stand => transform;
 
-    /// <summary>feet 쪽 넓은 면 앞에 설 자리(좌우축 = 본체 긴 축, 긴 축 위치·면 거리 = 이 설 자리). 본체가 없으면 false.</summary>
+    /// <summary>feet 쪽 넓은 면의 상판 가운데 앞에 설 자리(좌우축 = 본체 긴 축, 면 거리 = 이 설 자리). 본체가 없으면 false.</summary>
     public bool TryFacing(Vector3 feet, out Pose pose)
     {
         pose = default;
         if (!body) return false;
-        pose = WorkSpot.Facing(body.position, body.right, transform.position, feet);
+        pose = WorkSpot.Facing(top ? top.position : body.position, body.right, transform.position, feet);
         return true;
     }
 

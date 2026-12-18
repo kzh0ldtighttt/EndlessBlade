@@ -3,8 +3,8 @@ using UnityEngine;
 
 /// <summary>원석 형태 키 4개(원석 → 납작 → 길쭉 → 칼날)를 만들고 진행도(0~1)로 보간한다.
 /// 좌표는 원석 피벗 기준(+z = 칼끝, +y = 위, x = 폭). 바닥면은 항상 칼날 바닥(floor) 높이에 맞춘다.
-/// 단조 순서(ForgeTiming): ① 초반 — 전체가 납작해짐 ② 중반 — 끝부분이 좁아져 칼끝이 잡힘(단면은 계속 조금씩 얇아짐)
-/// ③ 후반 — 칼끝 쪽부터 몸통 쪽으로 날 단면이 잡힘. 길이(z)는 단계와 따로 타격마다 늘고(후반에 조금 빨라짐), 단면(x·y)과 길이의 진행을 따로 둔다.
+/// 단조 순서(ForgeTiming): ① 초반 — 전체가 조금씩 납작·길어짐(덩어리감 유지) ② 중반 — 끝부분만 좁아져 칼끝이 잡힘(길이는 그대로)
+/// ③ 후반 — 칼끝을 유지한 채 타격마다 같은 길이만큼 목표 길이로 늘고, 칼끝 쪽부터 몸통 쪽으로 날 단면이 잡힘. 단면(x·y)과 길이(z)의 진행을 따로 둔다.
 /// 키 사이는 선형으로 이어 키 경계에서 변화가 멈췄다가 몰리지 않게 한다.
 public static class OreShapes
 {
@@ -72,9 +72,9 @@ public static class OreShapes
     {
         progress = Mathf.Clamp01(progress);
         float last = KeyCount - 1;
-        float rough = timing.roughStage * EaseOut(progress / Mathf.Max(1e-4f, timing.tipEnd));   // 단면: 첫 타격부터 보이고 칼끝을 잡는 동안에도 조금씩 얇아짐
+        float rough = timing.roughStage * Phase(progress, 0f, timing.roughEnd);
         float tip = Phase(progress, timing.roughEnd, timing.tipEnd), body = Phase(progress, timing.tipEnd, 1f);
-        float sz = LengthStage(keys, Mathf.Lerp(progress, progress * progress, timing.lengthCurve));   // 길이: 타격마다 실제 길이가 고르게(후반에 조금 더) 늚
+        float sz = LengthStage(keys, Mathf.Lerp(StageLength(keys, rough), KeyLength(keys[KeyCount - 1]), body));   // 길이: 후반 타격마다 같은 길이만큼 늚(칼끝 잡는 동안은 그대로)
         for (int i = 0; i < into.Length; i++)
         {
             float u = lengthU[i];
@@ -101,7 +101,6 @@ public static class OreShapes
 
     static float Phase(float p, float from, float to) => Mathf.Clamp01((p - from) / Mathf.Max(1e-4f, to - from));
     static float Smooth(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
-    static float EaseOut(float t) { t = Mathf.Clamp01(t); return 1f - (1f - t) * (1f - t); }
 
     /// <summary>키 단계 s 사이를 직선으로 이은 i번 꼭짓점(키 경계에서 속도가 0이 되지 않음).</summary>
     static Vector3 Linear(Vector3[][] keys, int i, float s)
@@ -110,10 +109,10 @@ public static class OreShapes
         return Vector3.LerpUnclamped(keys[k][i], keys[k + 1][i], s - k);
     }
 
-    /// <summary>원석 길이에서 칼날 길이까지 fraction(0~1)만큼 늘어난 길이가 되는 키 단계(키 사이 길이는 선형으로 봄).</summary>
-    static float LengthStage(Vector3[][] keys, float fraction)
+    /// <summary>길이가 target이 되는 키 단계(키 사이 길이는 선형으로 봄, 키 길이는 단계마다 늘어남).</summary>
+    static float LengthStage(Vector3[][] keys, float target)
     {
-        float first = KeyLength(keys[0]), target = Mathf.Lerp(first, KeyLength(keys[KeyCount - 1]), Mathf.Clamp01(fraction)), from = first;
+        float from = KeyLength(keys[0]);
         for (int k = 0; k < KeyCount - 1; k++)
         {
             float to = KeyLength(keys[k + 1]);
@@ -121,6 +120,13 @@ public static class OreShapes
             from = to;
         }
         return KeyCount - 1;
+    }
+
+    /// <summary>키 단계 s의 길이(키 사이 선형).</summary>
+    static float StageLength(Vector3[][] keys, float s)
+    {
+        int k = Mathf.Clamp((int)s, 0, KeyCount - 2);
+        return Mathf.LerpUnclamped(KeyLength(keys[k]), KeyLength(keys[k + 1]), s - k);
     }
 
     static float KeyLength(Vector3[] key)
@@ -213,7 +219,6 @@ public struct ForgeTiming
     [Tooltip("초반이 끝났을 때 형태 단계(0 원석, 1 납작, 2 길쭉, 3 칼날). 이전 구현의 같은 시점 ≈ 1")] [Range(0f, 2f)] public float roughStage;
     [Tooltip("칼끝으로 좁히는 구간의 시작(길이 비율, 1 = 끝)")] [Range(0.3f, 0.95f)] public float tipStart;
     [Tooltip("후반 날 단면이 잡히는 전선 폭(길이 비율)")] [Range(0.05f, 1f)] public float frontWidth;
-    [Tooltip("길이가 후반에 더 늘어나는 정도(0 = 타격마다 같은 길이, 1 = 갈수록 빨라짐)")] [Range(0f, 1f)] public float lengthCurve;
 
-    public static ForgeTiming Default => new ForgeTiming { roughEnd = 0.35f, tipEnd = 0.6f, roughStage = 1.05f, tipStart = 0.7f, frontWidth = 0.4f, lengthCurve = 0.4f };
+    public static ForgeTiming Default => new ForgeTiming { roughEnd = 0.35f, tipEnd = 0.6f, roughStage = 1.05f, tipStart = 0.7f, frontWidth = 0.4f };
 }

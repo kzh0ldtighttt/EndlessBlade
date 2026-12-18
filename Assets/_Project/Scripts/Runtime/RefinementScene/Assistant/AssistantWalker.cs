@@ -52,6 +52,10 @@ public class AssistantWalker : MonoBehaviour
     [SerializeField] Texture2D[] idleBack = new Texture2D[0];
     [Tooltip("뒤에서 볼 때 흰 판 층에 쓸 대기 뒷모습 실루엣(idleBack과 같은 순서, Mask/IdleRear_*)")]
     [SerializeField] Texture2D[] idleBackMask = new Texture2D[0];
+    [Tooltip("플레이어와 조수 몸 중심 사이 최소 거리(m) = 조수 몸 반폭 + 플레이어 반폭. 그림 판 두께(1cm)와 별개, 서로 통과하지 않는 범위")]
+    [SerializeField, Min(0.1f)] float blockDistance = 0.45f;
+    [Tooltip("플레이어(발 위치·좌우 회전 오브젝트)")]
+    [SerializeField] Transform player;
 
     enum Mode { Wander, Travel, Hold }
 
@@ -61,7 +65,7 @@ public class AssistantWalker : MonoBehaviour
     Mode _mode;
     int _cornerCount, _corner;
     float _speedScale = 1f;
-    bool _homing, _hasLook;
+    bool _homing, _hasLook, _faceViewer, _watchArrive;   // _faceViewer: 서 있는 동안 계속 플레이어 쪽으로 몸만 돌림
     Vector3 _look;
     AssistantSprites _sprites;
     System.Func<Vector2, bool> _clear;
@@ -84,9 +88,13 @@ public class AssistantWalker : MonoBehaviour
     public Transform Card => card;
     /// <summary>1인칭 카메라(플레이어 위치).</summary>
     public Transform Viewer => viewer;
+    public float BlockDistance => blockDistance;
 
     /// <summary>NavMesh 경로로 world까지 speedScale배 속도로 걸어가 멈춘다(도착하면 Hold, lookAt이 있으면 앞면이 그 점을 봄). 끝까지 가는 경로가 없으면 false(지금 행동 그대로).</summary>
-    public bool TravelTo(Vector3 world, float speedScale, Vector3? lookAt)
+    public bool TravelTo(Vector3 world, float speedScale, Vector3? lookAt) => TravelTo(world, speedScale, lookAt, false);
+
+    /// <summary>faceViewer = 도착한 뒤 발은 그대로 두고 몸만 돌려 계속 플레이어에게 앞면을 보임(구경).</summary>
+    public bool TravelTo(Vector3 world, float speedScale, Vector3? lookAt, bool faceViewer)
     {
         if (!NavMesh.SamplePosition(world, out var hit, 0.3f, NavMesh.AllAreas)) return false;
         if (!NavMesh.CalculatePath(Feet, hit.position, NavMesh.AllAreas, _path) || _path.status != NavMeshPathStatus.PathComplete) return false;
@@ -97,6 +105,8 @@ public class AssistantWalker : MonoBehaviour
         _hasLook = lookAt.HasValue;
         if (_hasLook) _look = lookAt.Value;
         _homing = false;
+        _faceViewer = false;
+        _watchArrive = faceViewer;
         _mode = Mode.Travel;
         BeginSegment();
         return true;
@@ -107,6 +117,7 @@ public class AssistantWalker : MonoBehaviour
     {
         _mode = Mode.Hold;
         _to = _at;
+        _faceViewer = false;
         if (faceTo.HasValue) FaceToward(faceTo.Value);
     }
 
@@ -114,6 +125,7 @@ public class AssistantWalker : MonoBehaviour
     public void Resume()
     {
         _speedScale = 1f;
+        _faceViewer = false;
         if (Inside(_at) || !TravelTo(transform.position, 1f, null)) { _mode = Mode.Wander; _to = _at; _schedule.Rest(); return; }
         _homing = true;
     }
@@ -138,8 +150,9 @@ public class AssistantWalker : MonoBehaviour
             if (++_corner < _cornerCount) BeginSegment();
             else Arrive();
         }
+        if (_mode == Mode.Hold && _faceViewer) FaceToward(viewer.position);   // 구경 중: 제자리에서 몸만 플레이어 쪽으로(turnSpeed로 부드럽게)
         var before = _at;
-        _at = Vector2.MoveTowards(_at, _to, CurrentSpeed * dt);
+        _at = Unblocked(Vector2.MoveTowards(_at, _to, CurrentSpeed * dt));
         _walked += (_at - before).magnitude;
         card.SetPositionAndRotation(World(_at), Quaternion.RotateTowards(card.rotation, _facing, turnSpeed * dt));
         bool backSeen = Vector3.Dot(card.forward, viewer.position - card.position) > 0f;   // 앞면 그림 = 판 -z 쪽 → 카메라가 +z 쪽이면 뒷모습이 보임
@@ -179,7 +192,19 @@ public class AssistantWalker : MonoBehaviour
     {
         if (_homing) { _homing = false; _mode = Mode.Wander; _schedule.Rest(); return; }
         _mode = Mode.Hold;
-        if (_hasLook) FaceToward(_look);
+        _faceViewer = _watchArrive;
+        if (_faceViewer) FaceToward(viewer.position);
+        else if (_hasLook) FaceToward(_look);
+    }
+
+    /// <summary>이번 걸음이 플레이어 몸에 막히면 둘레를 따라 비켜 가고(NavMesh 위로만), 그것도 안 되면 제자리.</summary>
+    Vector2 Unblocked(Vector2 next)
+    {
+        if (!player || next == _at) return next;
+        var p = Local(player.position);
+        if (!BodyBlock.Blocks(_at, next, p, blockDistance)) return next;
+        var slid = BodyBlock.Slide(_at, next, p, blockDistance);
+        return slid != _at && _clear(slid) ? slid : _at;
     }
 
     /// <summary>앞면이 point를 보게 판을 돌린다(서 있을 때).</summary>

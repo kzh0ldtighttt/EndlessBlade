@@ -9,12 +9,16 @@ public class WorkFraming : MonoBehaviour
     [SerializeField] PlayerRig player;
     [SerializeField, Min(0.05f)] float seconds = 0.45f;
 
+    /// <summary>마지막 Enter가 자리로 옮기는 도중 조수에 막혀 취소됨(시선·화각은 그 자리에서 멈춤, 호출한 쪽이 Exit로 되돌림).</summary>
+    public bool Cancelled { get; private set; }
+
     Vector2 _freeGaze;
     float _freeFov;
 
     /// <param name="spot">옮겨 설 자리와 몸 방향(없으면 선 자리 그대로)</param>
     public IEnumerator Enter(Vector3 target, float fov, Pose? spot = null)
     {
+        Cancelled = false;
         _freeGaze = player.Gaze;
         _freeFov = view.fieldOfView;
         if (spot is Pose s)
@@ -41,7 +45,12 @@ public class WorkFraming : MonoBehaviour
         {
             t = Mathf.Min(1f, t + Time.deltaTime / seconds);
             float s = t * t * (3f - 2f * t);
-            if (feet is Vector3 to) player.transform.position = Vector3.Lerp(fromFeet, to, s);
+            if (feet is Vector3 to)
+            {
+                var next = Vector3.Lerp(fromFeet, to, s);
+                if (player.Blocked(player.transform.position, next)) { Cancelled = true; yield break; }   // 조수를 통과하지 않고 진입 취소
+                player.transform.position = next;
+            }
             player.Face(new Vector2(Mathf.LerpAngle(fromGaze.x, gaze.x, s), Mathf.Lerp(fromGaze.y, gaze.y, s)));
             view.fieldOfView = Mathf.Lerp(fromFov, fov, s);
             if (t < 1f) yield return null;

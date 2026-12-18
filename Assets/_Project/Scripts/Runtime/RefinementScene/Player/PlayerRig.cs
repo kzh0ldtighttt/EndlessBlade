@@ -26,6 +26,8 @@ public class PlayerRig : MonoBehaviour
     [SerializeField] Transform handFrame;
     [Tooltip("둘러보기 한계(도): x 좌우, y 위아래")]
     [SerializeField] Vector2 lookLimits = new Vector2(75f, 50f);
+    [Tooltip("통과하지 못하는 조수(몸 사이 거리는 AssistantWalker.BlockDistance)")]
+    [SerializeField] AssistantWalker assistant;
     [Tooltip("둘러본 시점이 작업 시점으로 돌아오는 시간(초)")]
     [SerializeField, Min(0.05f)] float lookReturnSeconds = 0.25f;
 
@@ -39,6 +41,10 @@ public class PlayerRig : MonoBehaviour
 
     /// <summary>지금 서 있는 작업 지점(걷는 중이거나 처음엔 null).</summary>
     public Transform At { get; private set; }
+
+    /// <summary>발이 from → to로 옮겨 가는 구간이 조수 몸에 막힘.</summary>
+    public bool Blocked(Vector3 from, Vector3 to) =>
+        assistant && BodyBlock.Blocks(BodyBlock.Flat(from), BodyBlock.Flat(to), BodyBlock.Flat(assistant.Feet), assistant.BlockDistance);
     public bool Walking { get; private set; }
 
     void Awake()
@@ -109,9 +115,16 @@ public class PlayerRig : MonoBehaviour
     {
         if (input == Vector2.zero) return;
         At = null;
-        var to = transform.position + transform.rotation * Vector3.ClampMagnitude(new Vector3(input.x, 0f, input.y), 1f) * (freeSpeed * Time.deltaTime);
+        var from = transform.position;
+        var to = from + transform.rotation * Vector3.ClampMagnitude(new Vector3(input.x, 0f, input.y), 1f) * (freeSpeed * Time.deltaTime);
+        if (Blocked(from, to))   // 조수 둘레를 따라 비켜 감(그것도 막히면 제자리)
+        {
+            var slid = BodyBlock.Slide(BodyBlock.Flat(from), BodyBlock.Flat(to), BodyBlock.Flat(assistant.Feet), assistant.BlockDistance);
+            to = new Vector3(slid.x, from.y, slid.y);
+        }
         if (!NavMesh.SamplePosition(to, out var hit, 0.5f, NavMesh.AllAreas)) return;
-        transform.position = new Vector3(hit.position.x, transform.position.y, hit.position.z);
+        to = new Vector3(hit.position.x, from.y, hit.position.z);
+        if (!Blocked(from, to)) transform.position = to;
     }
 
     /// <summary>point 쪽으로 시선만 부드럽게 돌린다. 다음 Focus나 드래그 전까지 그 점을 계속 바라본다.</summary>
@@ -164,7 +177,9 @@ public class PlayerRig : MonoBehaviour
         {
             t = Mathf.Min(1f, t + Time.deltaTime / seconds);
             float s = t * t * (3f - 2f * t);
-            transform.position = Along(n, s * total);
+            var next = Along(n, s * total);
+            if (Blocked(transform.position, next)) break;   // 조수가 길을 막으면 그 자리에 멈춤
+            transform.position = next;
             if (_turnWhileWalking)
             {
                 _yaw = Mathf.LerpAngle(startYaw, goalYaw, s);
@@ -173,7 +188,7 @@ public class PlayerRig : MonoBehaviour
             }
             if (t < 1f) yield return null;
         }
-        At = stand;
+        At = transform.position == goal ? stand : null;
         Walking = false;
     }
 

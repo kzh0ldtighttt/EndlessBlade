@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## 0.38.0 — 2026-12-18
+
+### 추가
+- 광석 3종(구리 Ore·은 OreSilver·금 OreGold, Forging/OreSet): 광석마다 ForgingSession 따로 저장, 작업 도중 내려놓고 다른 광석 시작 가능. 보관대(Environment/Props/StorageBench + Forging/Stands/StorageStand "[E] 보관대에 놓기", StoreSlot0~2), 진열대 칸 3개(DisplaySlot0~2). 은·금은 광맥 ORM 금속감(HeatGlow.oreMetalMap).
+- 담금질 회차: 재가열 → 모루 준비 타격 10타 → 담금질, 최대 3회(ForgingSession.TemperHits·QuenchReady·TemperLevel). 10타 뒤 11번째 입력은 망치가 움직이기 전에 차단, 타격음은 1타 일반음 → 10타 맑은 음으로 섞임(StrikeFeedback clarity, 별도 차임 삭제). 담금질 중엔 보너스·보너스 표식 없음.
+- 담금질 연출: QuenchHiss.wav(첫 접촉 1회), OilSurface 메시 물결(OilSurfaceWave + Core/OilRipples: 접촉점 → 담그는 동안 수면 교차점 → 빠질 때), 수면 교차점의 연기(QuenchSteam)·기포(QuenchBubbles) = 이번 담금질 냉각 진행도만큼 감소(QuenchFx, CoalBarrel).
+- 감상: W/S 조명 1~5단계(0.8~4.0, InspectRig/InspectLamp, 대상 레이어만), 좌측 상단 "담금질 n/3 · 연마 n%"(InspectStats), 우측 하단 "[W/S] 조명 조절" + 종료 안내.
+- 테스트 모드(TongsTestKeys, 기본 OFF, ` 키 전환 + 가운데 "테스트 모드 ON/OFF"): 집게가 재료를 물고 있을 때만 1 = 처음 광석, 2 = 1차 완성 칼날, 3 = 담금질 +1(0→3 순환), 4 = 연마 +50%p(100 뒤 0). 감상 중엔 복제본도 갱신.
+- 조수 보이스(AssistantVoice, 조수 위치 3D, Audio/Sfx/Assistant/): 최대 당김 Ow/Oof 중 하나, 놓을 때 Hey(겹치지 않게 이어서), 들킨 메롱 뒤 놀람 Uh-oh, 구경 중 목표 전에 나가면 Are you done working?, 모루 구경 중 1차 완성 Did you finish making it?, 최종 완료 근처면 Ooh nice work, 대기 중 콧노래 2소절 중 하나(원본을 1.74초 쉼에서 분할). 완료 대사는 실제 가공 이벤트만(ForgingController.Shaped·Completed).
+- 조수: 뒷모습 대기 2프레임(IdleRear_1·2 + Mask, walk_frames.py rear-idle), 구경 도착 후 플레이어에게 정면·제자리에서 몸만 돌림, 플레이어와 서로 통과 안 함(Core/BodyBlock, 몸 중심 0.45m, 이동 구간 검사·둘레로 비켜 감, 작업대 진입 중 막히면 취소).
+- 조수 표정: 대기 = 기본 얼굴·웃음만, 꼬집기 후 화남 3~5초, 들킨 메롱 후 놀람 3~5초 → 등 돌려 도망(AssistantFace.OverrideFor).
+
+### 변경
+- 재료 색: 원석 → 칼날(bladeTint) → 담금질 1회 quenchColor → 3회 temperColor 보간(회차 사이 기름 속에서 점차). 색만 바꾸고 연마 광택은 그대로. 실제 담금질과 테스트 3번이 같은 값.
+- 작업 시점: 우클릭 드래그 중에만 둘러보기, 놓으면 각도 유지, 작업 입력이 오면 작업 구도로 복귀 뒤 한 번 실행(누른 광선 보관), 연마 동작 중 고정.
+- 집게만 들어도 덩어리 운반 구도 = 망치 든 오른손의 반전(HandReach.HammerCarryPose, TongsRig.hammer).
+- 볼 꼬집기: 최초 접근 경로로 복원 + 손바닥·손목을 수평 15° 바깥으로(palmOutward), 닿는 거리 = 오른쪽 어깨 → 볼 끝 0.65m(안내·E 같은 판정). 꼬집기 그림 NPOT None(152×100이 128×128로 읽혀 얼굴이 내려가던 원인).
+- 조수 걷기 0.65m/s, 연마 입력: 좌드래그 크랭크·S 대기·W 뒤집기.
+
+### 확인
+- 컴파일 오류 0. EditMode는 중간(63/63)까지만 실행, 이후 추가 테스트(BodyBlock·테스트 단축키·GrindMap.Fill)는 미실행. 플레이 검증은 사용자.
+
 ## 0.37.0 — 2026-12-18
 
 ### 추가
@@ -360,208 +382,4 @@
 - 플레이 중 SwordSpot 검 숨김(에디터 값 조정용 배치, 조립 코드·Customize 진입 경로는 그대로)
 - ForgingSession·OreShapes EditMode 테스트 6개
 
-
-## 0.17.3 — 2026-12-14
-
-### 수정
-- RefinementScene 화로·석탄 조명(LightFlicker)이 너무 빠르게 깜빡이던 문제: 흔들림 속도를 1/4로 낮춤. 인스펙터에서 **밝기(가장 밝을 때)·가장 어두울 때 배율·주기(초)**를 조절 가능, 플레이 중 바꿔도 바로 반영(주기를 바꿔도 밝기가 튀지 않음). 기존 speed 값은 period로 바뀜(ForgeFire 밝기 5, CoalGlow 1.5, 주기 0.67초)
-- RefinementScene 효과음(화로·석탄 불 소리) 볼륨을 Environment/Fx의 SfxVolume 슬라이더(0~1) 하나로 조절 가능. 각 AudioSource Volume에 곱해 소리끼리 비율 유지, 플레이 중 바로 반영(SfxVolume, Scripts/Runtime/RefinementScene/Fx)
-
-## 0.17.2 — 2026-12-14
-
-### 변경
-- RefinementScene 모루 교체: 뿔·좁은 허리·넓은 받침이 있는 대장간 모루(VARCO, 기존 소품과 같은 화풍·색감, 받침 블록 포함). 뿔이 화면 왼쪽으로 보이게 회전 Y 150, 검은 칼날이 상판에 닿고 가드·손잡이는 모루 밖으로 나가게 배치
-- 타이틀에서 누르면 RefinementScene으로 바로 넘어감(임시). 커스터마이즈를 거치지 않으므로 기본 파츠(BladeA·GuardA·HandleA) 검이 놓임
-
-### 수정
-- 재련 씬에서 검(Sword)을 옮긴 값이 플레이에서 무시되던 문제: 길이·손잡이 보정을 자식 Parts에만 하도록 LoadoutSword 변경. 검 메쉬를 클릭하면 파츠 대신 Sword가 선택됨([SelectionBase])
-- 씬에 저장된 검 미리보기가 실제 조립 결과와 달라 플레이에서 검이 모루에 박히던 문제(미리보기를 같은 코드로 다시 조립)
-
-## 0.17.1 — 2026-12-14
-
-### 수정
-- RefinementScene 아치 벽(ArchWall_0~2) 모델 교체: 아치 안에 구멍이 뚫려 뒤가 비치던 모델을 VARCO에서 새로 만든 구멍 없는 모델로 바꿈(같은 파일 이름이라 GUID 유지). 새 모델은 앞면 방향이 달라 회전 Y 180 → 90, 높이는 2.67m → 3.42m로 조금 높아짐
-
-## 0.17.0 — 2026-12-11
-
-### 추가
-- RefinementScene 불·빛 효과: 화로 불꽃·불티, 석탄 통 불꽃 이펙트, 화로·석탄 조명이 불빛처럼 흔들림(LightFlicker, Scripts/Runtime/RefinementScene/Fx). Bloom·Vignette 볼륨(카메라 후처리는 아직 꺼 둠)
-- 이상 있던 소품 4개(아치 벽 구멍·화로·석탄 통·작업대) VARCO 재생성 시작 — 모델 교체는 다음 작업
-
-### 알려진 문제
-- 화로 불꽃 파티클이 화면에서 안 보임, 불 이펙트 추가 후 캡처 화면이 오돌토돌하게 보임(원인 미확인)
-
-## 0.16.0 — 2026-12-11
-
-### 추가
-- RefinementScene: 가공.png 구상도처럼 대장간 모루 위에 조립한 검을 눕혀 보여 줌(칼끝 왼쪽 아래·손잡이 오른쪽 위, 검 면이 위). 소품 11개(모루·화로·작업대·망치·석탄 통·깃발·늘어진 천·아치 벽·기둥·바닥 타일·사슬)를 VARCO 3D로 만들어 Art/Models/Refinement에 넣고 배치, 화로·석탄 불빛 조명
-- 커스터마이즈에서 Ok를 누르면(UI 밀려나는 연출은 그대로) RefinementScene으로 넘어옴
-
-### 변경
-- TestScene → RefinementScene 이름 변경(빌드 목록 3번째, GUID 유지), 스크립트 폴더 Runtime/TestScene → Runtime/RefinementScene, HeldSword → LoadoutSword
-
-### 삭제
-- 검 휘두르기·찌르기(SwordSwing·SwordRestPose·SwingMath)
-
-## 0.15.0 — 2026-12-11
-
-### 추가
-- 커스터마이즈 Ok 버튼: 하단 보라 버튼에 "Ok" 글자. 칼날·가드·손잡이가 모두 붙어야 눌림(그 전엔 글자가 흐림). OkButton(Scripts/Runtime/CustomizeScene/UI)
-- Ok를 누르면 조작이 잠기고, 바닥이 검에서 풀려 아래로 내려가며, 상단 UI는 위로·인벤토리 등 하단 UI는 아래로 밀려나 사라진 뒤 페이드로 TestScene 전환. CustomizeExit·SlideAway(Scripts/Runtime/CustomizeScene/Exit, 거리·시간 인스펙터), SwordPreviewView.FloorFollows
-- TestScene(빌드 목록 3번째): 커스터마이즈에서 조립한 검(보석 포함)을 같은 소켓에 다시 조립해 1인칭으로 쥠. 스와이프 = 칼날 2/3 지점이 손가락 경로를 지나며 움직임 방향으로 휘두름, 탭 = 칼날 2/3 지점이 누른 곳으로 가며 칼날 방향으로 찌르고 복귀. 기본 자세는 SwordRestPose(손잡이 화면 위치 75%·10%, 화면 기울기 30°, 회전 95°) — 인스펙터 값을 바꾸면 에디터에서 바로 반영, 씬에 기본 검 미리 배치. SwordLoadout·SwingMath(Core), HeldSword·SwordSwing·SwordRestPose(Scripts/Runtime/TestScene/Sword). 이 씬을 바로 실행하면 기본 파츠(BladeA·GuardA·HandleA)로 조립, 바닥 없음
-
-### 변경
-- 터치 효과 링: 투명도 50% 낮춤(0.55 → 0.275), 링 폭 50% 얇게(touch_ripple.png 다시 생성)
-- CustomizeScene 배경 이미지(ui_assembly_bg_hole.png)를 같은 파일 안에서 상단·중앙·하단 Sprite 3개로 나눔(Background 자식 Bg_Top/Bg_Mid/Bg_Bottom). 화면은 이전과 같음
-
-## 0.14.0 — 2026-12-11
-
-### 추가
-- 터치(클릭) 효과: 화면을 누르면(마우스 클릭·손가락마다) 그 자리에 반투명 흰 링이 0.35초 동안 작게 퍼지며 사라짐. TitleScene·CustomizeScene 모두. TouchRipple(Scripts/Runtime/Common, 크기·시간 인스펙터) + Prefabs/UI/TouchRipple.prefab(맨 위 Overlay Canvas, 링 모양·색은 자식 Ring Image) + Art/UI/Sprites/touch_ripple.png(Hovl Circle2 흰색 사본). 이미지 8개를 재사용해 누를 때마다 새로 만들지 않음
-
-## 0.13.2 — 2026-12-11
-
-### 변경
-- TitleScene 제목을 글자(Text + Outline + Shadow)에서 로고 이미지로 교체: `Endless Blade Logo`(Image, Art/UI/EndlessBladeTitleLogo.png, 비율 유지, 앵커 x 0.124~0.876 · y 0.745~0.905)
-- TitleScene: TitleAltar_ConceptCutout 프리팹 인스턴스의 자식 오브젝트 하나를 활성화
-- Hovl Studio 머티리얼 17개 저장값 갱신: 셰이더 설정(_Surface = Transparent)과 어긋나 있던 RenderType·렌더 큐·ZWrite 저장값을 Unity가 Transparent 기준(큐 3000, ZWrite 0)으로 다시 저장
-
-## 0.13.1 — 2026-12-11
-
-### 수정
-- 커서 크기 조절(CursorController.size) 삭제: 하드웨어 커서(CursorMode.Auto)는 OS가 크기를 정해 size를 바꿔도 화면 크기가 변하지 않았음. 사용자 선택으로 하드웨어 커서 유지 — 64px 원본 이미지를 그대로 사용
-
-## 0.13.0 — 2026-12-11
-
-### 추가
-- 커서 크기 인스펙터 조절: CursorController.size(16~256, 기본 64). 원본 텍스처를 그 크기로 늘리거나 줄인 사본을 커서로 씀. 플레이 중 바꿔도 즉시 반영되고 씬이 바뀌어도 유지. 원본이 64px라 더 키우면 흐려짐
-
-### 변경
-- 레트로 팔레트(TitlePalettePass)를 모든 씬에 적용: TitleScene 전용 조건 삭제 → MainCamera 태그 카메라에 적용. CustomizeScene은 UI까지 그리는 Main Camera(카메라 스택 마지막)라 UI 포함 화면 전체에 적용(사용자 선택). 볼륨(Bloom·피사계 심도)은 씬별 유지
-- 런타임 스크립트 폴더를 씬 기준으로 정리(GUID 유지 이동, 씬·프리팹 연결 끊김 0): Runtime/TitleScene, Runtime/CustomizeScene/{Parts,Preview,Stage,UI}, Runtime/Common(두 씬 공용: CursorController·ScreenFader), Core(인스펙터 없는 순수 코드·데이터 정의 — PartInventory·PartSlide·PartVisuals·OrbitState·PreviewMath 추가)
-
-## 0.12.0 — 2026-12-11
-
-### 추가
-- 타이틀 BGM: TitleScene `Title BGM`(AudioSource, Audio/Bgm/Title.wav 반복·자동 재생, 볼륨 0.8). Title.wav 불러오기를 Streaming(Vorbis 0.7)으로 바꿈(82초 스테레오를 메모리에 통째로 풀지 않음)
-- 터치 시작: 화면 아무 곳이나 누르면(터치·마우스) clang_1 효과음 → 0.3초 뒤 0.7초 동안 화면이 검게 어두워지며 BGM이 줄어듦 → CustomizeScene 로드 → 0.5초 동안 밝아짐. TitleStart(Scripts/Runtime/Title, 시간 값 인스펙터), ScreenFader(Scripts/Runtime/UI, Prefabs/UI/ScreenFader.prefab — 전환 중 씬이 바뀌어도 유지, 끝나면 스스로 삭제)
-
-### 변경
-- 커서를 모든 씬에서 사용: CursorController를 프리팹(Prefabs/UI/CursorController.prefab)으로 만들어 TitleScene·CustomizeScene에 배치. 처음 생긴 하나만 씬이 바뀌어도 유지(DontDestroyOnLoad), 뒤에 생긴 것은 스스로 삭제
-- SampleScene → CustomizeScene 이름 변경(GUID 유지). 빌드 목록 = TitleScene(0), CustomizeScene(1). 에디터 설정 메뉴 7개 파일의 씬 경로 갱신
-
-## 0.11.0 — 2026-12-11
-
-### 추가
-- TitleScene 검이 제단 위에 뜬 채로 위아래로만 천천히 움직임: `Title Sword/Sword Hover`(빈 오브젝트, legacy Animation) + TitleSwordHoverLoop.anim(4초 반복, y 0~+0.08). 칼끝이 제단에 박히지 않게 아래로는 내려가지 않음. `Title Sword`·`TitleSword_Full` Transform은 클립이 건드리지 않음
-- 하단 "Touch To Start" 문구: 프리팹 Prefabs/UI/TouchToStart.prefab(Title Canvas 아래, 앵커 y 0.07~0.12, CormorantGaramond 자동 축소 24~56) + TitleTouchBlinkLoop.anim(2.8초 주기, CanvasGroup 투명도 1↔0.25). 터치 시 동작은 아직 없음
-- Left/Right Lantern Light 밝기가 느리게 오르내림: LightPulse(Scripts/Runtime/Title) — 인스펙터 Intensity를 최대로 minScale(0.55)배까지, 주기 왼쪽 3.0초·오른쪽 3.7초(phase 0.4)로 어긋나게. 플레이 중에만 동작
-
-### 변경
-- 타이틀 글자 강조: Endless Blade(흰 글자)에 얇은 검은 Outline(2px, 알파 0.85) 추가. 기존 옅은 Shadow 유지
-- 사용자 디테일 수정 저장(TitleScene: 이전 제단 3개·Gothic Arch 2개 삭제 등)
-
-## 0.10.2 — 2026-12-11
-
-### 수정
-- TitleScene 첫 플레이 때 Orbit Comet의 금색 꼬리가 씬 위치에서 궤도 시작점으로 그어지던 현상(약 1.37 길이 직선): 혜성의 씬 위치를 궤도 클립 시작점(1.17, 2.53, -0.06)으로 맞춤
-- Orbit Comet을 빈 부모 `Orbit Comet Root`로 감쌈: 부모를 옮기면 궤도 전체가 함께 이동(혜성 좌표는 TitleOrbitFastLoop 클립이 정하므로 혜성 자체는 인스펙터로 못 옮김)
-
-## 0.10.1 — 2026-12-11
-
-### 수정
-- TitleScene에서 TitleHall_Near 등을 인스펙터로 옮겨도 플레이하면 원래 좌표로 돌아가던 문제: `Title Motion`의 TitleAtmosphereLoop 애니메이션 클립이 값이 변하지 않는 위치 커브로 7개 오브젝트(TitleHall_Near/Mid/Far, Blue Haze Upper/Lower, Amber Bounce, Warm Moving Reflection)를 고정하고 있었음 → 해당 커브 삭제. 돌 조각(Stone 1~6) 부유 움직임은 유지
-
-## 0.10.0 — 2026-12-11
-
-### 추가
-- 3D 모델 형식 제한(FBX/GLB만, USD/USDZ 금지): Claude Code PreToolUse hook(`~/.claude/hooks/block-3d-format.ps1`, `.claude/settings.local.json`)이 VARCO 다운로드 exportType·Unity 모델 가져오기·블렌더 MCP·셸 다운로드에서 비허용 형식을 차단. Unity는 UsdzImportBlocker(AssetPostprocessor)가 Assets에 들어온 .usd/.usdz를 에러 로그 후 휴지통으로 이동
-
-## 0.9.1 — 2026-12-11
-
-### 수정
-- 외부 VFX 패키지(Hovl Studio·MagicMandalaVFX·Vefects)를 Assets 루트에서 `Assets/ThirdParty/`로 이동(AssetDatabase.MoveAsset, GUID 유지 — 부착 이펙트 프리팹 참조 정상). VFX 미리보기 VfxCatalog 경로 갱신
-
-## 0.9.0 — 2026-12-10
-
-### 추가
-- 부착 위치 미리보기(반투명 모델)가 나타나고 사라질 때 페이드 인/아웃(GhostFade, PartPlacementController.ghostFadeTime 0.15초). 사라지는 동안엔 마지막 자리에 머묾
-- 부착 가능한 자리에서 놓으면 소켓 축 위로 옮겨 끼워지듯 붙음(PartSlide, slideTime 0.12초·slideDistance 0.25): 가드·손잡이는 검 로컬 -y(칼날 축)에서 밀려 올라오고, 보석은 소켓 면 바깥에서 눌려 들어감. 검이 도는 중이면 소켓을 따라가고, 효과음·부착 이펙트는 도착 순간 재생
-
-## 0.8.2 — 2026-12-10
-
-### 수정
-- 메뉴 EndlessBlade/Setup Attach FX·Rebuild Attach FX 삭제(AttachFxSetup.cs·FxTextureBaker.cs): 누르면 AttachFx 칸을 v0.4 이펙트로 덮어쓰고 씬을 저장하던 일회성 도구. v0.4 프리팹·재질·텍스처 에셋은 그대로 남음
-
-## 0.8.1 — 2026-12-10
-
-### 추가
-- 타이틀 씬(Codex 작업) 이어서 저장: 제단 모델 2종(TitleAltar_Fractured·ConceptCutout), 검 뒤 빛·금빛 반짝임·돌 발광 재질 6개, TitleScene 연출 오브젝트(Sword Backlight Air·Light Veil·Gold Air·Golden Edge Glint·Altar Rupture Glow, 이전 제단 2종 보관)
-
-## 0.8.0 — 2026-12-10
-
-### 추가
-- 블레이드 에디터 툴바에 가드 칸(+가드 저장)·핸들 칸 추가: 정의 또는 Sword/Guard·Handle 폴더 glb를 넣으면 씬 미리보기에서 즉시 교체(인벤토리·플레이 영향 없음). 정의가 없으면 같은 종류 기존 값 복사로 자동 생성(GuardB·HandleB 정의 생성)
-- 가드 저장: 보석 위치를 가드 정의에 저장(모든 칼날 공용). 블레이드 저장은 칼날의 가드·핸들 자리 저장 + 가드 저장
-
-### 변경
-- 보석 위치는 칼날별로 갖지 않음: BladeFit은 칼날 자신의 소켓만 사용(이전에 저장된 가드 항목은 무시, 다음 블레이드 저장 때 제거)
-
-## 0.7.3 — 2026-12-10
-
-### 추가
-- VARCO 칼 파츠 B 세트 생성·추가: BladeB(휘어진 칼날), GuardB(날개형 가드), HandleB(테이퍼형 핸들) → Art/Models/Sword/{Blade,Guard,Handle}
-- Data/Parts/BladeB.asset이 새 BladeB 모델을 가리키도록 수정(이전엔 타이틀 칼날)
-
-## 0.7.2 — 2026-12-10
-
-### 수정
-- VARCO 타이틀 화면용 모델(칼날·가드·핸들·폼멜·크리스탈·완성 검, 제단·아치·랜턴)을 칼 파츠 폴더에서 Art/Models/Title로 분리(Title* 이름으로 변경). 칼 파츠 폴더에는 A 세트만 남음
-
-## 0.7.1 — 2026-12-10
-
-### 수정
-- 블레이드 에디터 칸에 Art/Models/Sword/Blade의 glb 모델도 넣을 수 있게 함: 연결된 칼날 정의를 찾고, 없으면 Data/Parts에 자동 생성(크기·소켓은 기존 칼날 값 복사). 다른 폴더 모델·칼날이 아닌 정의는 거부
-- VARCO 칼 파츠를 Art/Models/Sword/{Blade,Guard,Handle,Pommel,Ornament,Reference}로 분류, B 세트·소품(Props) 추가, BladeB 정의 생성
-
-## 0.7.0 — 2026-12-10
-
-### 추가
-- 블레이드 에디터(Scene 뷰 툴바): 칼날 칸 + 불러오기 + 저장. 불러오기로 씬의 칼날을 교체하고 가드·핸들·보석 위치를 인스펙터에서 수정, 저장하면 칼날별 부착 위치(BladeFit 에셋, Data/Parts/BladeFits)로 기록
-- 플레이 조립(SwordAssembly)이 칼날의 BladeFit 부착 위치를 우선 사용(없으면 기존 소켓)
-
-## 0.6.1 — 2026-12-10
-
-### 추가
-- Scene 뷰에 "VFX" 버튼(오버레이): VFX 미리보기 창 열기, 최소화돼 있으면 복원
-
-### 수정
-- VFX 미리보기 창을 떼어 냈을 때 최소화 버튼이 비활성이던 문제(Windows)
-- VFX 미리보기 창: 목록을 오른쪽으로, 재생 가능/불가능 → 패키지로 분리
-
-## 0.6.0 — 2026-12-10
-
-### 추가
-- VFX 미리보기 창(EndlessBlade/VFX 미리보기): 네 VFX 팩의 전체 프리팹을 패키지 폴더별 목록으로 보고, 클릭 즉시 재생·다시 재생. 도킹/별도 창 가능, Play 모드 불필요
-
-## 0.5.1 — 2026-12-10
-
-### 수정
-- 장착 효과를 Hovl "Holy hit" 기반으로 재구성(AttachBurst_Metal_Hovl2 / AttachBurst_Gem_Hovl2): 짧은 섬광 → 바깥으로 튀는 길쭉한 불티, 약 0.3초, 원형 충격파 제거
-- 보석: 흰 중심 섬광 유지, 바깥 반짝임에만 보석 색(GemTintTargets로 대상 지정)
-
-## 0.5.0 — 2026-12-10
-
-### 추가
-- VFX 에셋 4종 가져오기(Hovl Magic Effects FREE, Magic Mandala VFX FREE, Vefects Free Fire / Trails URP). Hovl 머티리얼 34개 URP 변환
-- 장착 효과를 Hovl 기반으로 교체: AttachBurst_Metal_Hovl(금빛 불티), AttachBurst_Gem_Hovl(흰 불티에 보석 색). 이전 프리팹은 비교용으로 유지
-
-### 수정
-- AttachFx: 보석 효과 프리팹의 파티클이 하나뿐이면 그 파티클에 보석 색을 곱함
-
-## 0.3.0 ~ 0.4.2 — 2026-12-10 (요약, 상세는 git 이력)
-- 파츠 부착·미리보기·인벤토리 개선과 버그 수정(상세는 git 이력).
-
-## 0.1.0 ~ 0.2.3 — 2026-12-09 ~ 12-10 (요약, 상세는 git 이력)
-- 0.1.0: 첫 프로토타입(검 조립 화면) — 세로 모바일 UI, VARCO 검 파츠·효과음·커서, 파츠 데이터·부착(클릭-클릭·드래그·롱프레스), 2.5D 무대, 검 회전·줌·이동·더블 탭 초기화. 실시간 그림자 일시 제거.
-- 0.2.x: 빨간 보석·가드 뒷면 소켓, FloorGroup이 검을 따라감, 기본 기울기 30°, 보석 교체 규칙, 파츠 추적·RESET·해제 누락·보석 슬롯 구분 등 수정, 구형 Setup Sword Preview 제거.
+## 0.1.0 ~ 0.17.3 — 2026-12-09 ~ 12-14 (요약 생략, 상세는 커밋 9fb1941의 CHANGELOG.md)

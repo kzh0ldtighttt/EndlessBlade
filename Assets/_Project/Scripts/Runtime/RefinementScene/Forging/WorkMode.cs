@@ -122,6 +122,7 @@ public class WorkMode : MonoBehaviour
             if (NavMesh.Raycast(player.transform.position, grind.Stand.position, out _, NavMesh.AllAreas)) return false;
             spot = new Pose(new Vector3(grind.Stand.position.x, player.transform.position.y, grind.Stand.position.z), grind.Stand.rotation);
         }
+        if (spot is Pose p && player.Blocked(player.transform.position, p.position)) return false;   // 설 자리까지 조수가 막고 있음
         StartCoroutine(Run(EnterRun(station, spot)));
         return true;
     }
@@ -176,6 +177,13 @@ public class WorkMode : MonoBehaviour
         Working = true;
         forging.Station = station.Stand;
         yield return framing.Enter(forging.LookTarget(station.Stand), station.WorkFov, spot);
+        if (framing.Cancelled)   // 옮겨 서는 도중 조수가 막음: 작업 모드 없이 원래 시선·화각으로
+        {
+            forging.Station = null;
+            yield return framing.Exit();
+            Working = false;
+            yield break;
+        }
         if (hand.Holding && station == anvil)
         {
             yield return hand.Put(motions.Rested(motions.AnvilRest));

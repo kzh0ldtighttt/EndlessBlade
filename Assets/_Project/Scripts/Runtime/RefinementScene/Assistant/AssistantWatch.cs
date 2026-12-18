@@ -78,7 +78,7 @@ public class AssistantWatch : MonoBehaviour
                 : Floor(WatchSpot.Beside(from, center, i % 2 == 0 ? 1 : -1, besideDistance, WatchSpot.Angle(i / 2, angleStep)));
             if (!NavMesh.SamplePosition(spot, out var hit, navTolerance, NavMesh.AllAreas)) continue;
             if (WatchSpot.Blocks(Flat(hit.position), from, center, clearance)) continue;
-            if (!walker.TravelTo(hit.position, 1f, focus.position)) continue;
+            if (!walker.TravelTo(hit.position, 1f, null, true)) continue;   // 도착하면 플레이어에게 넓은 정면(플레이어가 움직이면 몸만 돌림)
             LastSpot = hit.position;
             return true;
         }

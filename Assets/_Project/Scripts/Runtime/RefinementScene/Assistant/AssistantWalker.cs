@@ -24,7 +24,7 @@ public class AssistantWalker : MonoBehaviour
     [SerializeField] Vector2 halfSize = new Vector2(0.7f, 0.7f);
     [Tooltip("한 번에 걷는 거리(m, 최소·최대)")]
     [SerializeField] Vector2 stepRange = new Vector2(0.4f, 1f);
-    [SerializeField, Min(0.05f)] float speed = 0.5f;
+    [SerializeField, Min(0.05f)] float speed = 0.65f;
     [Tooltip("걸음을 시작할 때 판이 도는 속도(도/초)")]
     [SerializeField, Min(10f)] float turnSpeed = 540f;
 

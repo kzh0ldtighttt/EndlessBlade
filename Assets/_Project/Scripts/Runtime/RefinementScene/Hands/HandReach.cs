@@ -148,6 +148,21 @@ public class HandReach : MonoBehaviour
         while (fingers.Moving) yield return null;
     }
 
+    /// <summary>망치를 들고 있을 때 이 손(장갑 루트)이 있을 자세(월드, 지금 시선 기준). 망치를 쥐지 않아도 같은 값을 계산한다(집게만 든 왼손의 반전 기준).</summary>
+    public Pose HammerCarryPose(HammerRig hammer)
+    {
+        var rig = hammer.transform;
+        var carry = hammer.CarryLocal;
+        var toCarry = carry.rotation * Quaternion.Inverse(rig.rotation);
+        var held = toCarry * anchor.rotation;
+        var position = carry.position + toCarry * (anchor.position - rig.position);
+        var axis = held * handleAxis.normalized;
+        var rot = viewer.rotation * GripRotation(axis, Vector3.ProjectOnPlane(elbow - position, axis), true);   // SetHammerGrip과 같은 쥔 회전
+        var worldAxis = viewer.rotation * axis;
+        var wristToGrip = rot * Vector3.Scale(fingers.PalmLocal + fingers.FingerLocal * fingerShift, transform.lossyScale) - rot * fingers.BackLocal * (handleRadius + palmGap);
+        return new Pose(viewer.TransformPoint(position) + worldAxis * slide - wristToGrip, rot);
+    }
+
     /// <summary>망치를 쥐는 손 회전을 미리 정한다: 든 뒤 = 드는 자세에서 손목이 팔꿈치 쪽, 작업대 = 손목이 위. 누워 있던 망치는 드는 동안 손안에서 돌아 세워지고, 든 뒤에는 고정된다.</summary>
     void SetHammerGrip(Vector3 axis)
     {
@@ -252,10 +267,12 @@ public class HandReach : MonoBehaviour
     /// <summary>같은 쪽 팔꿈치(월드). 고개를 숙여도 몸 기준으로 그대로다.</summary>
     Vector3 Elbow => viewer.position + Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) * elbow;
 
-    Quaternion GripRotation(Vector3 axis, Vector3 wrist)
+    Quaternion GripRotation(Vector3 axis, Vector3 wrist) => GripRotation(axis, wrist, _anchor == anchor);
+
+    Quaternion GripRotation(Vector3 axis, Vector3 wrist, bool tilt)
     {
         var rot = Quaternion.LookRotation(axis, wrist) * Quaternion.Inverse(Quaternion.LookRotation(fingers.ThumbLocal, -fingers.FingerLocal));
-        if (_anchor == anchor) rot = Quaternion.AngleAxis(gripTilt, Vector3.Cross(wrist, -axis)) * rot;
+        if (tilt) rot = Quaternion.AngleAxis(gripTilt, Vector3.Cross(wrist, -axis)) * rot;
         return rot;
     }
 }

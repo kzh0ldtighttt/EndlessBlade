@@ -53,6 +53,7 @@ public class OreView : MonoBehaviour
     MeshRenderer _rock;
     OreFade _fade;
     Vector3[] _blade;   // 완성 칼날 꼭짓점(피벗 좌표)
+    Material[] _rockMaterials;   // 원석 발광 재질(투명 교차 전, 되돌릴 때)
 
     public bool IsFinished { get; private set; }
     /// <summary>작업대 위 처음 자리(월드).</summary>
@@ -123,7 +124,7 @@ public class OreView : MonoBehaviour
         var rockRenderer = _rock = visual.GetComponent<MeshRenderer>();
         var oreTexture = rockRenderer.sharedMaterial ? rockRenderer.sharedMaterial.GetTexture(OreTextureId) : null;   // 광석 모델 자체 색 텍스처(UV0)
         var oreOrm = rockRenderer.sharedMaterial && rockRenderer.sharedMaterial.HasProperty(OreOrmId) ? rockRenderer.sharedMaterial.GetTexture(OreOrmId) : null;   // 광맥 금속성·거칠기(UV0)
-        rockRenderer.sharedMaterials = bladeRenderer.sharedMaterials;
+        rockRenderer.sharedMaterials = _rockMaterials = bladeRenderer.sharedMaterials;
         if (finishedPart)
         {
             PartVisuals.ApplyGloss(visual.gameObject, finishedPart);
@@ -150,10 +151,10 @@ public class OreView : MonoBehaviour
         surface.sharedMesh = _mesh;
     }
 
-    /// <summary>열량, 담금질 냉각 진행도, 마친 담금질 횟수(식은 표면 밝기 단계)를 표면에 반영한다(매 프레임).</summary>
-    public void SetSurface(float heat, float quench, int tempers = 0)
+    /// <summary>열량과 담금질 단계(마친 횟수 + 기름 속 냉각 진행도)를 표면에 반영한다(매 프레임).</summary>
+    public void SetSurface(float heat, float temperLevel)
     {
-        glow.SetFinish(quench, tempers);
+        glow.SetFinish(temperLevel);
         glow.SetSurface(heat, Mathf.Clamp01(_shown * 0.5f), _alpha);
     }
 
@@ -221,6 +222,22 @@ public class OreView : MonoBehaviour
         IsFinished = true;
         if (fadeMaterial) _fade = new OreFade(_rock, fadeMaterial);
         else _rock.enabled = false;
+    }
+
+    /// <summary>테스트 단축키: 형태를 바로 원석(false) 또는 1차 완성 칼날(true)로 바꾼다(변형·교차 연출 없음).</summary>
+    public void ResetShape(bool shaped)
+    {
+        _fade?.Dispose();
+        _fade = null;
+        _t = 1f;
+        _swap = shaped ? 1f : 0f;
+        _alpha = shaped ? 0f : 1f;
+        _rock.sharedMaterials = _rockMaterials;
+        _rock.enabled = !shaped;
+        finished.gameObject.SetActive(shaped);
+        IsFinished = shaped;
+        Apply(shaped ? 2f : 0f);
+        Bake();
     }
 
     void Apply(float progress)

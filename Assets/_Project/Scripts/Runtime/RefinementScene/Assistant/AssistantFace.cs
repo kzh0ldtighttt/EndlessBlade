@@ -7,6 +7,7 @@ public class AssistantFace : MonoBehaviour
 {
     [Tooltip("표정 판(앞면 그림 Quad의 자식)")]
     [SerializeField] MeshRenderer face;
+    [Tooltip("무작위 대기 표정. 비운 칸 = 기본 얼굴(정면 대기 그림 그대로, 표정 판 숨김)")]
     [SerializeField] Texture2D[] expressions;
     [Tooltip("정면 대기 프레임별 얼굴 가운데(그림 가운데 기준 비율, 위 +)")]
     [SerializeField] Vector2[] centers = { new Vector2(-0.0463f, 0.3455f), new Vector2(-0.0459f, 0.3488f) };
@@ -23,7 +24,10 @@ public class AssistantFace : MonoBehaviour
     int _current = -1, _frame = -2;
     Texture2D _override, _shown;
     Vector2 _overrideSize, _overrideShift;
+    float _overrideLeft;   // OverrideFor 남은 시간(0 = 풀 때까지)
 
+    /// <summary>메롱·꼬집기·화남·놀람처럼 무작위 표정 대신 정해진 그림이 걸려 있음.</summary>
+    public bool Overridden => _override;
     public Texture2D Current => _override ? _override : _current >= 0 ? expressions[_current] : null;
     /// <summary>표정 판 기본 크기(앞면 그림 크기 비율).</summary>
     public Vector2 Size => size;
@@ -35,16 +39,25 @@ public class AssistantFace : MonoBehaviour
     public void Override(Texture2D tex, Vector2 plateSize, Vector2 shift)
     {
         _override = tex;
+        _overrideLeft = 0f;
         _overrideSize = plateSize;
         _overrideShift = shift;
         SetTexture(tex);
         Place();
     }
 
+    /// <summary>tex를 기본 판 크기로 seconds초 동안 띄운 뒤 무작위 대기 표정으로 돌아간다(그동안 무작위 표정이 덮지 않음).</summary>
+    public void OverrideFor(Texture2D tex, float seconds)
+    {
+        Override(tex, size, Vector2.zero);
+        _overrideLeft = Mathf.Max(0.01f, seconds);
+    }
+
     public void ClearOverride()
     {
         if (!_override) return;
         _override = null;
+        _overrideLeft = 0f;
         SetTexture(_current >= 0 ? expressions[_current] : null);
         Place();
     }
@@ -62,7 +75,8 @@ public class AssistantFace : MonoBehaviour
 
     void Update()
     {
-        if (!_override && (_left -= Time.deltaTime) <= 0f) Next();
+        if (_override) { if (_overrideLeft > 0f && (_overrideLeft -= Time.deltaTime) <= 0f) ClearOverride(); }
+        else if ((_left -= Time.deltaTime) <= 0f) Next();
     }
 
     /// <summary>정면 대기 프레임 번호(0부터), 보이지 않으면 -1.</summary>
@@ -75,8 +89,8 @@ public class AssistantFace : MonoBehaviour
 
     void Place()
     {
-        face.enabled = _frame >= 0;
-        if (_frame < 0) return;
+        face.enabled = _frame >= 0 && Current;   // 기본 얼굴(빈 칸)은 판을 숨겨 대기 그림 얼굴 그대로
+        if (!face.enabled) return;
         var c = centers[Mathf.Min(_frame, centers.Length - 1)] + (_override ? _overrideShift : Vector2.zero);
         var s = _override ? _overrideSize : size;
         face.transform.localPosition = new Vector3(c.x, c.y, face.transform.localPosition.z);
@@ -98,5 +112,6 @@ public class AssistantFace : MonoBehaviour
         if (pick == _current) return;
         _current = pick;
         SetTexture(expressions[pick]);
+        if (!_override) Place();
     }
 }

@@ -41,6 +41,33 @@ public class GrindGloss : MonoBehaviour
         if (_map.Apply(face, from, to, amount) > 0f) _dirty = true;
     }
 
+    /// <summary>앞·뒷면 모든 칸을 같은 연마량(0~1)으로 두고 바로 다시 칠한다(테스트 단축키). 지도를 만들 수 없으면(원석) 무시.</summary>
+    public void SetLevel(float level)
+    {
+        if (_map == null && !Build()) return;
+        _map.Fill(level);
+        _dirty = false;
+        Paint();
+    }
+
+    /// <summary>연마 지도를 버리고 칼날 재질 원래 광택으로 되돌린다(테스트 단축키 1·2). 다음에 갈 때 다시 만든다.</summary>
+    public void Clear()
+    {
+        if (_map == null) return;
+        var renderer = glow.FinishedRenderer;
+        var block = new MaterialPropertyBlock();
+        renderer.GetPropertyBlock(block);
+        var own = renderer.sharedMaterial ? renderer.sharedMaterial.GetTexture(MetallicRoughness) : null;
+        block.SetTexture(MetallicRoughness, own ? own : Texture2D.whiteTexture);   // PropertyBlock은 속성 하나만 지울 수 없어 재질 값으로 덮음
+        renderer.SetPropertyBlock(block);
+        glow.SetGlossMapped(false);
+        Destroy(_texture);
+        _texture = null;
+        _map = null;
+        Width = null;
+        _dirty = false;
+    }
+
     void LateUpdate()
     {
         if (!_dirty || Time.time - _lastPaint < paintInterval) return;

@@ -33,6 +33,13 @@ public class InspectView : MonoBehaviour
     [SerializeField, Min(0.01f), FormerlySerializedAs("moveSeconds")] float fadeSeconds = 0.25f;
     [Tooltip("나타나고 사라지는 동안 씌울 투명 재질(원석·칼날 발광 재질의 Transparent 사본)")]
     [SerializeField] Material fadeMaterial;
+    [Header("감상 조명(W/S)")]
+    [Tooltip("감상 대상만 비추는 조명(rig 자식, 비추는 레이어 = 물체 전용 레이어만). 감상을 시작하면 1단계로 켜짐")]
+    [SerializeField] Light lamp;
+    [Tooltip("단계별 조명 강도(1단계 → 마지막 단계)")]
+    [SerializeField] float[] lampLevels = { 0.8f, 1.6f, 2.4f, 3.2f, 4f };
+    [Tooltip("조명 위치: 카메라 기준 오른쪽(x)·위(y)·앞(z) 거리(m)")]
+    [SerializeField] Vector3 lampOffset = new Vector3(0.25f, 0.3f, 0f);
 
     InspectCopy _copy;
     Vector3 _center, _axis, _target;
@@ -41,21 +48,29 @@ public class InspectView : MonoBehaviour
     float _spin, _spinGoal, _blend, _distance, _zoom = 1f, _zoomGoal = 1f;
     Vector2 _pan, _panGoal;   // 화면 평면 이동(m, 카메라 오른쪽·위)
     bool _closing, _post;
+    int _lamp;
+    Transform _item;
+    float _held;
 
     public bool Active => _copy != null;
     /// <summary>종료를 받아 사라지는 중.</summary>
     public bool Closing => _closing;
     public float Spin => _spinGoal;
+    /// <summary>지금 조명 단계(1부터).</summary>
+    public int LampLevel => _lamp + 1;
 
     public void Begin(Transform item)
     {
         if (Active) return;
+        _item = item;
         _copy = new InspectCopy(item, layer, fadeMaterial);
         _spin = _spinGoal = _blend = 0f;
         _zoom = _zoomGoal = 1f;
         _pan = _panGoal = Vector2.zero;
         _closing = false;
-        Frame(Vector3.Dot(item.position - view.transform.position, view.transform.forward));
+        _lamp = 0;
+        if (lamp) { lamp.cullingMask = 1 << layer; lamp.enabled = lampLevels.Length > 0; SetLamp(); }
+        Frame(_held = Vector3.Dot(item.position - view.transform.position, view.transform.forward));
         Draw();
         var data = view.GetUniversalAdditionalCameraData();
         _post = data.renderPostProcessing;
@@ -86,6 +101,27 @@ public class InspectView : MonoBehaviour
     }
 
     public void End() => _closing = true;
+
+    /// <summary>W(+1)·S(-1): 조명을 한 단계 밝게·어둡게(1단계 ~ 마지막 단계).</summary>
+    public void StepLamp(int step)
+    {
+        if (!lamp || !Active || _closing || lampLevels.Length == 0) return;
+        _lamp = Mathf.Clamp(_lamp + step, 0, lampLevels.Length - 1);
+        SetLamp();
+    }
+
+    void SetLamp() { if (lampLevels.Length > 0) lamp.intensity = lampLevels[_lamp]; }
+
+    /// <summary>원본 형상이 바뀌었을 때(원석 ↔ 칼날) 복제본을 새로 만든다. 회전·확대·조명 단계는 그대로.</summary>
+    public void Refresh()
+    {
+        if (!Active || _closing) return;
+        _copy.Dispose();
+        _copy = new InspectCopy(_item, layer, fadeMaterial);
+        Frame(_held);
+        _panGoal = ClampPan(_panGoal);
+        Draw();
+    }
 
     float Depth(float zoom) => _distance / zoom;
 
@@ -139,6 +175,11 @@ public class InspectView : MonoBehaviour
         var cam = view.transform;
         var at = _target + cam.forward * (Depth(_zoom) - _distance) + cam.right * _pan.x + cam.up * _pan.y;   // 확대 = 카메라 쪽으로 당김
         _copy.Root.SetPositionAndRotation(at - rotation * _center, rotation);
+        if (lamp && lamp.enabled)
+        {
+            var from = cam.position + cam.right * lampOffset.x + cam.up * lampOffset.y + cam.forward * lampOffset.z;
+            lamp.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from, cam.up));
+        }
         _copy.Show(Mathf.SmoothStep(0f, 1f, _blend));
     }
 
@@ -146,6 +187,7 @@ public class InspectView : MonoBehaviour
     {
         _copy.Dispose();
         _copy = null;
+        if (lamp) lamp.enabled = false;
         var data = view.GetUniversalAdditionalCameraData();
         data.renderPostProcessing = _post;
         data.volumeLayerMask = _volumeMask;

@@ -156,9 +156,12 @@ public class WorkMode : MonoBehaviour
     }
 
     /// <summary>작업 모드에서 화면의 한 점을 눌러 작업한다.</summary>
-    public void Press(Vector2 screen)
+    public void Press(Vector2 screen) => Press(forging.RayAt(screen));
+
+    /// <summary>작업 모드에서 월드 광선으로 누른다.</summary>
+    public void Press(Ray ray)
     {
-        if (Working && !Busy && !forging.IsDone && !NeedsTools && !NeedsOre) forging.Tap(screen);
+        if (Working && !Busy && !forging.IsDone && !NeedsTools && !NeedsOre) forging.Tap(ray);
     }
 
     IEnumerator Run(IEnumerator steps)

@@ -12,6 +12,9 @@ public class AssistantTease : MonoBehaviour
     [Tooltip("1인칭 카메라")]
     [SerializeField] Camera view;
     [SerializeField] Texture2D tongue;
+    [Tooltip("메롱을 들킨 뒤 유지 시간이 끝나면 보일 놀란 표정과 유지 시간(초, 최소·최대 사이 무작위). 끝나면 등을 돌려 달아남")]
+    [SerializeField] Texture2D surprised;
+    [SerializeField] Vector2 surprisedSeconds = new Vector2(3f, 5f);
     [Tooltip("메롱을 할지 판정하는 간격(초, 배회 중 서 있을 때만)")]
     [SerializeField, Min(0.2f)] float checkInterval = 3f;
     [Tooltip("판정마다 메롱을 시작할 확률")]
@@ -29,7 +32,7 @@ public class AssistantTease : MonoBehaviour
     readonly System.Random _rng = new System.Random();
     TeaseTimer _timer;
     float _next;
-    bool _fleeing;
+    bool _fleeing, _startled;   // _startled: 들킨 메롱 뒤 놀란 표정 중
 
     public bool Teasing => _timer.Active;
     public bool Fleeing => _fleeing;
@@ -45,13 +48,14 @@ public class AssistantTease : MonoBehaviour
     {
         if (watch.Watching || pinch.Running)
         {
-            if (_timer.Active) { _timer.Cancel(); face.ClearOverride(); }
+            if (_timer.Active || _startled) { _timer.Cancel(); _startled = false; face.ClearOverride(); }
             _fleeing = false;
             return;
         }
         if (_timer.Active) { if (_timer.Tick(Time.deltaTime, Visible())) End(); return; }
+        if (_startled) { if (!face.Overridden) { _startled = false; RunAway(); } return; }   // 놀란 표정 시간은 AssistantFace가 잼
         if (_fleeing) { if (!walker.Traveling) { _fleeing = false; walker.Resume(); } return; }
-        if (!walker.Idle) { _next = checkInterval; return; }
+        if (!walker.Idle || face.Overridden) { _next = checkInterval; return; }   // 화난 얼굴 등이 떠 있는 동안은 시작 안 함
         if ((_next -= Time.deltaTime) > 0f) return;
         _next = checkInterval;
         if (Looking() || _rng.NextDouble() >= chance) return;   // 등을 보이고 있어도 쳐다보고 있으면 시작하지 않음
@@ -62,7 +66,13 @@ public class AssistantTease : MonoBehaviour
 
     void End()
     {
+        if (_timer.Seen && surprised) { face.OverrideFor(surprised, Random.Range(surprisedSeconds.x, surprisedSeconds.y)); _startled = true; return; }   // 들킴: 플레이어를 본 채 놀람
         face.ClearOverride();
+        RunAway();
+    }
+
+    void RunAway()
+    {
         _fleeing = Flee();
         if (!_fleeing) walker.Resume();
     }

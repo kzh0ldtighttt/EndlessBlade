@@ -94,6 +94,7 @@ public class ForgingSessionTests
         }
         Assert.IsTrue(s.QuenchReady);
         Assert.AreEqual(10, s.TemperHits, "보너스 없이 1타씩");
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Ore), "11번째 타격은 시작 안 됨");
         Assert.AreEqual(ForgeTarget.Quench, s.Next, "10회면 담금질 준비 완료");
     }
 
@@ -674,5 +675,34 @@ public class ForgingSessionTests
         var final = new Vector3[rock.Length];
         OreShapes.Evaluate(keys, 1f, profile.Floor, final);
         for (int i = 0; i < rock.Length; i++) Assert.Less((cur[i] - final[i]).magnitude, 1e-4f, "마지막 타격 = 칼날 형태(칼날 전환 기준과 같음)");
+    }
+
+    [Test]
+    public void TestKeys_QuenchCycles_GrindSet()
+    {
+        var s = new ForgingSession(2, 2, 2, 2, 5f, 0.3f, 1f, 3f, new System.Random(1));
+        s.TestQuench();
+        Assert.AreEqual(0, s.Durability, "원석엔 담금질 단축키 무시");
+        s.TestShaped();
+        Assert.IsTrue(s.IsShaped);
+        for (int i = 1; i <= 4; i++) { s.TestQuench(); Assert.AreEqual(i % 4, s.Durability); }
+        s.TestQuench();
+        Assert.AreEqual(1f, s.QuenchProgress, 0.001f);
+        Assert.AreEqual(1f, s.TemperLevel, 0.001f, "단축키 1회 = 실제 1회와 같은 표면 단계");
+        s.TestGrind(1f);
+        Assert.AreEqual(ForgeStep.Ground, s.Step);
+        s.TestRestart();
+        Assert.AreEqual(0, s.Hits); Assert.AreEqual(0, s.Durability); Assert.AreEqual(0f, s.Grind);
+    }
+
+    [Test]
+    public void Fill_SetsAllCellsAndProgress()
+    {
+        var map = new GrindMap(new[] { 1f, 3f, 2f, 2f });
+        map.Fill(0.5f);
+        Assert.AreEqual(0.5f, map.Progress, 1e-4f);
+        foreach (var l in map.Level) Assert.AreEqual(0.5f, l);
+        map.Fill(2f);
+        Assert.IsTrue(map.IsComplete);
     }
 }

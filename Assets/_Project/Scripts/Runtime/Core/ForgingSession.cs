@@ -48,7 +48,11 @@ public sealed class ForgingSession
     public float Form => FormAt(Hits);
     public float FormAt(float hits) => hits <= LengthHits ? hits / LengthHits : Math.Min(2f, 1f + (hits - LengthHits) / ShapeHits);
     /// <summary>기름 속 냉각 진행도(0~1, 담금질을 마친 뒤엔 1 유지).</summary>
-    public float QuenchProgress => Durability > 0 ? 1f : _finalTime / _finalSeconds;   // 한 번 담금질한 칼날은 다음 회차에도 담금질 표면 유지(기름 속 열색은 Heat가 맡음)
+    public float QuenchProgress => Durability > 0 ? 1f : _finalTime / _finalSeconds;
+    /// <summary>이번 담금질의 기름 속 냉각 진행도(0~1, 회차마다 처음부터).</summary>
+    /// <summary>표면에 보일 담금질 단계: 마친 횟수 + 지금 기름 속 냉각 진행도(실제 담금질과 테스트 단축키가 같은 횟수면 같은 값).</summary>
+    public float TemperLevel => Math.Min(_maxQuenches, Durability + (Step == ForgeStep.Quenching ? _finalTime / _finalSeconds : 0f));
+    public float QuenchProgressThisDip => _finalTime / _finalSeconds;   // 한 번 담금질한 칼날은 다음 회차에도 담금질 표면 유지(기름 속 열색은 Heat가 맡음)
     /// <summary>전체 연마율(0~1). 줄지 않는다.</summary>
     public float Grind { get; private set; }
     /// <summary>칼날이 연마대 숫돌 위에 있어 연마할 수 있음.</summary>
@@ -93,7 +97,7 @@ public sealed class ForgingSession
                 case ForgeStep.SelectTongs: return ForgeTarget.Tongs;
                 case ForgeStep.PickOre: return ForgeTarget.Ore;
                 case ForgeStep.ToAnvil: return ForgeTarget.Anvil;
-                case ForgeStep.Strike: return ForgeTarget.Ore;
+                case ForgeStep.Strike: return IsShaped && QuenchReady ? ForgeTarget.None : ForgeTarget.Ore;   // 준비 타격은 회차당 temperHits까지
                 case ForgeStep.ToQuench: return ForgeTarget.Quench;
                 case ForgeStep.ToGrind: return ForgeTarget.Grind;
                 case ForgeStep.Grinding: return OnGrinder ? ForgeTarget.None : ForgeTarget.Grind;   // 떠났다가 다시 연마대로
@@ -156,6 +160,41 @@ public sealed class ForgingSession
         TemperHits = 0;
         return true;
     }
+
+    /// <summary>테스트 단축키 1: 같은 광석의 처음 상태(가열·형태·담금질·연마 모두 0, 화로로 갈 차례).</summary>
+    public void TestRestart() => TestReset(0);
+
+    /// <summary>테스트 단축키 2: 1차 형태 가공을 마친 칼날(담금질·연마 0, 회차 재가열 차례).</summary>
+    public void TestShaped() => TestReset(TargetHits);
+
+    void TestReset(int hits)
+    {
+        if (Busy) return;
+        Hits = hits;
+        Heat = 0f; Durability = 0; TemperHits = 0; Grind = 0f; _finalTime = 0f;
+        _cooling = false;
+        Step = ForgeStep.ToForge;
+    }
+
+    /// <summary>테스트 단축키 3: 완성 칼날의 담금질 횟수 +1(최대 뒤엔 0으로 순환). 식은 담금질 표면으로 바로 보인다.</summary>
+    public void TestQuench()
+    {
+        if (Busy || !IsShaped) return;
+        Durability = (Durability + 1) % (_maxQuenches + 1);
+        Heat = 0f; TemperHits = 0; _cooling = false;
+        _finalTime = Durability > 0 ? _finalSeconds : 0f;
+        Step = Durability > 0 ? GrindStep : ForgeStep.ToForge;
+    }
+
+    /// <summary>테스트 단축키 4: 완성 칼날의 전체 연마율을 level(0~1)로 둔다.</summary>
+    public void TestGrind(float level)
+    {
+        if (Busy || !IsShaped) return;
+        Grind = Math.Max(0f, Math.Min(1f, level));
+        if (Durability > 0) Step = GrindStep;
+    }
+
+    ForgeStep GrindStep => Grind >= 1f ? ForgeStep.Ground : OnGrinder ? ForgeStep.Grinding : ForgeStep.ToGrind;
 
     /// <summary>연마대 위에서 계산한 전체 연마율(0~1). 줄지 않고, 1이면 연마 완료(Ground). 받았으면 true.</summary>
     public bool SetGrind(float progress)

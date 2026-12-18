@@ -28,6 +28,14 @@ public sealed class GrindMap
 
     public int Index(int face, int bin) => face * Bins + bin;
 
+    /// <summary>모든 칸(앞·뒷면)을 같은 연마량(0~1)으로 둔다(테스트 단축키).</summary>
+    public void Fill(float level)
+    {
+        level = Math.Max(0f, Math.Min(1f, level));
+        for (int i = 0; i < Level.Length; i++) Level[i] = level;
+        _done = level * _total;
+    }
+
     /// <summary>face 면의 [from, to](칼날 길이 비율 0~1) 띠에 닿아 전체 연마율을 amount만큼 올린다(덜 갈린 칸에만, 겹친 비율만큼 고르게).
     /// 닿은 칸이 다 갈렸으면 남는 양은 버린다. 실제로 오른 전체 연마율을 돌려준다.</summary>
     public float Apply(int face, float from, float to, float amount)

@@ -45,6 +45,8 @@ public class TongsRig : MonoBehaviour
     [SerializeField] Vector2 wristSide = new Vector2(0.254f, 0.355f);
     [Tooltip("오른손 장갑. 덩어리 재료를 물고 들 때 왼손을 이 손의 좌우 반전 자세(손목 높이·앞뒤·각도)에 맞춤. 비우면 oreHoldPosition 기준")]
     [SerializeField] Transform mirrorHand;
+    [Tooltip("망치. 있으면 덩어리를 들 때 망치를 들었든 안 들었든 '망치를 든 오른손'의 반전 자세를 써서 구도가 같음")]
+    [SerializeField] HammerRig hammer;
     [SerializeField, Min(0.05f)] float moveSeconds = 0.45f;
 
     Mode _mode;
@@ -134,6 +136,17 @@ public class TongsRig : MonoBehaviour
         return Blend(Mode.Follow);
     }
 
+    /// <summary>문 재료의 형상이 바뀌었을 때(테스트 단축키) 무는 점·두께를 새 형상에 맞추고, 긴 소재가 되면 들고 다니는 각도도 긴 소재용으로.</summary>
+    public void Rebite()
+    {
+        if (!_ore) return;
+        _bite = _biteFrom = _ore.BiteLocal(_ore.transform.InverseTransformDirection(transform.forward), out _thickness);
+        _gripped = -1f;
+        if (_mode != Mode.Carry) return;
+        if (_ore.IsLong) { _grasp = _graspFrom = Quaternion.Euler(-liftAim.y, 0f, 0f); _heading = Quaternion.Euler(liftAim.y, longYaw, 0f); }
+        else _graspFrom = _grasp;
+    }
+
     /// <summary>원석을 놓는다(Follow 중이면 그 자리에 그대로 둔다).</summary>
     public void Release()
     {
@@ -198,7 +211,8 @@ public class TongsRig : MonoBehaviour
     {
         if (MirrorsHand)
         {
-            var source = _mirrorReach && _mirrorReach.Resting ? _mirrorReach.RestPose : new Pose(mirrorHand.position, mirrorHand.rotation);
+            var source = hammer && _mirrorReach ? _mirrorReach.HammerCarryPose(hammer)
+                       : _mirrorReach && _mirrorReach.Resting ? _mirrorReach.RestPose : new Pose(mirrorHand.position, mirrorHand.rotation);
             var wrist = HandMirror.Mirror(source, viewer.position, Body);
             var rot = wrist.rotation * Quaternion.Inverse(_handLocal.rotation);   // 손은 손잡이에 고정돼 집게 기준 자세가 변하지 않음
             return new Pose(wrist.position - rot * _handLocal.position, rot);

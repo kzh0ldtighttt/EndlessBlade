@@ -30,6 +30,9 @@ public class AssistantPinch : MonoBehaviour
     [SerializeField, Min(0.1f)] float pullSeconds = 0.8f;
     [Tooltip("가장 늘어난 자세로 멈춰 있는 시간(초). 끝나면 손가락을 펴며 볼이 바로 돌아감")]
     [SerializeField, Min(0f)] float holdSeconds = 0.4f;
+    [Tooltip("놓은 뒤 보일 화난 표정과 유지 시간(초, 최소·최대 사이 무작위)")]
+    [SerializeField] Texture2D angry;
+    [SerializeField] Vector2 angrySeconds = new Vector2(3f, 5f);
 
     Transform _point;
     Vector3[] _tips = new Vector3[3];
@@ -65,7 +68,8 @@ public class AssistantPinch : MonoBehaviour
         yield return hand.Pinch(_point, finger.normalized, (Vector3.up * backDirection.y + right * backDirection.x).normalized);
         yield return Pull(size, shift);
         yield return new WaitForSeconds(holdSeconds);
-        face.ClearOverride();   // 손가락을 펴기 시작하는 순간(Release 첫 프레임) 볼이 탁 돌아감
+        if (angry) face.OverrideFor(angry, Random.Range(angrySeconds.x, angrySeconds.y));   // 손가락을 펴는 순간 볼이 탁 돌아가며 화난 얼굴
+        else face.ClearOverride();
         Stage = -1;
         yield return hand.Release();
         Pulled = 0f;

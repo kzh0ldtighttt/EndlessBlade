@@ -89,6 +89,9 @@ public class ForgingController : MonoBehaviour
     public float Grind => _session.Grind;
     /// <summary>연마대에서 계산한 전체 연마율을 넘긴다(100%면 연마 완료).</summary>
     public bool SetGrind(float progress) => _session.SetGrind(progress);
+    /// <summary>지금 광석의 가공 상태(테스트 단축키용).</summary>
+    public ForgingSession Session => _session;
+    public int MaxQuenches => maxQuenches;
     /// <summary>마지막 타격까지 끝나 칼날 형태가 됨(모루에서 망치가 더 필요 없음).</summary>
     public bool IsShaped => _session.IsShaped;
     /// <summary>집게로 문 재료가 화로 불 영역에 들어가 있음(이번 프레임).</summary>
@@ -129,6 +132,7 @@ public class ForgingController : MonoBehaviour
         _sessions = new ForgingSession[ores.Count];
         for (int i = 0; i < _sessions.Length; i++)
             _sessions[i] = new ForgingSession(minLengthHits, maxLengthHits, minShapeHits, maxShapeHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, rng, temperHits, maxQuenches);
+        motions.Barrel.Cooling = () => _session.QuenchProgressThisDip;   // 담금질 연기·기포 세기(이번 담금질의 냉각 진행도)
         _gesture = new PointerGesture(dragThreshold);
         _focusKey = FocusKey();
     }
@@ -140,7 +144,7 @@ public class ForgingController : MonoBehaviour
         {
             var s = _sessions[i];
             s.Tick(Time.deltaTime, i == ores.Index && inFire, ores[i].IsFinished);
-            ores[i].SetSurface(s.Heat, s.QuenchProgress, s.Durability);
+            ores[i].SetSurface(s.Heat, s.TemperLevel);
         }
         if (guide)
         {
@@ -160,11 +164,20 @@ public class ForgingController : MonoBehaviour
     }
 
     /// <summary>화면의 한 점을 탭(클릭)해 그 대상의 작업을 한다. 손이 닿지 않으면 그 작업 지점으로 걸어가기만 한다.</summary>
-    public void Tap(Vector2 screen)
+    public void Tap(Vector2 screen) => Tap(RayAt(screen));
+
+    /// <summary>화면 점을 지나는 눈에서 쏜 광선(바짝 붙으면 near 평면이 판정 상자 안이라 못 맞히므로 조준(AimSelector)처럼 눈에서 쏨).</summary>
+    public Ray RayAt(Vector2 screen)
+    {
+        var ray = view.ScreenPointToRay(screen);
+        ray.origin = view.transform.position;
+        return ray;
+    }
+
+    /// <summary>월드 광선으로 탭한다(둘러본 시점에서 누른 입력을 시점 복귀 뒤에 그대로 쓸 때).</summary>
+    public void Tap(Ray ray)
     {
         if (Busy) return;
-        var ray = view.ScreenPointToRay(screen);
-        ray.origin = view.transform.position;   // 바짝 붙으면 near 평면이 판정 상자 안이라 못 맞히므로 조준(AimSelector)처럼 눈에서 쏨
         if (CanStrike) { Strike(ray); return; }
         var action = Pick(ray, out var stand);
         if (stand == null || (Station && stand != Station)) return;
@@ -182,7 +195,7 @@ public class ForgingController : MonoBehaviour
         else if (!pinned) StartCoroutine(player.WalkTo(stand, LookTarget(stand)));
     }
 
-    bool CanStrike => _session.Next == ForgeTarget.Ore && _session.OreOnAnvil && (Station ? Station == anvilStand : TouchInput) && reach.ToAnvil;
+    bool CanStrike => _session.Next == ForgeTarget.Ore && !(_session.IsShaped && _session.QuenchReady) && _session.OreOnAnvil && (Station ? Station == anvilStand : TouchInput) && reach.ToAnvil;
 
     void Strike(Ray ray)
     {
@@ -330,11 +343,11 @@ public class ForgingController : MonoBehaviour
 
     void OnContact(float strength)
     {
-        bool tempering = _session.IsShaped, wasReady = _session.QuenchReady;
+        bool tempering = _session.IsShaped;
         if (!_session.RegisterHit(_bonus ? bonusHits : 1)) return;
-        feedback.Play(_strikePoint, strength, _bonus, ore.Shake);
+        float clarity = tempering ? (temperHits > 1 ? (_session.TemperHits - 1f) / (temperHits - 1f) : 1f) : -1f;   // 준비 타격: 1타 일반음 → 10타 가장 맑은 음
+        feedback.Play(_strikePoint, strength, _bonus, ore.Shake, clarity);
         if (!tempering) ore.MorphTo(_session.Form, _bonus ? bonusHits : 1);   // 담금질 회차 타격은 길이·형태 그대로
-        else if (!wasReady && _session.QuenchReady) feedback.Chime();          // 추가 타격을 다 채움 = 담금질 준비 완료
     }
 
     int FocusKey() => (int)_session.Step * 2 + (_session.NeedsReheat ? 1 : 0);

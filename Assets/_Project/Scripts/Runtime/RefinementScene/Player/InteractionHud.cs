@@ -21,6 +21,11 @@ public class InteractionHud : MonoBehaviour
     [SerializeField] Text cornerPrompt;
     [SerializeField] string leaveText = "[E] 작업 마치기";
     [SerializeField] string endInspectText = "[휠 클릭] 감상 종료";
+    [Tooltip("감상 중 좌측 상단 진행 수치(담금질 횟수/최대, 연마율 %)")]
+    [SerializeField] Text statsPrompt;
+    [SerializeField] string statsFormat = "담금질 {0}/{1}\n연마 {2}%";
+    [Tooltip("감상 중 종료 안내 위 줄")]
+    [SerializeField] string lampText = "[W/S] 조명 조절";
 
     AimAction _action;
     WorkStation _station;
@@ -47,11 +52,31 @@ public class InteractionHud : MonoBehaviour
         Corner(canLeave ? leaveText : "");
     }
 
-    /// <summary>감상: 종료 안내만(끝내는 중이면 숨김).</summary>
+    /// <summary>감상: 조명 조절·종료 안내(끝내는 중이면 숨김).</summary>
     public void ShowInspect(bool canEnd)
     {
         ClearAim();
-        Corner(canEnd ? endInspectText : "");
+        Corner(canEnd ? _inspectText ??= lampText + "\n" + endInspectText : "");
+    }
+
+    string _inspectText;
+    int _statsKey = -1;
+
+    /// <summary>감상 중 진행 수치(바뀐 때만 글자 갱신).</summary>
+    public void ShowStats(int quenches, int maxQuenches, int grindPercent)
+    {
+        if (!statsPrompt) return;
+        int key = (quenches * 16 + maxQuenches) * 1000 + grindPercent;
+        if (key == _statsKey) return;
+        _statsKey = key;
+        statsPrompt.text = string.Format(statsFormat, quenches, maxQuenches, grindPercent);
+    }
+
+    void HideStats()
+    {
+        if (!statsPrompt || _statsKey < 0) return;
+        _statsKey = -1;
+        statsPrompt.text = "";
     }
 
     public void Clear()
@@ -60,7 +85,11 @@ public class InteractionHud : MonoBehaviour
         Corner("");
     }
 
-    void Corner(string text) => cornerPrompt.text = text;   // 같은 글자면 Text가 다시 그리지 않음
+    void Corner(string text)
+    {
+        cornerPrompt.text = text;
+        if (text.Length == 0 || text != _inspectText) HideStats();   // 감상 안내가 아니면 수치도 숨김
+    }   // 같은 글자면 Text가 다시 그리지 않음
 
     void ClearAim()
     {

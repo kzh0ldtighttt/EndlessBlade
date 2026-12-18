@@ -22,6 +22,10 @@ public class DesktopControls : MonoBehaviour
     [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
 
     bool _leaving, _locked, _inspecting, _waitRelease;   // _waitRelease: 감상 중 누른 좌·우 버튼을 뗄 때까지 연마 입력 무시
+    // 둘러본 시점에서 들어온 작업 입력: 시점을 작업 구도로 되돌린 뒤 한 번만 실행
+    bool _pendingPress, _pendingUse, _pendingRoll;
+    bool _muteWS;   // 감상 중 누른 W/S를 뗄 때까지 이동·연마로 넘기지 않음
+    Ray _pendingRay;
 
     void Awake()
     {
@@ -41,7 +45,8 @@ public class DesktopControls : MonoBehaviour
         if (_inspecting && GamePause.IsPaused) hud.Clear();   // 풀면 Inspect가 다시 띄운다
         if (keyboard == null || mouse == null || GamePause.BlocksInput) return;
         bool use = keyboard.eKey.wasPressedThisFrame;
-        if (_inspecting) { Inspect(mouse); return; }
+        _muteWS &= keyboard.wKey.isPressed || keyboard.sKey.isPressed;
+        if (_inspecting) { Inspect(keyboard, mouse); return; }
         if (work.Working) { Work(keyboard, mouse, use); return; }
         _leaving = false;
         if (work.Busy) { hud.Clear(); return; }
@@ -50,13 +55,19 @@ public class DesktopControls : MonoBehaviour
 
     void Roam(Keyboard keyboard, Mouse mouse, bool use, bool relocked)
     {
-        if (mouse.rightButton.isPressed && forging.InFire) player.LookAround(mouse.delta.ReadValue());   // 화로 가열 중 우클릭 드래그 = 둘러보기(집게·재료는 불 속 그대로)
-        else
+        var delta = mouse.delta.ReadValue();
+        var move = new Vector2(Axis(keyboard.dKey, keyboard.aKey), _muteWS ? 0f : Axis(keyboard.wKey, keyboard.sKey));
+        if (mouse.rightButton.isPressed && forging.InFire) { player.LookAround(delta); return; }   // 화로 가열 중 우클릭 드래그 = 둘러보기(집게·재료는 불 속 그대로)
+        if (player.LookingAround)   // 놓은 뒤엔 그 각도 유지, 다음 조작(시선·이동·E)이 들어오면 작업 시점으로 되돌린 뒤 이어서
         {
-            if (player.LookingAround) player.RecenterLook();
-            if (!relocked) player.Turn(mouse.delta.ReadValue() * degreesPerPixel);   // 커서를 잠근 프레임의 튐은 버림
+            _pendingUse |= use;
+            if (delta != Vector2.zero || move != Vector2.zero || use) player.RecenterLook();
+            hud.Clear();
+            return;
         }
-        player.Move(new Vector2(Axis(keyboard.dKey, keyboard.aKey), Axis(keyboard.wKey, keyboard.sKey)));
+        if (_pendingUse) { use = true; _pendingUse = false; }
+        if (!relocked) player.Turn(delta * degreesPerPixel);   // 커서를 잠근 프레임의 튐은 버림
+        player.Move(move);
         float wheel = Notches(mouse);
         var item = work.HeldItem;
         if (wheel != 0f && item)
@@ -78,10 +89,13 @@ public class DesktopControls : MonoBehaviour
     {
         _leaving |= use;   // 동작 중에 누르면 끝난 뒤 종료
         hud.ShowWork(!work.Busy);
-        bool looking = mouse.rightButton.isPressed;   // 우클릭 드래그 = 둘러보기(시점만, 크랭크·타격으로 넘기지 않음). 떼도 작업을 마칠 때까지 그 시점 유지
-        if (looking && !work.Busy) player.LookAround(mouse.delta.ReadValue());
+        // 우클릭을 누른 채 끄는 동안만 둘러보기(시점만, 크랭크·타격으로 넘기지 않음). 떼면 그 각도 유지, 작업 입력이 오면 작업 구도로 되돌린 뒤 실행
+        bool looking = mouse.rightButton.isPressed;
+        bool engaged = grinder && grinder.Active && (keyboard.sKey.isPressed || mouse.leftButton.isPressed);   // 연마 동작 중엔 시점 고정
+        if (looking && !work.Busy && !engaged && !_pendingPress) player.LookAround(mouse.delta.ReadValue());
+        if (_pendingPress && !player.LookingAround && !work.Busy && !_leaving) { _pendingPress = false; work.Press(_pendingRay); }
         if (work.Busy) return;
-        if (_leaving) work.Leave();
+        if (_leaving) { _pendingPress = _pendingRoll = false; work.Leave(); }
         else if (grinder && grinder.Active && Notches(mouse) > 0f && work.HeldItem)   // 휠 업 = 집게에 문 칼날 감상(그동안 연마 입력은 뗀 상태)
         {
             grinder.Halt();
@@ -91,23 +105,43 @@ public class DesktopControls : MonoBehaviour
         }
         else if (grinder && grinder.Active && (_waitRelease &= mouse.leftButton.isPressed)) grinder.Halt();
         else if (grinder && grinder.Active)   // 연마: 좌클릭을 누른 채 위아래로 움직여 크랭크를 돌림, A/D 칼날 좌우, W 앞·뒷면 뒤집기(닿지 않을 때), S 누르는 동안 숫돌에 댐
-            grinder.Drive(Axis(keyboard.dKey, keyboard.aKey), keyboard.wKey.wasPressedThisFrame ? 1 : 0,
-                keyboard.sKey.isPressed, mouse.leftButton.isPressed && !looking, mouse.delta.ReadValue().y);
-        else if (!looking && mouse.leftButton.wasPressedThisFrame) work.Press(mouse.position.ReadValue());
+        {
+            _pendingRoll |= keyboard.wKey.wasPressedThisFrame;
+            if (player.LookingAround && !looking)
+            {
+                if (engaged || _pendingRoll || Axis(keyboard.dKey, keyboard.aKey) != 0f) player.RecenterLook();
+                grinder.Halt();   // 작업 구도로 돌아오는 동안은 입력을 쌓아 두고(뒤집기) 계속 누른 입력은 복귀 뒤 이어 받음
+            }
+            else if (!looking)
+            {
+                grinder.Drive(Axis(keyboard.dKey, keyboard.aKey), _pendingRoll ? 1 : 0, keyboard.sKey.isPressed && !_muteWS, mouse.leftButton.isPressed, mouse.delta.ReadValue().y);
+                _pendingRoll = false;
+            }
+            else grinder.Halt();
+        }
+        else if (!looking && !_pendingPress && mouse.leftButton.wasPressedThisFrame)
+        {
+            var ray = forging.RayAt(mouse.position.ReadValue());
+            if (player.LookingAround) { _pendingRay = ray; _pendingPress = true; player.RecenterLook(); }   // 누른 곳(월드 광선)은 그대로 두고 시점만 먼저 복귀
+            else work.Press(ray);
+        }
     }
 
-    void Inspect(Mouse mouse)
+    void Inspect(Keyboard keyboard, Mouse mouse)
     {
-        if (!inspect.Active) { _inspecting = false; _waitRelease = true; return; }
+        if (!inspect.Active) { _inspecting = false; _waitRelease = _muteWS = true; return; }
         if (mouse.middleButton.wasPressedThisFrame) inspect.End();
         else
         {
             inspect.Rotate(Notches(mouse));
+            if (keyboard.wKey.wasPressedThisFrame) inspect.StepLamp(1);   // 감상 대상만 비추는 조명 단계
+            if (keyboard.sKey.wasPressedThisFrame) inspect.StepLamp(-1);
             var delta = mouse.delta.ReadValue();   // 감상 중 드래그는 감상 대상에만(연마·크랭크는 Halt 상태로 받지 않음)
             if (mouse.leftButton.isPressed) inspect.Zoom(delta.y);
             if (mouse.rightButton.isPressed) inspect.Pan(delta);
         }
         hud.ShowInspect(!inspect.Closing);
+        if (!inspect.Closing) hud.ShowStats(forging.Durability, forging.MaxQuenches, Mathf.RoundToInt(forging.Grind * 100f));
     }
 
     /// <summary>작업 모드·일시 정지에서는 커서를 풀고, 그 밖에는 화면 중앙에 잠근다. 이번 프레임에 잠갔으면 true.</summary>

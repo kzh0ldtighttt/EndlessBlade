@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.31.0 — 2026-12-18
+
+### 변경
+- 재련 씬 바닥 타일 20개에 LOD 적용: 가까이는 저폴리 홈 메시(URP Lit), 멀리는 구운 평면 메시(베이스·노멀 1K). 전환은 0.5초 Cross Fade. 위치·회전·스케일, NavMesh는 그대로.
+- 12-17 LOD 시험 에셋(프리팹·재질·메시·텍스처)을 git에서 GUID 그대로 `Scenes/RefinementScene/FloorLod/`로 복원. 전환 값은 12-18의 3m(screenRelativeHeight 0.5774).
+
+### 확인
+- 누락 참조 검사: 새 누락 0(기존 VFX 파티클 5개만). 콘솔 오류 0.
+- 실측 전환 거리: Mobile 3.00m, PC 값(lodBias 2) 6.00m, 멀어질 때·가까워질 때 페이드 0.5초. 걷기 이동(PlayerRig.Move) 4.7m 정상, NavMesh 높이 0.000.
+- 미확인: 실제 PC 품질 전환(WebGL 대상이라 에디터에서 lodBias만 대체), 실키 입력, WebGL·모바일 성능.
+
 ## 0.30.0 — 2026-12-16
 
 ### 추가

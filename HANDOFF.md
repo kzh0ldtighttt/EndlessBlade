@@ -2,8 +2,9 @@
 
 > 2026-12-16 정리(버전별 상세는 CHANGELOG.md). 이전 전체본은 git **31fad71**, **279b3c6**, **0e429d1**, 폐기된 2D 무대는 **acdb900**.
 
-## 현재 상태 (v0.30.0)
+## 현재 상태 (v0.31.0)
 
+> v0.31.0: 재련 씬 바닥 타일 LOD(가까이 저폴리 홈, 3m(PC 6m)부터 구운 평면, Cross Fade 0.5초).
 > v0.30.0: 재가열하려고 칼날을 다시 집을 때 손목 꺾임 수정, 화면 어디를 눌러도 타격 + 1초 표시 보너스(2회), 구석을 걷는 2D 조수(임시).
 
 ### 기본
@@ -89,18 +90,15 @@
 3. RefinementScene 구도·조명·소품 위치는 사용자 확인 대기, 가공 기능은 기획 대기. Customize → Ok → Refinement 경로는 v0.17.2 Sword 구조 변경 후 미검증(타이틀 → 재련 기본 검 경로만 플레이로 확인).
 4. 미검증: UsdzImportBlocker / 부착 슬라이드(사용자 눈) / v0.2.0 Codex 변경 / 실기기 입력 / 가드가 있을 때 핸들 위치.
 6. 사용자 삭제 대기(MCP 삭제 차단): 빈 Data/Parts/BladeFits/BladeA_Fit.asset, Assets/Readme.asset·TutorialInfo. BladeB_Fit의 옛 GuardA 보석 항목은 무시됨.
-5. **재련 씬 바닥 최적화(12-17, 1안·2안 비교 완료 → 어느 쪽을 본 씬에 넣을지 사용자 결정 대기)**. 원본 씬·FloorTile.glb·NavMesh는 그대로. 조사 전체 = 루트 `재련씬_바닥벽_평면화_조사요약.docx`, 비교 이미지 = `Archive/FloorCompare-20261217/`(위부터 원본·1안·2안).
-   - **1안 구운 평면** = `Scenes/RefinementFloorBake/`(**12-18 삭제, 복원은 git e37fd51**, 씬 RefinementFloorBake, FloorTileFlat.asset/.mat = 표준 URP Lit, FloorTileTop_Base/Normal.png 1K 무압축). 타일당 2, 바닥 40. 재생성: `python Tools/LowPolyTile/bake_tile_top.py <원본.glb> <출력 폴더>`. 씬 조명은 안 굽고 형상 AO만 색에 곱함. 주황색은 원본 텍스처에 그려진 색이라 남김(2안도 같음).
-   - **2안 저폴리 홈** = `Scenes/RefinementFloorTest/`(FloorTileLow.glb, 원본 머티리얼 그대로). 타일당 491, 바닥 9,820. 재생성: `low_poly_tile.py <원본.glb> <출력.glb>`.
-   - 씬 배치 삼각형 172,464 → 1안 82,424 / 2안 92,204. 드로우콜은 셋 다 같음(±1), SetPass는 1안만 +3~7. 프레임 시간(에디터, RTX 3060, 1080p)은 셋 다 1.2~1.7ms로 오차 안 — WebGL·모바일 미측정.
-   - 외관: 1안은 낮은 각도에서 줄눈이 가려지지 않아 그려진 선처럼 보이고, 화로 빛이 세면 화로 앞 줄눈이 밝아짐(표준 재질의 기본 반사). 2안은 줄눈 깊이·옆면 주황빛 유지.
-   - **LOD 시험(12-17)** = `Scenes/RefinementFloorLod/`(**12-18 삭제 — 최종 테스트 씬은 RefinementFloorTest, 복원은 git e37fd51. WalkControls.cs·Assets/_Recovery/0.unity는 이 씬용으로 남아 있음**, 2안 씬 복사본). 타일마다 LOD Group: 가까우면 2안, 5m부터 자식 FloorTileFar(1안). 스크립트 없음, 본 씬 미적용. 사용자가 벽·화로·소품·단조 묶음을 지우고 긴 길로 바꿈: 타일 3×20(FloorTileLod.prefab, 전환 거리는 여기서 조절), `Environment/Floor` 아래 묶음 4개(원본·2안·1안·LOD, 하나만 켜서 비교, 기본 LOD), 장갑(Hands)은 꺼 둠. 시작 위치 렌더링 삼각형 = 원본 351,324 / 2안 38,310 / 1안 168 / LOD 6,036. (5m·즉시 전환일 때 값). 전환이 눈에 띄어 LOD 묶음만 10m + Cross Fade 0.5초 + 2안용 URP Lit 재질(FloorTileLowLit.mat)로 변경, 렌더링 삼각형 11,904(같은 시작 위치). 12-18 전환 거리를 3m로 줄임(screenRelativeHeight 0.5774, PC 품질 lodBias 2에서는 6m), 삼각형 재측정 안 함. 씬 파일 이름은 사용자가 FloorLodtest.unity로 바꿈. 실측 표는 렌더링 삼각형만, 원본·2안·1안·LOD 순으로 보고, 양옆 조명 20개(WalkLight.prefab, 성능 측정용이라 모델 없이 Light만), 이 씬 전용 NavMesh, 조작은 DesktopControls 대신 WalkControls(단조 참조 없이 걷기만). 작업장 구성이 남아 있던 판은 커밋 8688ab5. 이하는 작업장 구성에서 잰 값: 2안만 쓸 때보다 렌더링 삼각형 3~8% 감소, SetPass +2~3, 프레임 시간 차이 없음 → 지금 크기에서는 이득 없고 맵이 넓어질 때용. 전환 거리는 lodBias 1(Mobile) 기준이라 PC 품질(2)에서는 10m. glTF 셰이더가 크로스페이드를 지원하지 않아 즉시 전환. NavMesh를 다시 구우면 FloorTileFar도 함께 수집되니 주의.
-   - 적용할 때: 타일 20개의 MeshFilter(1안은 재질도)만 교체. NavMesh는 다시 굽지 말 것(2안으로 구우면 바닥 0 → 0.014m). 바닥·벽은 콜라이더 없음.
-   - 2차 후보(벽): 뒷면 제거 + 아치·기둥 저폴리(평벽만은 약 1,200개뿐).
-   - 주의: GLB에 TANGENT를 직접 쓰면 glTFast가 뒤집어 읽음 → 1픽셀 노멀맵 재질로 유니티가 계산하게 함. 미리보기 씬의 첫 렌더는 새 재질이 빠질 수 있어 예열 렌더 후 캡처. RefinementFloorTest의 FloorTestPlane·FloorTestAtlas(첫 평면 시험, 커밋 22faaa7)는 미사용.
+5. **재련 씬 바닥 LOD(v0.31.0, 본 씬 적용 완료)**: `Environment/Floor`의 타일 20개 = `Scenes/RefinementScene/FloorLod/FloorTileLod.prefab` 인스턴스(이름·위치·회전·스케일 원래대로). 가까운 단계 = 루트 렌더러(FloorTileLow.glb 메시 + FloorTileLowLit.mat, URP Lit), 먼 단계 = 자식 FloorTileFar(FloorTileFlat.asset + FloorTileFlat.mat, FloorTileTop_Base/Normal.png 1K). 에셋은 git e37fd51에서 GUID 그대로 복원(시험 씬은 복원 안 함). 저폴리 메시는 아직 `Scenes/RefinementFloorTest/FloorTileLow.glb`를 참조 — 그 폴더를 지우면 깨짐.
+   - 전환: 프리팹 LOD0 screenRelativeHeight 0.5774(12-18 3m 값, 사용자 지시) + Cross Fade(애니메이션, 전역 LODGroup.crossFadeAnimationDuration 0.5초). **전환 거리 조절은 프리팹 한 곳.** 실측(카메라-타일 기준점 3D 거리, FOV 60): Mobile(lodBias 1) 3.00m, PC 값(lodBias 2) 6.00m, 페이드 0.5초. 작업 모드 화각 45일 때는 더 멀어짐(계산 약 8.4m, 미측정).
+   - 콜라이더 없음·NavMesh 다시 굽지 않음(바닥 y 0 유지). **NavMesh를 다시 구우면 FloorTileFar도 수집되니 주의.**
+   - 조사 기록: 루트 `재련씬_바닥벽_평면화_조사요약.docx`, 비교 이미지 `Archive/FloorCompare-20261217/`, 재생성 `Tools/LowPolyTile/bake_tile_top.py`(먼 단계)·`low_poly_tile.py`(가까운 단계). LOD 비교 씬 FloorLodtest는 git e37fd51. WalkControls.cs·Assets/_Recovery/0.unity는 그 씬용 잔여물.
+   - 2차 후보(벽): 뒷면 제거 + 아치·기둥 저폴리. GLB에 TANGENT를 직접 쓰면 glTFast가 뒤집어 읽음.
 7. 나중: 벽·바닥 텍스처 VARCO 재생성, 그림자 재도입 여부, 기획 남은 것(능력치 계산·재단조·연마·저장·훈련 정산).
 
 ## 주의 (실수했던 것)
+- (12-18) 빌드 대상이 WebGL이라 에디터 플레이 중엔 품질이 Mobile로 고정되고 PC 품질을 고를 수 없음(SetQualityLevel 무시). PC 값 확인은 플레이 중 QualitySettings.lodBias=2로 대신함. 플레이 중 전체 삼각형 수(UnityStats)는 파티클로 출렁여 LOD 판정에 못 씀 → 타일 하나를 임시 카메라·단색 재질로 렌더해 판정.
 - (12-16) 손 각도를 값만 바꿔 가며 맞추지 말 것 — 먼저 원인(리깅 가중치, 손 기준점, 손잡이 축·굵기 실측)을 확인. 망치는 손잡이 축이 자루 중심에서 5mm 어긋나 손가락이 파고들었음. 진열대를 조준해 확인할 땐 도구가 없는 빈 자리를 볼 것(도구를 가리키면 안내가 안 뜨는 것이 정상).
 - (12-16) "손목 위치를 맞춰" 같은 요청에서 쥐는 형태·칼날 기울기까지 바꿔 지적받음 → 지목한 값만 바꿀 것. 상태를 바꿔치기한 화면(광석 쥔 손에 칼날)은 실제 파지와 다르니 실제로 집어서 확인할 것.
 - (12-16) 가상 입력으로 검증한 뒤 멈출 때도 가상 장치 제거·실제 장치 복원을 할 것(남겨 두면 사용자가 플레이할 때 키가 안 먹힘).

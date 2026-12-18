@@ -6,6 +6,8 @@ public class SfxVolume : MonoBehaviour
     [Tooltip("이 오브젝트 아래 모든 효과음 볼륨 배율")]
     [SerializeField, Range(0f, 1f)] float volume = 1f;
 
+    public float Volume => volume;
+
     AudioSource[] _sources;
     float[] _baseVolumes;
 

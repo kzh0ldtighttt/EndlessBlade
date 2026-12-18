@@ -15,6 +15,7 @@ public class AssistantTease : MonoBehaviour
     [Tooltip("메롱을 들킨 뒤 유지 시간이 끝나면 보일 놀란 표정과 유지 시간(초, 최소·최대 사이 무작위). 끝나면 등을 돌려 달아남")]
     [SerializeField] Texture2D surprised;
     [SerializeField] Vector2 surprisedSeconds = new Vector2(3f, 5f);
+    [SerializeField] AssistantVoice voice;
     [Tooltip("메롱을 할지 판정하는 간격(초, 배회 중 서 있을 때만)")]
     [SerializeField, Min(0.2f)] float checkInterval = 3f;
     [Tooltip("판정마다 메롱을 시작할 확률")]
@@ -66,7 +67,7 @@ public class AssistantTease : MonoBehaviour
 
     void End()
     {
-        if (_timer.Seen && surprised) { face.OverrideFor(surprised, Random.Range(surprisedSeconds.x, surprisedSeconds.y)); _startled = true; return; }   // 들킴: 플레이어를 본 채 놀람
+        if (_timer.Seen && surprised) { face.OverrideFor(surprised, Random.Range(surprisedSeconds.x, surprisedSeconds.y)); _startled = true; if (voice) voice.Startled(); return; }   // 들킴: 플레이어를 본 채 놀람
         face.ClearOverride();
         RunAway();
     }

@@ -48,6 +48,10 @@ public class AssistantWalker : MonoBehaviour
     [SerializeField] Texture2D[] frontMask, leftMask, rightMask, idleMask;
     [Tooltip("뒤에서 볼 때 흰 판 층에 쓸 뒷모습 실루엣(back과 같은 순서, Mask/WalkRear_*). 비어 있으면 뒤에서 볼 때 흰 판 층을 숨김")]
     [SerializeField] Texture2D[] backMask = new Texture2D[0];
+    [Tooltip("멈춰 있을 때 뒷면 그림(대기 뒷모습, idleFrameSeconds마다 번갈아). 비어 있으면 뒷면 걷기 0번 프레임")]
+    [SerializeField] Texture2D[] idleBack = new Texture2D[0];
+    [Tooltip("뒤에서 볼 때 흰 판 층에 쓸 대기 뒷모습 실루엣(idleBack과 같은 순서, Mask/IdleRear_*)")]
+    [SerializeField] Texture2D[] idleBackMask = new Texture2D[0];
 
     enum Mode { Wander, Travel, Hold }
 
@@ -143,13 +147,15 @@ public class AssistantWalker : MonoBehaviour
         {
             float cycle = _walked / strideMeters;
             int i = (int)(cycle * _frames.Length) % _frames.Length;
-            Show(_frames[i], _masks[i], (int)(cycle * back.Length) % back.Length, backSeen);
+            int b = (int)(cycle * back.Length) % back.Length;
+            Show(_frames[i], _masks[i], back[b], At(backMask, b), backSeen);
             face.Show(-1);
         }
         else
         {
             int i = (int)(Time.time / idleFrameSeconds) % idle.Length;
-            Show(idle[i], idleMask[i], 0, backSeen);
+            if (idleBack.Length > 0) { int b = (int)(Time.time / idleFrameSeconds) % idleBack.Length; Show(idle[i], idleMask[i], idleBack[b], At(idleBackMask, b), backSeen); }
+            else Show(idle[i], idleMask[i], back[0], At(backMask, 0), backSeen);
             face.Show(i);
         }
     }
@@ -219,11 +225,10 @@ public class AssistantWalker : MonoBehaviour
     }
 
     /// <summary>흰 판 층(양면)은 보이는 쪽 그림의 실루엣을 쓴다: 앞에서 보면 앞면 프레임 실루엣, 뒤에서 보면 뒷모습 실루엣(없으면 숨김 — 앞모습 실루엣이 뒷모습 둘레로 비치지 않게).</summary>
-    void Show(Texture2D frontFrame, Texture2D mask, int backIndex, bool backSeen)
-    {
-        var edge = !backSeen ? mask : backMask != null && backIndex < backMask.Length ? backMask[backIndex] : null;
-        _sprites.Show(frontFrame, back[backIndex], edge, backSeen);
-    }
+    void Show(Texture2D frontFrame, Texture2D mask, Texture2D backFrame, Texture2D backEdge, bool backSeen) =>
+        _sprites.Show(frontFrame, backFrame, backSeen ? backEdge : mask, backSeen);
+
+    static Texture2D At(Texture2D[] list, int i) => list != null && i < list.Length ? list[i] : null;
 
     Vector3 World(Vector2 local) => transform.TransformPoint(new Vector3(local.x, 0f, local.y));
 

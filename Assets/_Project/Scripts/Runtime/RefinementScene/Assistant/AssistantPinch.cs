@@ -24,6 +24,12 @@ public class AssistantPinch : MonoBehaviour
     [SerializeField] Vector2[] tips = { new Vector2(89f, 59f), new Vector2(124f, 59f), new Vector2(139f, 58f) };
     [Tooltip("손등이 향할 방향: 위(y)·오른쪽(x) 비율")]
     [SerializeField] Vector2 backDirection = new Vector2(0.8f, 0.6f);
+    [Tooltip("손바닥·손목을 오른쪽으로 빼는 각도(도): 엄지·검지 사이 점(볼 끝)을 축으로 수평으로만 돌려, 높이는 그대로 두고 손이 얼굴 가운데를 덜 가림")]
+    [SerializeField, Range(0f, 45f)] float palmOutward = 15f;
+    [Tooltip("볼에 손이 닿는 거리(m): 오른쪽 어깨에서 볼 끝까지. 넘으면 안내·E 모두 없음")]
+    [SerializeField, Min(0.1f)] float reachDistance = 0.65f;
+    [Tooltip("오른쪽 어깨: 눈에서 오른쪽(x)·아래(y) 거리(m)")]
+    [SerializeField] Vector2 shoulder = new Vector2(0.18f, 0.25f);
     [Tooltip("플레이어 쪽으로 도는 시간(초)")]
     [SerializeField, Min(0f)] float turnSeconds = 0.35f;
     [Tooltip("잡은 볼을 끝까지 당기는 시간(초)")]
@@ -33,6 +39,7 @@ public class AssistantPinch : MonoBehaviour
     [Tooltip("놓은 뒤 보일 화난 표정과 유지 시간(초, 최소·최대 사이 무작위)")]
     [SerializeField] Texture2D angry;
     [SerializeField] Vector2 angrySeconds = new Vector2(3f, 5f);
+    [SerializeField] AssistantVoice voice;
 
     Transform _point;
     Vector3[] _tips = new Vector3[3];
@@ -43,8 +50,19 @@ public class AssistantPinch : MonoBehaviour
     public int Stage { get; private set; } = -1;
     /// <summary>집은 손가락 사이 점이 잡은 자리에서 옮겨 간 거리(m, 검증용).</summary>
     public float Pulled { get; private set; }
-    /// <summary>손이 처음 집을 볼 점(월드, 손 닿는 거리 판정용).</summary>
-    public Vector3 CheekPoint => face.Center;
+    /// <summary>손이 처음 집을 볼 끝(월드): 꼬집기 그림 tips[0]을 기본 표정 판 위 점으로 바꾼 것.</summary>
+    public Vector3 CheekPoint => face.PlatePoint(new Vector2((tips[0].x - faceRect.x) / faceRect.width, (tips[0].y - faceRect.y) / faceRect.height));
+
+    /// <summary>지금 선 자리에서 오른손이 볼 끝에 닿음(안내·E 실행 같은 판정).</summary>
+    public bool InReach
+    {
+        get
+        {
+            var eye = viewer.position;
+            var from = eye + viewer.right * shoulder.x - Vector3.up * shoulder.y;
+            return (CheekPoint - from).sqrMagnitude <= reachDistance * reachDistance;
+        }
+    }
 
     void Awake() => _point = new GameObject("CheekPinchPoint").transform;
 
@@ -64,10 +82,13 @@ public class AssistantPinch : MonoBehaviour
         _point.position = _tips[0];
         var finger = _tips[0] - viewer.position;
         finger.y = 0f;
+        finger = Quaternion.AngleAxis(-palmOutward, Vector3.up) * finger.normalized;   // 손가락이 조금 왼쪽을 향함 = 손바닥·손목이 오른쪽으로 빠짐(높이 그대로)
         var right = Vector3.Cross(Vector3.up, finger).normalized;
-        yield return hand.Pinch(_point, finger.normalized, (Vector3.up * backDirection.y + right * backDirection.x).normalized);
+        yield return hand.Pinch(_point, finger, (Vector3.up * backDirection.y + right * backDirection.x).normalized);
         yield return Pull(size, shift);
+        if (voice) voice.Pinched();   // 가장 늘어난 자세를 유지하기 시작할 때 한 번
         yield return new WaitForSeconds(holdSeconds);
+        if (voice) voice.Angry();   // 앞 대사가 끝난 뒤 이어서
         if (angry) face.OverrideFor(angry, Random.Range(angrySeconds.x, angrySeconds.y));   // 손가락을 펴는 순간 볼이 탁 돌아가며 화난 얼굴
         else face.ClearOverride();
         Stage = -1;

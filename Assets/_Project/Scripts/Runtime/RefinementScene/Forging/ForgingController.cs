@@ -91,6 +91,10 @@ public class ForgingController : MonoBehaviour
     public bool SetGrind(float progress) => _session.SetGrind(progress);
     /// <summary>지금 광석의 가공 상태(테스트 단축키용).</summary>
     public ForgingSession Session => _session;
+    /// <summary>실제 타격으로 1차 형태 가공을 마친 순간(테스트 단축키로는 안 남).</summary>
+    public event System.Action Shaped;
+    /// <summary>진열대에 놓아 가공이 최종 완료된 순간.</summary>
+    public event System.Action Completed;
     public int MaxQuenches => maxQuenches;
     /// <summary>마지막 타격까지 끝나 칼날 형태가 됨(모루에서 망치가 더 필요 없음).</summary>
     public bool IsShaped => _session.IsShaped;
@@ -324,7 +328,9 @@ public class ForgingController : MonoBehaviour
     {
         bool complete = _session.TryBegin(ForgeTarget.Complete);
         yield return place;
-        if (complete) _session.Finish();
+        if (!complete) yield break;
+        _session.Finish();
+        if (_session.IsDone) Completed?.Invoke();
     }
 
     /// <summary>담금질까지 마친(연마가 남은) 칼날을 연마대에 올릴 수 있음.</summary>
@@ -348,6 +354,7 @@ public class ForgingController : MonoBehaviour
         float clarity = tempering ? (temperHits > 1 ? (_session.TemperHits - 1f) / (temperHits - 1f) : 1f) : -1f;   // 준비 타격: 1타 일반음 → 10타 가장 맑은 음
         feedback.Play(_strikePoint, strength, _bonus, ore.Shake, clarity);
         if (!tempering) ore.MorphTo(_session.Form, _bonus ? bonusHits : 1);   // 담금질 회차 타격은 길이·형태 그대로
+        if (!tempering && _session.IsShaped) Shaped?.Invoke();
     }
 
     int FocusKey() => (int)_session.Step * 2 + (_session.NeedsReheat ? 1 : 0);

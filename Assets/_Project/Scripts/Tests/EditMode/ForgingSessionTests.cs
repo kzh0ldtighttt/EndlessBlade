@@ -355,7 +355,16 @@ public class ForgingSessionTests
         var rough = OreShapes.Evaluate(keys, u01, timing.roughEnd, timing, profile.Floor, work);
         var tipped = OreShapes.Evaluate(keys, u01, timing.tipEnd, timing, profile.Floor, new Vector3[rock.Length]);
         Assert.AreEqual(rough.size.z, tipped.size.z, 1e-4f, "칼끝 잡는 동안 길이는 그대로");
-        const int hits = 30;   // 후반: 타격마다 길이가 늘고, 한 타격에 몰리지 않음(후반 평균의 1.5배 이하)
+        const int hits = 30;   // 초반·후반: 타격마다 길이가 늘고, 한 타격에 몰리지 않음(그 구간 평균의 1.5배 이하)
+        int roughHits = Mathf.FloorToInt(timing.roughEnd * hits);
+        float prev = start.size.z, roughMost = 0f;
+        for (int h = 1; h <= roughHits; h++)
+        {
+            float len = OreShapes.Evaluate(keys, u01, (float)h / hits, timing, profile.Floor, work).size.z;
+            roughMost = Mathf.Max(roughMost, len - prev);
+            prev = len;
+        }
+        Assert.LessOrEqual(roughMost, 1.5f * (rough.size.z - start.size.z) / (timing.roughEnd * hits), "초반 한 타격의 길이 변화가 초반 평균의 1.5배 이하");
         int first = Mathf.CeilToInt(timing.tipEnd * hits);
         float last = tipped.size.z, most = 0f;
         for (int h = first + 1; h <= hits; h++)

@@ -74,7 +74,8 @@ public static class OreShapes
         float last = KeyCount - 1;
         float rough = timing.roughStage * Phase(progress, 0f, timing.roughEnd);
         float tip = Phase(progress, timing.roughEnd, timing.tipEnd), body = Phase(progress, timing.tipEnd, 1f);
-        float sz = LengthStage(keys, Mathf.Lerp(StageLength(keys, rough), KeyLength(keys[KeyCount - 1]), body));   // 길이: 후반 타격마다 같은 길이만큼 늚(칼끝 잡는 동안은 그대로)
+        float roughLength = Mathf.Lerp(KeyLength(keys[0]), StageLength(keys, timing.roughStage), Phase(progress, 0f, timing.roughEnd));
+        float sz = LengthStage(keys, Mathf.Lerp(roughLength, KeyLength(keys[KeyCount - 1]), body));   // 길이: 초반·후반 각각 타격마다 같은 길이만큼 늚(칼끝 잡는 동안은 그대로)
         for (int i = 0; i < into.Length; i++)
         {
             float u = lengthU[i];

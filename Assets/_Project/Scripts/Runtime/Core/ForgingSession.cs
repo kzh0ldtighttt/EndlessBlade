@@ -4,13 +4,15 @@ public enum ForgeTarget { None, Tongs, Ore, Anvil, Quench, Grind, Complete }
 public enum ForgeStep { SelectTongs, PickOre, ToForge, ToAnvil, Strike, ToQuench, Quenching, ToGrind, Grinding, Ground, Done }
 
 /// <summary>재련 가공의 진행 상태(씬과 무관한 순수 로직): 단계 순서, 목표·누적 타격, 열량(불에 닿은 동안 가열·선형 냉각), 재가열 분기.
-/// 1차 모루 단조(길이 가공 타수 + 형태 다듬기 타수, 마지막 타격에서 칼날 완성) → 2차 화로 재가열·기름 담금질(내구도 +1)
+/// 1차 모루 단조(길이 가공 타수 + 형태 다듬기 타수, 마지막 타격에서 칼날 완성) → 2차 담금질 회차(화로에서 끝까지 재가열 → 모루 추가 타격 temperHits회 = 담금질 준비 완료
+/// → 기름 담금질, 내구도 +1, 최대 maxQuenches회. 준비 완료 뒤 식으면 재가열만 하면 됨)
 /// → 3차 연마대에서 집게로 문 채 숫돌에 대 연마율(0~1, 연마 지도가 계산)을 올림(100%면 연마 완료, 중간에 떠났다 이어 갈 수 있음) → 진열대에 놓아 완료.
 /// 연마를 마치기 전에 진열대에 놓으면 그냥 놓일 뿐이라 다시 집어 이어 간다.
 /// 컨트롤러가 동작 시작(TryBegin)·끝(Finish)·망치가 닿은 순간(RegisterHit)·시간 경과(Tick)를 알려 준다.</summary>
 public sealed class ForgingSession
 {
     readonly float _coolSeconds, _minHeat, _heatSeconds, _finalSeconds;
+    readonly int _temperHits, _maxQuenches;
     bool _cooling;
     float _finalFrom, _finalTime;   // 기름 속 냉각: 시작 열량, 지난 시간
     ForgeTarget _pending;
@@ -23,8 +25,16 @@ public sealed class ForgingSession
     public int Hits { get; private set; }
     /// <summary>0 = 원래 색, 1 = 새빨갛게 달아오름.</summary>
     public float Heat { get; private set; }
-    /// <summary>담금질로 오른 내구도 단계(담금질을 마칠 때 한 번 +1).</summary>
+    /// <summary>담금질로 오른 내구도 단계 = 마친 담금질 횟수(담금질을 마칠 때 한 번 +1, 최대 maxQuenches).</summary>
     public int Durability { get; private set; }
+    /// <summary>이번 담금질 회차의 모루 추가 타격 수(0~temperHits). 담금질하면 0으로.</summary>
+    public int TemperHits { get; private set; }
+    /// <summary>추가 타격을 다 채워 담금질할 수 있음(식으면 재가열만 하면 됨).</summary>
+    public bool QuenchReady => TemperHits >= _temperHits;
+    /// <summary>형태 완성 뒤 담금질 회차 진행 중(재가열을 마치고 모루 추가 타격 ~ 담금질 전).</summary>
+    public bool Tempering => IsShaped && (Step == ForgeStep.ToAnvil || Step == ForgeStep.Strike || Step == ForgeStep.ToQuench);
+    /// <summary>아직 한 번도 달구거나 두드리지 않은 원석(처음 자리로 되돌려 놓을 수 있음).</summary>
+    public bool Pristine => Hits == 0 && Heat <= 0f && Step <= ForgeStep.ToForge;
     /// <summary>집게·망치가 움직이는 중(새 입력은 버림).</summary>
     public bool Busy { get; private set; }
     public bool OreOnAnvil { get; private set; }
@@ -38,18 +48,18 @@ public sealed class ForgingSession
     public float Form => FormAt(Hits);
     public float FormAt(float hits) => hits <= LengthHits ? hits / LengthHits : Math.Min(2f, 1f + (hits - LengthHits) / ShapeHits);
     /// <summary>기름 속 냉각 진행도(0~1, 담금질을 마친 뒤엔 1 유지).</summary>
-    public float QuenchProgress => _finalTime / _finalSeconds;
+    public float QuenchProgress => Durability > 0 ? 1f : _finalTime / _finalSeconds;   // 한 번 담금질한 칼날은 다음 회차에도 담금질 표면 유지(기름 속 열색은 Heat가 맡음)
     /// <summary>전체 연마율(0~1). 줄지 않는다.</summary>
     public float Grind { get; private set; }
     /// <summary>칼날이 연마대 숫돌 위에 있어 연마할 수 있음.</summary>
     public bool OnGrinder { get; private set; }
     /// <summary>기름 속에서 다 식음(꺼내면 2차 작업 끝).</summary>
     public bool IsQuenched => Step == ForgeStep.Quenching && _finalTime >= _finalSeconds;
-    /// <summary>한 번 달군 뒤 열량이 하한까지 식음 → 화로로 다시 달궈야 함(형태 완성 뒤에는 없음).</summary>
-    public bool NeedsReheat => _cooling && !IsShaped && Heat <= _minHeat;
+    /// <summary>한 번 달군 뒤 열량이 하한까지 식음 → 화로로 다시 달궈야 함(형태 가공 중과 담금질 회차 중).</summary>
+    public bool NeedsReheat => _cooling && (!IsShaped || Tempering) && Heat <= _minHeat;
 
     public ForgingSession(int minLengthHits, int maxLengthHits, int minShapeHits, int maxShapeHits, float coolSeconds, float minHeat, float heatSeconds, float finalCoolSeconds,
-        Random rng)
+        Random rng, int temperHits = 10, int maxQuenches = 3)
     {
         if (minLengthHits < 1 || maxLengthHits < minLengthHits) throw new ArgumentOutOfRangeException(nameof(maxLengthHits), "길이 타격 범위는 1 <= 최소 <= 최대");
         if (minShapeHits < 1 || maxShapeHits < minShapeHits) throw new ArgumentOutOfRangeException(nameof(maxShapeHits), "형태 타격 범위는 1 <= 최소 <= 최대");
@@ -59,6 +69,14 @@ public sealed class ForgingSession
         _heatSeconds = Math.Max(0.01f, heatSeconds);
         _finalSeconds = Math.Max(0.01f, finalCoolSeconds);
         _minHeat = minHeat;
+        _temperHits = Math.Max(1, temperHits);
+        _maxQuenches = Math.Max(1, maxQuenches);
+    }
+
+    /// <summary>도구(집게)를 이미 다른 원석 때 들었음 → 이 원석은 도구 고르기를 건너뛴다.</summary>
+    public void ToolsReady()
+    {
+        if (Step == ForgeStep.SelectTongs) Step = ForgeStep.PickOre;
     }
 
     /// <summary>불에 달궈야 다음으로 갈 수 있음(첫 가열·재가열·담금질 전 재가열). 가열은 행동이 아니라 불에 닿은 시간(Tick)으로 진행한다.</summary>
@@ -103,7 +121,7 @@ public sealed class ForgingSession
             case ForgeTarget.Tongs: Step = ForgeStep.PickOre; break;
             case ForgeTarget.Ore when Step == ForgeStep.PickOre: Step = ForgeStep.ToForge; break;
             case ForgeTarget.Anvil: OreOnAnvil = true; Step = ForgeStep.Strike; break;
-            case ForgeTarget.Quench: Durability++; Step = ForgeStep.ToGrind; break;   // 꺼냄 → 연마대로
+            case ForgeTarget.Quench: Durability = Math.Min(_maxQuenches, Durability + 1); TemperHits = 0; _cooling = false; Step = ForgeStep.ToGrind; break;   // 꺼냄 → 연마대로(또는 다음 회차)
             case ForgeTarget.Grind: OreOnAnvil = false; OnGrinder = true; Step = Grind >= 1f ? ForgeStep.Ground : ForgeStep.Grinding; break;
             case ForgeTarget.Complete: OreOnAnvil = false; Step = ForgeStep.Done; break;
         }
@@ -119,15 +137,23 @@ public sealed class ForgingSession
         if (Step == ForgeStep.Strike) Step = ForgeStep.ToAnvil;
     }
 
-    /// <summary>망치가 원석에 닿은 순간. 타격 동작 하나에 한 번만 집계되고(count = 줄일 남은 타격 수, 목표를 넘지 않음), 목표에 닿으면 칼날 완성 → 재가열(열 유지)로.</summary>
+    /// <summary>망치가 원석에 닿은 순간. 타격 동작 하나에 한 번만 집계되고(count = 줄일 남은 타격 수, 목표를 넘지 않음), 목표에 닿으면 칼날 완성 → 재가열(열 유지)로.
+    /// 형태 완성 뒤(담금질 회차)는 count와 상관없이 1타씩 세고, temperHits에 닿으면 담금질 준비 완료 → 기름통으로.</summary>
     public bool RegisterHit(int count = 1)
     {
         if (_pending != ForgeTarget.Ore || Step != ForgeStep.Strike) return false;
         _pending = ForgeTarget.None;
+        if (IsShaped)
+        {
+            TemperHits = Math.Min(_temperHits, TemperHits + 1);
+            if (QuenchReady) Step = ForgeStep.ToQuench;
+            return true;
+        }
         Hits = Math.Min(TargetHits, Hits + count);
         if (!IsShaped) return true;
         Step = ForgeStep.ToForge;   // 1차 끝 → 모루에서 다시 집어 화로로
         _cooling = false;
+        TemperHits = 0;
         return true;
     }
 
@@ -160,15 +186,16 @@ public sealed class ForgingSession
             Heat = _finalFrom * (1f - _finalTime / _finalSeconds);
             return;
         }
-        bool heating = inFire && (!IsShaped || Step == ForgeStep.ToForge || Step == ForgeStep.ToQuench);   // 담금질한 칼날은 더 달구지 않음
+        bool nextCycle = Step == ForgeStep.ToGrind && Durability < _maxQuenches;   // 담금질 뒤 연마 전이면 다음 회차를 위해 다시 달굴 수 있음
+        bool heating = inFire && (!IsShaped || Step == ForgeStep.ToForge || Tempering || nextCycle);   // 연마를 시작한 칼날은 더 달구지 않음
         if (heating)
         {
             Heat = Math.Min(1f, Heat + dt / _heatSeconds);
-            _cooling = !IsShaped;
+            _cooling = !IsShaped || Step != ForgeStep.ToForge;   // 1차를 막 마친 칼날은 회차 재가열 전까지 열 유지
         }
         else if (_cooling) Heat = Math.Max(0f, Heat - dt / _coolSeconds);
-        if (Busy || Step != ForgeStep.ToForge) return;
-        if (!IsShaped) { if (Heat > _minHeat) Step = ForgeStep.ToAnvil; }
-        else if (heating && Heat >= 1f) Step = ForgeStep.ToQuench;   // 완성 칼날은 화로에서 끝까지 다시 달궈야 담금질
+        if (Busy) return;
+        if (Step == ForgeStep.ToForge && !IsShaped) { if (Heat > _minHeat) Step = ForgeStep.ToAnvil; }
+        else if ((Step == ForgeStep.ToForge || nextCycle) && heating && Heat >= 1f) { Step = ForgeStep.ToAnvil; _cooling = true; }   // 완성 칼날은 끝까지 달궈야 회차 시작(모루 추가 타격)
     }
 }

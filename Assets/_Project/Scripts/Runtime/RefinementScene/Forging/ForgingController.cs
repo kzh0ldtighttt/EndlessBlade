@@ -12,7 +12,8 @@ public class ForgingController : MonoBehaviour
     [SerializeField] Camera view;
     [SerializeField] PlayerRig player;
     [SerializeField] ForgingMotions motions;
-    [SerializeField] OreView ore;
+    [Tooltip("작업대의 광석들(광석마다 진행 상태를 따로 가짐)")]
+    [SerializeField] OreSet ores;
     [SerializeField] StrikeFeedback feedback;
     [SerializeField] FireZone fire;
     [SerializeField] ArmReach reach;
@@ -41,6 +42,10 @@ public class ForgingController : MonoBehaviour
     [SerializeField, Min(1)] int maxShapeHits = 20;
     [Tooltip("보너스 타격 한 번이 줄이는 남은 타격 수")]
     [SerializeField, Min(1)] int bonusHits = 2;
+    [Tooltip("담금질 회차마다 재가열 뒤 모루에서 더 칠 타수(보너스 없음). 채우면 담금질 준비 완료")]
+    [SerializeField, Min(1)] int temperHits = 10;
+    [Tooltip("담금질 최대 횟수(1회부터 연마 가능)")]
+    [SerializeField, Min(1)] int maxQuenches = 3;
 
     [Header("열")]
     [Tooltip("새빨간 상태에서 원래 색까지 식는 시간(초, 선형)")]
@@ -57,7 +62,10 @@ public class ForgingController : MonoBehaviour
     [SerializeField, Range(0.001f, 0.1f)] float dragThreshold = 0.015f;
 
     readonly RaycastHit[] _hits = new RaycastHit[16];
-    ForgingSession _session;
+    ForgingSession[] _sessions;
+    bool _toolsTaken;   // 집게를 한 번 들었음(다음 광석은 도구 고르기 생략)
+    ForgingSession _session => _sessions[ores.Index];
+    OreView ore => ores.Current;
     PointerGesture _gesture;
     Vector3 _strikeLocal, _strikePoint;
     int _focusKey;
@@ -85,6 +93,28 @@ public class ForgingController : MonoBehaviour
     public bool IsShaped => _session.IsShaped;
     /// <summary>집게로 문 재료가 화로 불 영역에 들어가 있음(이번 프레임).</summary>
     public bool InFire { get; private set; }
+    /// <summary>모루에서 망치가 필요함(형태 가공 중이거나 담금질 회차 추가 타격이 남음).</summary>
+    public bool NeedsHammer => !_session.IsShaped || (_session.Tempering && !_session.QuenchReady);
+    /// <summary>담금질 회차 중(재가열 뒤 모루 추가 타격 ~ 담금질 전).</summary>
+    public bool Tempering => _session.Tempering;
+    /// <summary>아직 달구거나 두드리지 않은 원석(처음 자리로 되돌릴 수 있음).</summary>
+    public bool Pristine => _session.Pristine;
+    /// <summary>연마까지 마쳐 진열대에 놓으면 완료됨.</summary>
+    public bool CanComplete => _session.CanComplete;
+    /// <summary>other 광석이 뜨거움(맨손으로 못 집음).</summary>
+    public bool IsHotOre(OreView other) => _sessions[ores.IndexOf(other)].Heat > 0f;
+    /// <summary>other 광석의 작업이 끝남(진열대 완성 칼날).</summary>
+    public bool IsDoneOre(OreView other) => _sessions[ores.IndexOf(other)].IsDone;
+
+    /// <summary>other 광석으로 바꿔 다룬다(지금 광석과 other가 모두 작업대·보관대에 놓였을 때만). 같은 광석이면 true.</summary>
+    public bool Select(OreView other)
+    {
+        if (other == ore) return true;
+        if (!ores.Select(other)) return false;
+        if (_toolsTaken) _session.ToolsReady();
+        _focusKey = FocusKey();
+        return true;
+    }
 
     void OnValidate()
     {
@@ -95,7 +125,10 @@ public class ForgingController : MonoBehaviour
     void Awake()
     {
         foreach (var go in hideInPlay) if (go) go.SetActive(false);
-        _session = new ForgingSession(minLengthHits, maxLengthHits, minShapeHits, maxShapeHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, new System.Random());
+        var rng = new System.Random();
+        _sessions = new ForgingSession[ores.Count];
+        for (int i = 0; i < _sessions.Length; i++)
+            _sessions[i] = new ForgingSession(minLengthHits, maxLengthHits, minShapeHits, maxShapeHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, rng, temperHits, maxQuenches);
         _gesture = new PointerGesture(dragThreshold);
         _focusKey = FocusKey();
     }
@@ -103,11 +136,15 @@ public class ForgingController : MonoBehaviour
     void Update()
     {
         bool inFire = InFire = motions.Tongs.Holding && fire.Touches(ore);
-        _session.Tick(Time.deltaTime, inFire, ore.IsFinished);
-        ore.SetSurface(_session.Heat, _session.QuenchProgress);
+        for (int i = 0; i < _sessions.Length; i++)   // 내려놓은 광석도 각자 식는다
+        {
+            var s = _sessions[i];
+            s.Tick(Time.deltaTime, i == ores.Index && inFire, ores[i].IsFinished);
+            ores[i].SetSurface(s.Heat, s.QuenchProgress, s.Durability);
+        }
         if (guide)
         {
-            if ((TouchInput || Station) && _session.Next == ForgeTarget.Ore && _session.OreOnAnvil)
+            if ((TouchInput || Station) && _session.Next == ForgeTarget.Ore && _session.OreOnAnvil && !_session.IsShaped)   // 담금질 회차 추가 타격엔 보너스 위치 없음
                 guide.Show(_session.FormAt(_session.Hits + 0.5f));
             else guide.Hide();
         }
@@ -151,7 +188,7 @@ public class ForgingController : MonoBehaviour
     {
         bool onOre = ore.TryHit(ray, out _strikeLocal);
         if (!onOre) _strikeLocal = ore.transform.InverseTransformPoint(ore.TopCenter);
-        _bonus = onOre && guide && guide.ClaimBonus(ore.transform.TransformPoint(_strikeLocal));
+        _bonus = onOre && guide && !_session.IsShaped && guide.ClaimBonus(ore.transform.TransformPoint(_strikeLocal));
         if (_session.TryBegin(ForgeTarget.Ore)) StartCoroutine(Run(ForgeTarget.Ore));
     }
 
@@ -201,7 +238,7 @@ public class ForgingController : MonoBehaviour
         if (action == ForgeTarget.Complete && _session.OreOnAnvil) yield return motions.LiftFromAnvil();
         switch (action)
         {
-            case ForgeTarget.Tongs: yield return motions.TakeTools(); break;
+            case ForgeTarget.Tongs: yield return motions.TakeTools(); _toolsTaken = true; break;
             case ForgeTarget.Ore when _session.Step == ForgeStep.PickOre:
                 yield return motions.Grip(true);
                 yield return motions.Raise();
@@ -245,6 +282,7 @@ public class ForgingController : MonoBehaviour
         bool first = _session.TryBegin(ForgeTarget.Tongs);
         yield return motions.TakeTongs();
         if (first) _session.Finish();
+        _toolsTaken = true;
     }
 
     /// <summary>놓인 자리(작업대·모루)에서 원석을 집게로 물어 든다.</summary>
@@ -292,9 +330,11 @@ public class ForgingController : MonoBehaviour
 
     void OnContact(float strength)
     {
+        bool tempering = _session.IsShaped, wasReady = _session.QuenchReady;
         if (!_session.RegisterHit(_bonus ? bonusHits : 1)) return;
-        feedback.Play(_strikePoint, strength, _bonus);
-        ore.MorphTo(_session.Form, _bonus ? bonusHits : 1);
+        feedback.Play(_strikePoint, strength, _bonus, ore.Shake);
+        if (!tempering) ore.MorphTo(_session.Form, _bonus ? bonusHits : 1);   // 담금질 회차 타격은 길이·형태 그대로
+        else if (!wasReady && _session.QuenchReady) feedback.Chime();          // 추가 타격을 다 채움 = 담금질 준비 완료
     }
 
     int FocusKey() => (int)_session.Step * 2 + (_session.NeedsReheat ? 1 : 0);

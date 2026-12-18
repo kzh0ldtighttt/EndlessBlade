@@ -8,13 +8,16 @@ using UnityEngine.AI;
 /// 연마대 앞 자리로 옮겨 서서 집게로 문 칼날을 숫돌 위로 옮기고 연마(GrindingStation)를 받으며, 마치면 집게에 문 채 들어 올린다.
 /// 집게(왼손)·망치(오른손)는 하나씩 집고, 내려놓기는 한 번에 든 것을 모두 원래 자리에 둔다.
 /// 작업 모드 안의 클릭은 기존 탭 판정(ForgingController.Tap)을 그 작업대에만 쓴다.
-/// 종료하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.</summary>
+/// 종료하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.
+/// 광석은 여러 개(OreSet)이고, 작업 중인 재료는 보관대 칼날 자리에, 손대지 않은 광석은 작업대 원래 자리에, 완성 칼날은 진열대 칼날 자리(최대 3개)에 놓는다.
+/// 지금 재료를 작업대·보관대에 내려놓았을 때만 다른 광석·칼날을 집어 이어 간다(재료마다 진행 상태 따로).</summary>
 public class WorkMode : MonoBehaviour
 {
     [SerializeField] ForgingController forging;
     [SerializeField] ForgingMotions motions;
     [SerializeField] WorkFraming framing;
-    [SerializeField] OreView ore;
+    [Tooltip("작업대의 광석들")]
+    [SerializeField] OreSet ores;
     [SerializeField] HandCarry hand;
     [SerializeField] WorkStation bench;
     [SerializeField] ArmReach reach;
@@ -28,13 +31,20 @@ public class WorkMode : MonoBehaviour
     [SerializeField, Min(0.01f)] float spotTolerance = 0.1f;
 
     bool _busy;
+    OreView ore => ores.Current;
 
     public bool Working { get; private set; }
     public bool Busy => _busy || forging.Busy || (assistant && assistant.Running);
     /// <summary>도구·재료를 두는 진열대(작업 모드 없음).</summary>
     public WorkStation Bench => bench;
     /// <summary>재료가 놓인 작업대(들고 있으면 의미 없음).</summary>
-    public WorkStation OreAt { get; private set; }
+    public WorkStation OreAt => ores.At;
+    /// <summary>작업 중인 칼날을 두는 보관대.</summary>
+    public WorkStation Storage => ores.Storage;
+    /// <summary>터치 콜라이더의 광석(없으면 null).</summary>
+    public OreView FindOre(Collider touch) => ores.Find(touch);
+    /// <summary>광석 target이 놓인 작업대(들고 있으면 null).</summary>
+    public WorkStation RestOf(OreView target) => ores.AtOf(target);
     public bool OreHot => forging.IsHot;
     public HandState Hands
     {
@@ -49,41 +59,51 @@ public class WorkMode : MonoBehaviour
     }
     /// <summary>손이나 집게에 들린 감상 가능한 물체(빈손·빈 집게·도구뿐이면 null).</summary>
     public Transform HeldItem => motions.Tongs.Holding || hand.Holding ? ore.transform : null;
-    public Collider OreTouch => ore.Touch;
     public Collider TongsTouch => motions.Tongs.Touch;
     public Collider HammerTouch => motions.Hammer.Touch;
 
     bool NeedsTools => forging.Step != ForgeStep.SelectTongs && !forging.IsDone && !motions.Tongs.InHand;
     bool NeedsOre => motions.Tongs.InHand && !motions.Tongs.Holding && !forging.IsDone && !(forging.Step == ForgeStep.PickOre && OreAt == bench);
 
-    void Awake() => OreAt = bench;
-
-    /// <summary>조준한 대상에 지금 할 일. 손이 닿지 않으면 None(안내도 실행도 없음).</summary>
-    public AimAction Decide(AimKind aimed, WorkStation station)
+    /// <summary>조준한 대상에 지금 할 일. 손이 닿지 않으면 None(안내도 실행도 없음). target = 조준한 광석(재료를 조준했을 때).</summary>
+    public AimAction Decide(AimKind aimed, WorkStation station, OreView target = null)
     {
-        var action = AimRules.Decide(aimed, Hands, OreHot);
+        if (!target) target = ore;
+        if (aimed == AimKind.Material && !ores.CanSelect(target)) return AimAction.None;   // 지금 재료를 모루·연마대에 둔 채로는 다른 광석을 집지 않음
+        var action = AimRules.Decide(aimed, Hands, target == ore ? OreHot : forging.IsHotOre(target));
         if (action == AimAction.Use && !Usable(station)) return AimAction.None;   // 도구·칼날이 갖춰지지 않으면 안내도 없음
-        return Reaches(action, station) ? action : AimAction.None;
+        return Reaches(action, station, target) ? action : AimAction.None;
+    }
+
+    /// <summary>든 재료를 station(작업대·보관대)에 놓을 자리. 보관대 = 완료 전 재료, 작업대 = 손대지 않은 덩어리(원래 자리)나 완성 칼날(진열 자리). 없으면 false.</summary>
+    bool PutPose(WorkStation station, out Pose pose, out bool slot)
+    {
+        pose = default;
+        slot = true;
+        if (station == Storage) return !forging.IsDone && ores.FreeSlot(Storage, out pose);
+        if (station != bench) return false;
+        if (forging.Pristine && !ore.IsLong) { pose = ore.Home; slot = false; return true; }
+        return (forging.CanComplete || forging.IsDone) && ores.FreeSlot(bench, out pose);
     }
 
     /// <summary>모루: 단조가 남았으면 망치를 들었을 때만. 연마대: 왼손 집게로 연마할 칼날을 물고 오른손(망치·맨손 재료)이 비었을 때만.</summary>
     bool Usable(WorkStation station)
     {
-        if (station == anvil) return motions.Hammer.InHand || forging.IsShaped;
+        if (station == anvil) return motions.Hammer.InHand || !forging.NeedsHammer;
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !motions.Hammer.InHand && !hand.Holding;
         return true;
     }
 
-    bool Reaches(AimAction action, WorkStation station)
+    bool Reaches(AimAction action, WorkStation station, OreView target = null)
     {
         switch (action)
         {
             case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : reach.ToBarrel;
             case AimAction.PickTongs: return reach.ToTongs;
             case AimAction.PickHammer: return reach.ToHammer;
-            case AimAction.PutDown: return reach.ToBench;
+            case AimAction.PutDown: return HeldItem ? PutPose(station, out var rest, out _) && reach.ToRest(motions.Rested(rest)) : station == bench && reach.ToTools;
             case AimAction.Interact: return assistant && reach.ToPoint(assistant.CheekPoint);
-            default: return reach.ToOre;
+            default: return reach.ToOreOf(target ? target : ore);
         }
     }
 
@@ -125,12 +145,13 @@ public class WorkMode : MonoBehaviour
         return true;
     }
 
-    /// <summary>조준 결과대로 재료나 도구를 집거나 진열대에 내려놓는다.</summary>
-    public bool Handle(AimAction action)
+    /// <summary>조준 결과대로 재료나 도구를 집거나 작업대·보관대에 내려놓는다(station = 조준한 작업대, target = 조준한 광석).</summary>
+    public bool Handle(AimAction action, WorkStation station = null, OreView target = null)
     {
-        if (Busy || Working || !Reaches(action, null)) return false;
+        if (Busy || Working || !Reaches(action, station, target)) return false;
         if (action == AimAction.Interact) { assistant.Begin(); return true; }
-        StartCoroutine(Run(action == AimAction.PutDown ? PutRun() : PickRun(action)));
+        if ((action == AimAction.PickByHand || action == AimAction.PickWithTongs) && target && !forging.Select(target)) return false;
+        StartCoroutine(Run(action == AimAction.PutDown ? PutRun(station) : PickRun(action)));
         return true;
     }
 
@@ -155,7 +176,7 @@ public class WorkMode : MonoBehaviour
         if (hand.Holding && station == anvil)
         {
             yield return hand.Put(motions.Rested(motions.AnvilRest));
-            OreAt = anvil;
+            ores.At = anvil;
         }
         if (grind && station == grind && forging.CanGrind && motions.Tongs.Holding) yield return forging.PutOnGrind(motions.OntoGrind());   // 칼날은 계속 집게에 물림
         if (NeedsOre && OreAt == station && station != grind) yield return forging.Resume();   // 두고 간 작업을 이어서(연마대는 칼날을 집지 않음)
@@ -165,7 +186,7 @@ public class WorkMode : MonoBehaviour
     {
         if (motions.Tongs.Holding && forging.OreOnAnvil)
         {
-            OreAt = anvil;
+            ores.At = anvil;
             yield return motions.LetGo();
         }
         if (forging.OnGrinder)   // 집게에 문 칼날을 숫돌에서 들어 올림
@@ -178,12 +199,14 @@ public class WorkMode : MonoBehaviour
         Working = false;
     }
 
-    /// <summary>든 재료를 먼저, 재료가 없으면 들고 있는 도구를 모두 각자 원래 자리에 둔다.</summary>
-    IEnumerator PutRun()
+    /// <summary>든 재료를 먼저(작업대 = 원래 자리·진열 자리, 보관대 = 칼날 자리), 재료가 없으면 들고 있는 도구를 모두 각자 원래 자리에 둔다.</summary>
+    IEnumerator PutRun(WorkStation station)
     {
         if (!HeldItem) { yield return motions.PutToolsDown(); yield break; }
-        yield return forging.PutOnBench(hand.Holding ? hand.Put(motions.Rested(motions.BenchRest)) : motions.OntoBench());
-        OreAt = bench;
+        PutPose(station, out var rest, out bool slot);
+        var place = hand.Holding ? hand.Put(motions.Rested(rest)) : motions.PlaceOn(rest);
+        yield return station == bench ? forging.PutOnBench(place) : place;   // 작업대에 놓을 때만 완료 판정
+        ores.Place(station, slot ? rest : (Pose?)null);
     }
 
     IEnumerator PickRun(AimAction action)
@@ -196,6 +219,6 @@ public class WorkMode : MonoBehaviour
             forging.OreLifted();
             yield return hand.Take(ore);
         }
-        OreAt = null;
+        ores.Lift();
     }
 }

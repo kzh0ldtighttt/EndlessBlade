@@ -120,7 +120,7 @@ public static class ForgeFlowProbe
             var e = (Quaternion.Inverse(body) * t.rotation).eulerAngles;
             sb.Append(' ').Append(t.name).Append(" p=").Append(p.ToString("F3")).Append(" e=").Append(e.ToString("F0"));
         }
-        var ore = Object.FindAnyObjectByType<OreView>();
+        var ore = Object.FindAnyObjectByType<OreSet>().Current;
         if (ore) sb.Append(" oreL=").Append(ore.Length.ToString("F4"));
         return sb.ToString();
     }
@@ -144,7 +144,7 @@ public static class ForgeFlowProbe
 
     static object Session(out System.Type type)
     {
-        var session = typeof(ForgingController).GetField("_session", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(Object.FindAnyObjectByType<ForgingController>());
+        var session = typeof(ForgingController).GetProperty("_session", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(Object.FindAnyObjectByType<ForgingController>());
         type = session.GetType();
         return session;
     }
@@ -156,7 +156,7 @@ public static class ForgeFlowProbe
         int hits = (int)type.GetProperty("Hits").GetValue(session);
         if (_holdHeat && (ForgeStep)type.GetProperty("Step").GetValue(session) == ForgeStep.Strike) type.GetProperty("Heat").SetValue(session, 1f);
         var work = Object.FindAnyObjectByType<WorkMode>();
-        var ore = Object.FindAnyObjectByType<OreView>();
+        var ore = Object.FindAnyObjectByType<OreSet>().Current;
         if (_clickFrame >= 0 && Time.frameCount < _clickFrame + 3) return;   // 클릭이 처리돼 동작이 시작될 때까지
         if (work.Busy || ore.IsMorphing) return;
         if (_clickFrame >= 0)

@@ -26,12 +26,18 @@ public class HeatGlow : MonoBehaviour
     [SerializeField, ColorUsage(false, true)] Color oreTint = new Color(0.43f, 0.36f, 0.30f);   // 1 넘으면 원석 텍스처를 밝힘
     [Tooltip("원석일 때 거칠기(1 = 무광). 낮추면 작업대·도구 위에서 광택으로 구분됨")]
     [SerializeField, Range(0f, 1f)] float oreRoughness = 1f;
+    [Tooltip("원석 모델의 금속성·거칠기 텍스처(광맥)를 원석일 때 쓸지. 은·금처럼 광맥이 금속으로 빛나는 광석만 켠다")]
+    [SerializeField] bool oreMetalMap;
+    [Tooltip("이 광석으로 만든 칼날의 색조(흰색 = 원래 강철색). 타격 진행도만큼 입혀지고 담금질·연마 뒤에도 유지")]
+    [SerializeField] Color bladeTint = Color.white;
     [Header("담금질·연마")]
     [Tooltip("담금질을 마친 표면색(채도 낮은 회색 강철). 기름 속 냉각 진행도만큼 원래 색에서 옮겨 감")]
     [SerializeField] Color quenchColor = new Color(0.52f, 0.53f, 0.55f);
     [Tooltip("담금질 뒤 거칠기(1 = 무광). 은은한 반사")]
     [SerializeField, Range(0f, 1f)] float quenchRoughness = 0.55f;
     [SerializeField, Range(0f, 1f)] float quenchMetallic = 0.7f;
+    [Tooltip("담금질 횟수(1~3회)별 식은 표면 밝기 배율. 3회가 가장 밝음(열색·연마 광택과 별개)")]
+    [SerializeField] float[] temperBrightness = { 1f, 1.12f, 1.25f };
     [Tooltip("연마를 끝까지(연마율 100%) 했을 때 거칠기. 낮을수록 조명 반사가 선명")]
     [SerializeField, Range(0f, 1f)] float polishRoughness = 0.12f;
     [SerializeField, Range(0f, 1f)] float polishMetallic = 0.9f;
@@ -39,13 +45,16 @@ public class HeatGlow : MonoBehaviour
     static readonly int Roughness = Shader.PropertyToID("roughnessFactor");
     static readonly int Metallic = Shader.PropertyToID("metallicFactor");
     static readonly int NormalScale = Shader.PropertyToID("normalTexture_scale");
+    static readonly int MetalRoughTexture = Shader.PropertyToID("metallicRoughnessTexture");
 
     MaterialPropertyBlock _block;
     Color[] _base;
     Vector3[] _finish;
     int[] _colorId, _emissionId;
     float _heat = -1f, _progress = -1f, _oreAlpha = 1f, _quench, _drawnQuench = -1f;
-    int _finishedIndex = -1;
+    int _finishedIndex = -1, _oreIndex = -1, _tempers, _drawnTempers = -1;
+    Renderer _oreRenderer;
+    Texture _oreOrm;
     bool _glossMapped, _drawnGloss;
 
     /// <summary>연마 0%(담금질 직후)·100% 때 거칠기와 금속성(위치별 광택 텍스처의 기준).</summary>
@@ -99,22 +108,37 @@ public class HeatGlow : MonoBehaviour
             var mat = r.sharedMaterial;
             _base[i] = _block.HasColor(_colorId[i]) ? _block.GetColor(_colorId[i]) : mat.HasProperty(_colorId[i]) ? mat.GetColor(_colorId[i]) : Color.white;
             _finish[i] = new Vector3(ReadFloat(mat, Roughness, 1f), ReadFloat(mat, Metallic, 0f), ReadFloat(mat, NormalScale, 1f));
+            if (r == _oreRenderer) _oreIndex = i;
         }
     }
 
     float ReadFloat(Material mat, int id, float fallback)
         => _block.HasFloat(id) ? _block.GetFloat(id) : mat.HasProperty(id) ? mat.GetFloat(id) : fallback;
 
-    /// <summary>담금질 냉각 진행도(0~1). 다음 SetSurface에서 반영.</summary>
-    public void SetFinish(float quench) => _quench = Mathf.Clamp01(quench);
+    /// <summary>담금질 냉각 진행도(0~1)와 마친 담금질 횟수. 다음 SetSurface에서 반영.</summary>
+    public void SetFinish(float quench, int tempers = 0)
+    {
+        _quench = Mathf.Clamp01(quench);
+        _tempers = tempers;
+    }
+
+    /// <summary>원석 렌더러와 그 모델의 금속성·거칠기 텍스처(oreMetalMap이 켜진 광석만 쓴다).</summary>
+    public void SetOreMetal(Renderer rock, Texture orm)
+    {
+        _oreRenderer = rock;
+        _oreOrm = oreMetalMap ? orm : null;
+    }
+
+    float Brightness => _tempers <= 0 || temperBrightness.Length == 0 ? 1f : temperBrightness[Mathf.Min(_tempers, temperBrightness.Length) - 1];
 
     /// <summary>oreAlpha = 원석(완성 칼날이 아닌 대상)의 불투명도. 형태가 완성되면 원석이 사라지고 칼날이 드러난다.</summary>
     public void SetSurface(float heat, float progress, float oreAlpha = 1f)
     {
-        if (progress == _progress && oreAlpha == _oreAlpha && _quench == _drawnQuench && _glossMapped == _drawnGloss
+        if (progress == _progress && oreAlpha == _oreAlpha && _quench == _drawnQuench && _glossMapped == _drawnGloss && _tempers == _drawnTempers
             && (heat == _heat || (heat > 0f && Mathf.Abs(heat - _heat) < 0.002f))) return;
         _drawnQuench = _quench;
         _drawnGloss = _glossMapped;
+        _drawnTempers = _tempers;
         if (_block == null) Init();   // 모든 Awake(파츠 색 톤 적용) 뒤에 원래 색을 읽도록 처음 칠할 때
         _heat = heat;
         _progress = progress;
@@ -124,13 +148,17 @@ public class HeatGlow : MonoBehaviour
         {
             var r = targets[i].renderer;
             r.GetPropertyBlock(_block);
-            var surface = Color.Lerp(Color.Lerp(oreTint, _base[i], progress), quenchColor, _quench);   // 기름에 식으며 강철색으로
+            var surface = Color.Lerp(Color.Lerp(oreTint, _base[i], progress), quenchColor * Brightness, _quench);   // 기름에 식으며 강철색으로(담금질할수록 밝게)
+            surface *= Color.Lerp(Color.white, bladeTint, progress);   // 광석별 칼날 색조
+            surface.a = 1f;
             var c = Color.Lerp(surface, glowColor, heat * tintStrength);
             c.a = i == _finishedIndex ? 1f : oreAlpha;
             _block.SetColor(_colorId[i], c);
             _block.SetColor(_emissionId[i], glowColor * (emissionIntensity * heat));
-            float rough = Mathf.Lerp(Mathf.Lerp(oreRoughness, _finish[i].x, progress), quenchRoughness, _quench);
-            float metal = Mathf.Lerp(Mathf.Lerp(0f, _finish[i].y, progress), quenchMetallic, _quench);
+            bool oreMap = i == _oreIndex && _oreOrm;   // 광맥: 텍스처가 금속성·거칠기를 정하고(계수 1) 진행도만큼 칼날 값으로
+            float rough = Mathf.Lerp(Mathf.Lerp(oreMap ? 1f : oreRoughness, _finish[i].x, progress), quenchRoughness, _quench);
+            float metal = Mathf.Lerp(Mathf.Lerp(oreMap ? 1f : 0f, _finish[i].y, progress), quenchMetallic, _quench);
+            if (oreMap) _block.SetTexture(MetalRoughTexture, _oreOrm);
             _block.SetFloat(Roughness, rough);
             _block.SetFloat(Metallic, _glossMapped && i == _finishedIndex ? polishMetallic : metal);
             _block.SetFloat(NormalScale, Mathf.Lerp(_finish[i].z * 0.15f, _finish[i].z, progress));

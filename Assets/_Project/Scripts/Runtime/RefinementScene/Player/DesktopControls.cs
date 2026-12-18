@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기. 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다. 모바일에서는 꺼져 ForgingController의 터치 흐름이 그대로 쓰인다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -50,7 +50,12 @@ public class DesktopControls : MonoBehaviour
 
     void Roam(Keyboard keyboard, Mouse mouse, bool use, bool relocked)
     {
-        if (!relocked) player.Turn(mouse.delta.ReadValue() * degreesPerPixel);   // 커서를 잠근 프레임의 튐은 버림
+        if (mouse.rightButton.isPressed && forging.InFire) player.LookAround(mouse.delta.ReadValue());   // 화로 가열 중 우클릭 드래그 = 둘러보기(집게·재료는 불 속 그대로)
+        else
+        {
+            if (player.LookingAround) player.RecenterLook();
+            if (!relocked) player.Turn(mouse.delta.ReadValue() * degreesPerPixel);   // 커서를 잠근 프레임의 튐은 버림
+        }
         player.Move(new Vector2(Axis(keyboard.dKey, keyboard.aKey), Axis(keyboard.wKey, keyboard.sKey)));
         float wheel = Notches(mouse);
         var item = work.HeldItem;
@@ -62,17 +67,19 @@ public class DesktopControls : MonoBehaviour
             hud.ShowInspect(true);
             return;
         }
-        var action = work.Decide(aim.Find(out var station), station);
-        hud.ShowAim(action, action == AimAction.Use ? station : null);
+        var action = work.Decide(aim.Find(out var station, out var aimedOre), station, aimedOre);
+        hud.ShowAim(action, action == AimAction.Use || action == AimAction.PutDown ? station : null);
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
-        else work.Handle(action);
+        else work.Handle(action, station, aimedOre);
     }
 
     void Work(Keyboard keyboard, Mouse mouse, bool use)
     {
         _leaving |= use;   // 동작 중에 누르면 끝난 뒤 종료
         hud.ShowWork(!work.Busy);
+        bool looking = mouse.rightButton.isPressed;   // 우클릭 드래그 = 둘러보기(시점만, 크랭크·타격으로 넘기지 않음). 떼도 작업을 마칠 때까지 그 시점 유지
+        if (looking && !work.Busy) player.LookAround(mouse.delta.ReadValue());
         if (work.Busy) return;
         if (_leaving) work.Leave();
         else if (grinder && grinder.Active && Notches(mouse) > 0f && work.HeldItem)   // 휠 업 = 집게에 문 칼날 감상(그동안 연마 입력은 뗀 상태)
@@ -82,11 +89,11 @@ public class DesktopControls : MonoBehaviour
             inspect.Begin(work.HeldItem);
             hud.ShowInspect(true);
         }
-        else if (grinder && grinder.Active && (_waitRelease &= mouse.leftButton.isPressed || mouse.rightButton.isPressed)) grinder.Halt();
-        else if (grinder && grinder.Active)   // 연마: 우클릭을 누른 채 위아래로 움직여 크랭크를 돌림, A/D 칼날 좌우, W/S 앞·뒷면(닿지 않을 때), 좌클릭 누르는 동안 숫돌에 댐
-            grinder.Drive(Axis(keyboard.dKey, keyboard.aKey), keyboard.wKey.wasPressedThisFrame ? 1 : keyboard.sKey.wasPressedThisFrame ? -1 : 0,
-                mouse.leftButton.isPressed, mouse.rightButton.isPressed, mouse.delta.ReadValue().y);
-        else if (mouse.leftButton.wasPressedThisFrame) work.Press(mouse.position.ReadValue());
+        else if (grinder && grinder.Active && (_waitRelease &= mouse.leftButton.isPressed)) grinder.Halt();
+        else if (grinder && grinder.Active)   // 연마: 좌클릭을 누른 채 위아래로 움직여 크랭크를 돌림, A/D 칼날 좌우, W 앞·뒷면 뒤집기(닿지 않을 때), S 누르는 동안 숫돌에 댐
+            grinder.Drive(Axis(keyboard.dKey, keyboard.aKey), keyboard.wKey.wasPressedThisFrame ? 1 : 0,
+                keyboard.sKey.isPressed, mouse.leftButton.isPressed && !looking, mouse.delta.ReadValue().y);
+        else if (!looking && mouse.leftButton.wasPressedThisFrame) work.Press(mouse.position.ReadValue());
     }
 
     void Inspect(Mouse mouse)

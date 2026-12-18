@@ -41,6 +41,12 @@ public class HandReach : MonoBehaviour
 
     [Header("움직임")]
     [SerializeField, Min(0.05f)] float reachSeconds = 0.35f;
+    [Header("일반 타격 떨림(이 손만, 쥔 도구는 그대로)")]
+    [SerializeField, Min(0f)] float joltDistance = 0.003f;
+    [Tooltip("떨림 횟수(초당)")]
+    [SerializeField, Min(1f)] float joltFrequency = 24f;
+    [Tooltip("떨림이 1/e로 줄어드는 시간(초). 5배가 지나면 끝")]
+    [SerializeField, Min(0.01f)] float joltDecay = 0.03f;
     [Tooltip("뻗을 때 위로 볼록한 높이(m)")]
     [SerializeField, Min(0f)] float reachArc = 0.06f;
 
@@ -55,6 +61,7 @@ public class HandReach : MonoBehaviour
     float _radius;
     Pose _from;
     float _blend = 1f, _bend, _bendFrom;   // 손목 꺾임 정도(0 = 편 손목)
+    float _jolt = -1f;   // 일반 타격 떨림 경과(초, 음수 = 없음)
     float _backUp;   // 손등 하늘 맞춤 정도(0~1)
 
     /// <summary>쥔 채 손등을 하늘 쪽으로 유지: 손잡이 축을 중심으로만 돌려 맞춰, 도구가 굴러도 손은 구르지 않는다(연마 중 집게·크랭크).</summary>
@@ -187,11 +194,36 @@ public class HandReach : MonoBehaviour
             if (!_holdingOre) position += Vector3.up * (reachArc * 4f * s * (1f - s));
             to = new Pose(position, Quaternion.Slerp(_from.rotation, to.rotation, s));
         }
+        if (_jolt >= 0f) to.position += Vector3.up * JoltOffset();
         transform.SetPositionAndRotation(to.position, to.rotation);
         _backUp = Mathf.MoveTowards(_backUp, KeepBackUp && _mode == Mode.Held ? 1f : 0f, Time.deltaTime / reachSeconds);
         _bend = Mathf.SmoothStep(_bendFrom, _mode == Mode.Held && _anchor == anchor ? 1f : 0f, _blend);
         _wrist.Aim(Elbow, maxWristBend, _bend);
         if (_jaw && _mode == Mode.Held) fingers.SetGap(_jaw.HandleGap);
+    }
+
+    /// <summary>망치가 닿은 순간 이 손만 짧고 약하게 위아래로 떤다.</summary>
+    public void Jolt() => _jolt = 0f;
+
+    float JoltOffset()
+    {
+        _jolt += Time.deltaTime;
+        float y = joltDistance * Mathf.Exp(-_jolt / joltDecay) * Mathf.Sin(_jolt * joltFrequency * 2f * Mathf.PI);
+        if (_jolt > joltDecay * 5f) _jolt = -1f;
+        return y;
+    }
+
+    /// <summary>빈손으로 쉬는 중(뻗거나 돌아오는 중이 아님).</summary>
+    public bool Resting => _mode == Mode.Idle && _blend >= 1f;
+
+    /// <summary>이번 프레임 카메라 기준의 빈손 자세(월드). 아직 갱신 전인 transform보다 한 프레임 앞선다.</summary>
+    public Pose RestPose
+    {
+        get
+        {
+            var idle = Screen.width > Screen.height ? _wideIdle : new Pose(idlePosition, Quaternion.Euler(idleEuler));
+            return new Pose(viewer.TransformPoint(idle.position), viewer.rotation * idle.rotation);
+        }
     }
 
     /// <summary>손바닥에 댈 손잡이 점. 집게가 벌어지면 손목 쪽 손잡이를 따라가, 손가락만 펴지고 손바닥은 붙어 있다.</summary>

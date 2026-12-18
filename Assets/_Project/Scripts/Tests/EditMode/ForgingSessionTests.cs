@@ -80,6 +80,28 @@ public class ForgingSessionTests
         for (int i = 0; i < s.TargetHits; i++) { s.TryBegin(ForgeTarget.Ore); s.RegisterHit(); s.Finish(); }
     }
 
+    /// <summary>담금질 회차: 끝까지 재가열 → 모루 → 추가 타격 10회 → 담금질 준비 완료.</summary>
+    static void Temper(ForgingSession s)
+    {
+        int n = 0;
+        do s.Tick(0.1f, inFire: true); while (s.Heat < 1f && ++n < 100);
+        Assert.AreEqual(ForgeStep.ToAnvil, s.Step, "다 달구면 모루에서 추가 타격");
+        Do(s, ForgeTarget.Anvil);
+        for (int i = 0; i < 10; i++)
+        {
+            Assert.IsFalse(s.QuenchReady);
+            Assert.IsTrue(s.TryBegin(ForgeTarget.Ore)); s.RegisterHit(2); s.Finish();
+        }
+        Assert.IsTrue(s.QuenchReady);
+        Assert.AreEqual(10, s.TemperHits, "보너스 없이 1타씩");
+        Assert.AreEqual(ForgeTarget.Quench, s.Next, "10회면 담금질 준비 완료");
+    }
+
+    static void Quench(ForgingSession s)
+    {
+        Assert.IsTrue(s.TryBegin(ForgeTarget.Quench)); s.BeginQuench(); s.Tick(3f); s.Finish();
+    }
+
     [Test]
     public void AfterShaping_ReheatQuench_RaisesDurabilityOnce_ThenGrindOrBench()
     {
@@ -94,9 +116,11 @@ public class ForgingSessionTests
         s.Tick(20f);
         Assert.AreEqual(heat, s.Heat, "완성 칼날은 담금질 전까지 열 유지");
         s.Lift();
-        HeatUp(s);
-        Assert.AreEqual(ForgeStep.ToQuench, s.Step, "다 달구면 담금질");
+        Temper(s);
+        Assert.AreEqual(ForgeStep.ToQuench, s.Step, "추가 타격을 마치면 담금질");
         Assert.AreEqual(0, s.Durability);
+        Assert.AreEqual(s.TargetHits, s.Hits, "추가 타격은 형태 타수에 안 들어감");
+        s.Lift();
         Assert.IsTrue(s.TryBegin(ForgeTarget.Quench));
         s.BeginQuench();
         s.Tick(3f);
@@ -106,8 +130,6 @@ public class ForgingSessionTests
         Assert.AreEqual(ForgeTarget.Grind, s.Next);
         Assert.IsFalse(s.CanComplete, "연마 전엔 진열대에 놓아도 완료 아님");
         Assert.IsFalse(s.TryBegin(ForgeTarget.Complete));
-        s.Tick(1f, inFire: true);
-        Assert.AreEqual(0f, s.Heat, "담금질한 칼날은 더 달구지 않음");
         s.Finish();
         Assert.AreEqual(1, s.Durability, "끝난 뒤 다시 불러도 한 번만");
         Assert.IsTrue(s.TryBegin(ForgeTarget.Grind));
@@ -147,8 +169,9 @@ public class ForgingSessionTests
         var s = ReadyToStrike();
         Shape(s);
         s.Lift();
-        HeatUp(s);
-        Assert.IsTrue(s.TryBegin(ForgeTarget.Quench)); s.BeginQuench(); s.Tick(3f); s.Finish();
+        Temper(s);
+        s.Lift();
+        Quench(s);
         Assert.IsFalse(s.TryBegin(ForgeTarget.Complete), "담금질만 한 칼날은 놓아도 완료 아님");
         Do(s, ForgeTarget.Grind);
         s.SetGrind(0.5f);
@@ -168,11 +191,10 @@ public class ForgingSessionTests
         var s = ReadyToStrike();
         Shape(s);
         s.Lift();
-        HeatUp(s);
+        Temper(s);
+        s.Lift();
         Assert.IsTrue(s.TryBegin(ForgeTarget.Quench));
         Assert.IsFalse(s.TryBegin(ForgeTarget.Quench), "담금질 중 중복 입력 막힘");
-        s.Tick(1f);
-        Assert.AreEqual(1f, s.Heat, "수면에 닿기 전엔 식지 않음");
         s.BeginQuench();
         s.Tick(0.25f, shapeReady: false);
         Assert.AreEqual(1f, s.Heat, "변형이 끝나기 전엔 냉각 시작 안 함");
@@ -184,6 +206,65 @@ public class ForgingSessionTests
         s.Finish();
         Assert.AreEqual(ForgeStep.ToGrind, s.Step);
         Assert.AreEqual(0f, s.Heat);
+    }
+
+    [Test]
+    public void TemperCycle_CooledReadyNeedsOnlyReheat_GrindFromOne_CapAtThree()
+    {
+        var s = ReadyToStrike();
+        Shape(s);
+        s.Lift();
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Grind), "담금질 전엔 연마 없음");
+        Temper(s);
+        s.Lift();
+        s.Tick(60f);
+        Assert.IsTrue(s.NeedsReheat, "준비 완료 뒤 식으면 재가열");
+        Assert.IsFalse(s.TryBegin(ForgeTarget.Quench), "식은 칼날은 담금질 막힘");
+        Assert.AreEqual(10, s.TemperHits, "10회 완료는 유지");
+        s.Tick(0.5f, inFire: true);
+        Assert.IsFalse(s.NeedsReheat);
+        Assert.AreEqual(ForgeTarget.Quench, s.Next, "재가열만으로 담금질 가능");
+        Quench(s);
+        Assert.AreEqual(1, s.Durability);
+        Assert.AreEqual(0, s.TemperHits, "담금질하면 다음 회차 타격은 처음부터");
+        Assert.AreEqual(ForgeTarget.Grind, s.Next, "1회부터 연마 가능");
+        for (int k = 2; k <= 3; k++)
+        {
+            Temper(s);
+            s.Lift();
+            Quench(s);
+            Assert.AreEqual(k, s.Durability);
+        }
+        s.Tick(2f, inFire: true);
+        Assert.AreEqual(0f, s.Heat, "3회 뒤엔 더 달구지 않음");
+        Assert.AreEqual(3, s.Durability, "최대 3회");
+        Assert.AreEqual(ForgeTarget.Grind, s.Next);
+    }
+
+    [Test]
+    public void AfterGrindStarts_NoMoreTempering()
+    {
+        var s = ReadyToStrike();
+        Shape(s);
+        s.Lift();
+        Temper(s);
+        s.Lift();
+        Quench(s);
+        Do(s, ForgeTarget.Grind);
+        s.SetGrind(0.3f);
+        s.Lift();
+        s.Tick(2f, inFire: true);
+        Assert.AreEqual(0f, s.Heat, "연마를 시작한 칼날은 더 달구지 않음");
+        Assert.AreEqual(ForgeTarget.Grind, s.Next);
+    }
+
+    [Test]
+    public void ToolsReady_SkipsToolStep_ForNextOre()
+    {
+        var s = New();
+        s.ToolsReady();
+        Assert.AreEqual(ForgeTarget.Ore, s.Next);
+        Assert.IsTrue(s.Pristine);
     }
 
     [Test]

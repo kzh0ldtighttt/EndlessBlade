@@ -38,12 +38,6 @@ public class TongsRig : MonoBehaviour
     [SerializeField, Range(-90f, 90f)] float longYaw = 15f;
     [Tooltip("긴 소재·칼날을 집을 때 집게가 시선보다 오른쪽으로 향하는 각도의 범위(도). 이 안에서 칼날 방향에 맞추고, 벗어나면 왼손목이 꺾인다")]
     [SerializeField] Vector2 longAim = new Vector2(20f, 60f);
-    [Header("보너스 타격 떨림(문 점을 중심으로 손잡이만 흔들림)")]
-    [SerializeField, Min(0f)] float shakeAngle = 2.5f;
-    [Tooltip("떨림 횟수(초당)")]
-    [SerializeField, Min(1f)] float shakeFrequency = 26f;
-    [Tooltip("떨림이 1/e로 줄어드는 시간(초)")]
-    [SerializeField, Min(0.01f)] float shakeDecay = 0.06f;
     [Header("움직임")]
     [Tooltip("집게를 쥔 왼손")]
     [SerializeField] HandReach hand;
@@ -63,7 +57,9 @@ public class TongsRig : MonoBehaviour
     bool _press;           // Follow: 누르는 각도로 맞춤(아니면 문 각도 그대로)
     bool _attached;        // Follow: 이미 잡고 있던 원석(옮기는 동안 집게 끝을 붙인 채 돌기만)
     Pose _from, _rest;
-    float _blend = 1f, _gripped = -1f, _biteRoll, _shake = -1f;
+    float _blend = 1f, _gripped = -1f, _biteRoll;
+    Pose _handLocal;          // 집게 기준 왼손 자세(들기 시작할 때 한 번 읽음: 매 프레임 읽으면 손↔집게가 서로 따라가며 떨림)
+    HandReach _mirrorReach;   // 오른손(쉬는 중이면 이번 프레임 자세를 직접 계산: 갱신 전 transform은 한 프레임 늦음)
 
     public Collider Touch => touch;
     /// <summary>손에 들려 있음(작업대에 놓이지 않음).</summary>
@@ -71,7 +67,11 @@ public class TongsRig : MonoBehaviour
     /// <summary>원석·칼날을 물고 있음.</summary>
     public bool Holding => _ore;
 
-    void Awake() { _from = _rest = new Pose(transform.position, transform.rotation); }
+    void Awake()
+    {
+        _from = _rest = new Pose(transform.position, transform.rotation);
+        if (mirrorHand) _mirrorReach = mirrorHand.GetComponent<HandReach>();
+    }
 
     /// <summary>손에 든다. 재료를 물고 있으면 지금 문 각도 그대로 함께 든다.
     /// 긴 소재는 물린 점을 축으로 집게 방향에 맞춰 돌려 든다(집게째 돌리면 왼손목이 꺾임).</summary>
@@ -85,6 +85,11 @@ public class TongsRig : MonoBehaviour
             _heading = _ore.IsLong ? Quaternion.Euler(liftAim.y, longYaw, 0f) : Quaternion.Inverse(Body) * transform.rotation;
         }
         if (jaw) jaw.SetHeld(true);
+        if (hand)
+        {
+            var local = Quaternion.Inverse(transform.rotation);
+            _handLocal = new Pose(local * (hand.transform.position - transform.position), local * hand.transform.rotation);
+        }
         return Blend(Mode.Carry);
     }
 
@@ -115,9 +120,6 @@ public class TongsRig : MonoBehaviour
         _mode = Mode.Follow;
         _blend = 1f;
     }
-
-    /// <summary>보너스 타격이 닿은 순간 손잡이를 짧게 떤다. 왼손은 손잡이를 따라오고 턱은 문 점에 남는다.</summary>
-    public void Shake() => _shake = 0f;
 
     IEnumerator Attach(OreView ore, bool press)
     {
@@ -177,20 +179,12 @@ public class TongsRig : MonoBehaviour
             jaw.Grip(_gripped);
         }
         if (jaw && _ore) jaw.SetRollOffset(_biteRoll = TongsAngles.BiteRoll(transform.up, _ore.transform.up, grip.forward, _biteRoll));
-        if (_shake >= 0f && follow) ShakeHandle();
         if (_mode != Mode.Carry || !_ore) return;
         _ore.transform.rotation = transform.rotation * Quaternion.Slerp(_graspFrom, _grasp, s);
         _ore.transform.position += grip.position - _ore.transform.TransformPoint(_bite);
         float lift = Mathf.Max(0f, _carryFloor - _ore.WorldBottom);
         transform.position += Vector3.up * lift;
         _ore.transform.position += Vector3.up * lift;
-    }
-
-    void ShakeHandle()
-    {
-        _shake += Time.deltaTime;
-        transform.RotateAround(grip.position, transform.right, shakeAngle * Mathf.Exp(-_shake / shakeDecay) * Mathf.Sin(_shake * shakeFrequency * 2f * Mathf.PI));
-        if (_shake > shakeDecay * 5f) _shake = -1f;
     }
 
     /// <summary>왼손목을 정해진 좌우 자리에 두려면 집게를 오른쪽으로 옮길 거리(m).</summary>
@@ -204,10 +198,10 @@ public class TongsRig : MonoBehaviour
     {
         if (MirrorsHand)
         {
-            var wrist = HandMirror.Mirror(new Pose(mirrorHand.position, mirrorHand.rotation), viewer.position, Body);
-            var local = Quaternion.Inverse(transform.rotation);   // 손은 손잡이에 고정돼 집게 기준 자세가 변하지 않음
-            var rot = wrist.rotation * Quaternion.Inverse(local * hand.transform.rotation);
-            return new Pose(wrist.position - rot * (local * (hand.transform.position - transform.position)), rot);
+            var source = _mirrorReach && _mirrorReach.Resting ? _mirrorReach.RestPose : new Pose(mirrorHand.position, mirrorHand.rotation);
+            var wrist = HandMirror.Mirror(source, viewer.position, Body);
+            var rot = wrist.rotation * Quaternion.Inverse(_handLocal.rotation);   // 손은 손잡이에 고정돼 집게 기준 자세가 변하지 않음
+            return new Pose(wrist.position - rot * _handLocal.position, rot);
         }
         if (!_ore)
         {

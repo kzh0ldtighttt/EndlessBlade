@@ -7,7 +7,8 @@ using UnityEngine.UI;
 public class GrindProgressHud : MonoBehaviour
 {
     [SerializeField] GrindingStation grinder;
-    [SerializeField] GrindGloss gloss;
+    [Tooltip("작업대의 광석들(연마 지도는 지금 광석의 것)")]
+    [SerializeField] OreSet ores;
     [Tooltip("켜고 끌 묶음(아이콘 두 개의 부모)")]
     [SerializeField] GameObject root;
     [SerializeField] RawImage front, back;
@@ -24,6 +25,8 @@ public class GrindProgressHud : MonoBehaviour
     Color32[] _pixels;
     float _painted = -1f, _lastPaint;
     int _face = -1;
+    GrindGloss _drawn;   // 마지막으로 칠한 광석의 지도(광석이 바뀌면 다시 칠함)
+    GrindGloss gloss => ores.Current.Gloss;
 
     void Awake() => root.SetActive(false);
 
@@ -41,7 +44,7 @@ public class GrindProgressHud : MonoBehaviour
             backFrame.enabled = face == 1;
         }
         float progress = gloss.Progress;
-        if (progress != _painted && Time.time - _lastPaint >= paintInterval) Paint(progress);
+        if (_drawn != gloss || (progress != _painted && Time.time - _lastPaint >= paintInterval)) Paint(progress);
     }
 
     void Build()
@@ -58,6 +61,7 @@ public class GrindProgressHud : MonoBehaviour
     void Paint(float progress)
     {
         _painted = progress;
+        _drawn = gloss;
         _lastPaint = Time.time;
         var width = gloss.Width;
         var level = gloss.Map.Level;

@@ -40,6 +40,7 @@ public class OreView : MonoBehaviour
     [SerializeField, Min(0f)] float touchPadding = 0.03f;
 
     static readonly int OreTextureId = Shader.PropertyToID("baseColorTexture");
+    static readonly int OreOrmId = Shader.PropertyToID("metallicRoughnessTexture");
 
     Mesh _mesh;
     OreSurfaceBlend _surfaceBlend;
@@ -54,6 +55,11 @@ public class OreView : MonoBehaviour
     Vector3[] _blade;   // 완성 칼날 꼭짓점(피벗 좌표)
 
     public bool IsFinished { get; private set; }
+    /// <summary>작업대 위 처음 자리(월드).</summary>
+    public Pose Home { get; private set; }
+    /// <summary>이 광석의 연마 광택 지도·타격 진동(같은 오브젝트).</summary>
+    public GrindGloss Gloss { get; private set; }
+    public OreShake Shake { get; private set; }
     public bool IsMorphing => _t < 1f;
     /// <summary>집게가 무는 자리의 지금 두께(m, 원석 로컬 y).</summary>
     public float HoldThickness => _holdThickness;
@@ -93,6 +99,9 @@ public class OreView : MonoBehaviour
 
     void Awake()
     {
+        Home = new Pose(transform.position, transform.rotation);
+        Gloss = GetComponent<GrindGloss>();
+        Shake = GetComponent<OreShake>();
         _mesh = Instantiate(visual.sharedMesh);
         visual.sharedMesh = _mesh;
         _mesh.MarkDynamic();
@@ -113,6 +122,7 @@ public class OreView : MonoBehaviour
         if (heatMaterial) bladeRenderer.sharedMaterial = heatMaterial;
         var rockRenderer = _rock = visual.GetComponent<MeshRenderer>();
         var oreTexture = rockRenderer.sharedMaterial ? rockRenderer.sharedMaterial.GetTexture(OreTextureId) : null;   // 광석 모델 자체 색 텍스처(UV0)
+        var oreOrm = rockRenderer.sharedMaterial && rockRenderer.sharedMaterial.HasProperty(OreOrmId) ? rockRenderer.sharedMaterial.GetTexture(OreOrmId) : null;   // 광맥 금속성·거칠기(UV0)
         rockRenderer.sharedMaterials = bladeRenderer.sharedMaterials;
         if (finishedPart)
         {
@@ -120,6 +130,7 @@ public class OreView : MonoBehaviour
             PartVisuals.ApplyGloss(finished.gameObject, finishedPart);
         }
         glow.AddFinishedRenderer(bladeRenderer);
+        glow.SetOreMetal(rockRenderer, oreOrm);
         _surfaceBlend = new OreSurfaceBlend(rockRenderer, _mesh, _keys[OreShapes.KeyCount - 1], blade, finished.sharedMesh.uv, oreTexture);
         finished.gameObject.SetActive(false);
         Apply(0f);
@@ -139,10 +150,10 @@ public class OreView : MonoBehaviour
         surface.sharedMesh = _mesh;
     }
 
-    /// <summary>열량, 담금질 냉각 진행도, 광택 단계(0~1)를 표면에 반영한다(매 프레임).</summary>
-    public void SetSurface(float heat, float quench)
+    /// <summary>열량, 담금질 냉각 진행도, 마친 담금질 횟수(식은 표면 밝기 단계)를 표면에 반영한다(매 프레임).</summary>
+    public void SetSurface(float heat, float quench, int tempers = 0)
     {
-        glow.SetFinish(quench);
+        glow.SetFinish(quench, tempers);
         glow.SetSurface(heat, Mathf.Clamp01(_shown * 0.5f), _alpha);
     }
 

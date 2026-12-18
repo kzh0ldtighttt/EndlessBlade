@@ -12,7 +12,8 @@ public class ForgingMotions : MonoBehaviour
     [Tooltip("왼손(집게)·오른손(망치) 장갑. 비우면 도구만 움직임")]
     [SerializeField] HandReach leftHand;
     [SerializeField] HandReach rightHand;
-    [SerializeField] OreView ore;
+    [Tooltip("작업대의 광석들(동작은 지금 광석에)")]
+    [SerializeField] OreSet ores;
     [Tooltip("모루 상판 가운데 원석을 놓을 지점(원석 바닥 가운데, +z = 칼끝 방향. 칼끝은 플레이어 오른쪽으로 맞춤)")]
     [SerializeField] Transform anvilSpot;
     [Tooltip("칼날을 내려놓을 작업대 위 지점(칼날 피벗 위치·자세)")]
@@ -26,7 +27,7 @@ public class ForgingMotions : MonoBehaviour
     [Tooltip("모루 위에서 회전하기 전에 소재를 띄울 간격(m)")]
     [SerializeField, Min(0.02f)] float anvilClearance = 0.17f;
 
-    Pose _benchOre;  // 작업대 위 원석의 원래 자리
+    OreView ore => ores.Current;
 
     public TongsRig Tongs => tongs;
     public HammerRig Hammer => hammer;
@@ -39,10 +40,8 @@ public class ForgingMotions : MonoBehaviour
     public Vector3 LeftRest => leftHand.RestPoint;
     public Vector3 RightRest => rightHand.RestPoint;
 
-    void Start() => _benchOre = new Pose(ore.transform.position, ore.transform.rotation);
-
     /// <summary>작업대에 재료를 둘 자리: 짧은 원석은 원래 자리, 길어진 소재·칼날은 칼날 자리.</summary>
-    public Pose BenchRest => ore.IsLong ? new Pose(benchSpot.position, benchSpot.rotation) : _benchOre;
+    public Pose BenchRest => ore.IsLong ? new Pose(benchSpot.position, benchSpot.rotation) : ore.Home;
     /// <summary>든 재료를 rest에 내려놓을 자세: 덩어리는 손안에서 돌지 않게 지금 향한 쪽 그대로 눕힌다.</summary>
     public Pose Rested(Pose rest) => ore.IsLong ? rest : new Pose(rest.position, Quaternion.LookRotation(Vector3.ProjectOnPlane(ore.transform.forward, Vector3.up), Vector3.up));
     /// <summary>모루에 놓을 자세: 왼쪽(집게) = 뿌리, 오른쪽 = 칼끝.</summary>
@@ -106,6 +105,9 @@ public class ForgingMotions : MonoBehaviour
 
     /// <summary>작업대 위에 재료를 내려놓고 집게를 뗀다.</summary>
     public IEnumerator OntoBench() => PlaceAndRelease(Rested(BenchRest));
+
+    /// <summary>집게로 문 재료를 rest(보관대·진열대 칼날 자리 등)에 내려놓고 집게를 뗀다.</summary>
+    public IEnumerator PlaceOn(Pose rest) => PlaceAndRelease(Rested(rest));
 
     /// <summary>집게로 문 칼날을 숫돌 위 대기 자세로 옮긴다(집게는 놓지 않고 문 각도 그대로 따라감, 이후 연마대가 칼날을 움직임).</summary>
     public IEnumerator OntoGrind()

@@ -26,7 +26,11 @@ public class WorkFraming : MonoBehaviour
         return Blend(player.GazeAt(target), fov, null);
     }
 
-    public IEnumerator Exit() => Blend(_freeGaze, _freeFov, null);
+    public IEnumerator Exit()
+    {
+        player.RecenterLook();   // 작업 중 둘러본 시점도 함께 되돌림
+        return Blend(_freeGaze, _freeFov, null);
+    }
 
     IEnumerator Blend(Vector2 gaze, float fov, Vector3? feet)
     {

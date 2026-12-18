@@ -10,7 +10,8 @@ public class GrindingStation : MonoBehaviour
 {
     [SerializeField] ForgingController forging;
     [SerializeField] WorkStation station;
-    [SerializeField] OreView ore;
+    [Tooltip("작업대의 광석들(연마는 지금 광석)")]
+    [SerializeField] OreSet ores;
     [SerializeField] Camera view;
     [Tooltip("숫돌(회전축 = 로컬 axle)")]
     [SerializeField] Transform wheel;
@@ -23,7 +24,6 @@ public class GrindingStation : MonoBehaviour
     [SerializeField] StrikeSparks sparks;
     [Tooltip("닿는 동안 불똥을 튀기는 간격(초)")]
     [SerializeField, Min(0.02f)] float sparkInterval = 0.07f;
-    [SerializeField] GrindGloss gloss;
     [SerializeField] GrindSound sound;
     [Tooltip("크랭크 회전음(속도에 따라 음량·높이, 멈추면 정지). 연마음과 따로")]
     [SerializeField] GrindSound crankSound;
@@ -82,6 +82,9 @@ public class GrindingStation : MonoBehaviour
     /// <summary>숫돌 위 띄운 간격(m, 0 = 접촉).</summary>
     public float Gap => _gap;
     /// <summary>숫돌 쪽(아래)을 향한 칼날 면(0 = 로컬 -y, 1 = +y).</summary>
+    OreView ore => ores.Current;
+    GrindGloss gloss => ores.Current.Gloss;
+
     public int DownFace => Vector3.Dot(ore.transform.up, Vector3.up) >= 0f ? 0 : 1;
 
     void Awake()

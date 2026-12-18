@@ -46,8 +46,8 @@ public class AssistantWalker : MonoBehaviour
     [SerializeField] Texture2D[] front, back, left, right, idle;
     [Tooltip("흰 판 층에 쓸 실루엣(앞면 프레임과 같은 순서)")]
     [SerializeField] Texture2D[] frontMask, leftMask, rightMask, idleMask;
-
-    static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
+    [Tooltip("뒤에서 볼 때 흰 판 층에 쓸 뒷모습 실루엣(back과 같은 순서, Mask/WalkRear_*). 비어 있으면 뒤에서 볼 때 흰 판 층을 숨김")]
+    [SerializeField] Texture2D[] backMask = new Texture2D[0];
 
     enum Mode { Wander, Travel, Hold }
 
@@ -59,12 +59,11 @@ public class AssistantWalker : MonoBehaviour
     float _speedScale = 1f;
     bool _homing, _hasLook;
     Vector3 _look;
-    MaterialPropertyBlock _block;
+    AssistantSprites _sprites;
     System.Func<Vector2, bool> _clear;
     WanderSchedule _schedule;
     Vector2 _at, _to;
     Texture2D[] _frames, _masks;
-    Texture2D _shownFront, _shownBack;
     Quaternion _facing;
     float _walked;
 
@@ -79,6 +78,8 @@ public class AssistantWalker : MonoBehaviour
     public float BaseSpeed => speed;
     public Vector3 Feet => World(_at);
     public Transform Card => card;
+    /// <summary>1인칭 카메라(플레이어 위치).</summary>
+    public Transform Viewer => viewer;
 
     /// <summary>NavMesh 경로로 world까지 speedScale배 속도로 걸어가 멈춘다(도착하면 Hold, lookAt이 있으면 앞면이 그 점을 봄). 끝까지 가는 경로가 없으면 false(지금 행동 그대로).</summary>
     public bool TravelTo(Vector3 world, float speedScale, Vector3? lookAt)
@@ -115,7 +116,7 @@ public class AssistantWalker : MonoBehaviour
 
     void Awake()
     {
-        _block = new MaterialPropertyBlock();
+        _sprites = new AssistantSprites(picture, backPicture, edges);
         _path = new NavMeshPath();
         _clear = to => !NavMesh.Raycast(World(_at), World(to), out _, NavMesh.AllAreas);
         _schedule = new WanderSchedule(walkSeconds, idleSeconds, nearDistance, farDistance, _rng);
@@ -137,17 +138,18 @@ public class AssistantWalker : MonoBehaviour
         _at = Vector2.MoveTowards(_at, _to, CurrentSpeed * dt);
         _walked += (_at - before).magnitude;
         card.SetPositionAndRotation(World(_at), Quaternion.RotateTowards(card.rotation, _facing, turnSpeed * dt));
+        bool backSeen = Vector3.Dot(card.forward, viewer.position - card.position) > 0f;   // 앞면 그림 = 판 -z 쪽 → 카메라가 +z 쪽이면 뒷모습이 보임
         if (_at != before)
         {
             float cycle = _walked / strideMeters;
             int i = (int)(cycle * _frames.Length) % _frames.Length;
-            Show(_frames[i], _masks[i], back[(int)(cycle * back.Length) % back.Length]);
+            Show(_frames[i], _masks[i], (int)(cycle * back.Length) % back.Length, backSeen);
             face.Show(-1);
         }
         else
         {
             int i = (int)(Time.time / idleFrameSeconds) % idle.Length;
-            Show(idle[i], idleMask[i], back[0]);
+            Show(idle[i], idleMask[i], 0, backSeen);
             face.Show(i);
         }
     }
@@ -216,23 +218,11 @@ public class AssistantWalker : MonoBehaviour
         _facing = Quaternion.LookRotation(new Vector3(-faceTo.x, 0f, -faceTo.y));   // 앞면 그림은 판의 -z 쪽
     }
 
-    void Show(Texture2D frontFrame, Texture2D mask, Texture2D backFrame)
+    /// <summary>흰 판 층(양면)은 보이는 쪽 그림의 실루엣을 쓴다: 앞에서 보면 앞면 프레임 실루엣, 뒤에서 보면 뒷모습 실루엣(없으면 숨김 — 앞모습 실루엣이 뒷모습 둘레로 비치지 않게).</summary>
+    void Show(Texture2D frontFrame, Texture2D mask, int backIndex, bool backSeen)
     {
-        if (frontFrame == _shownFront && backFrame == _shownBack) return;
-        if (frontFrame != _shownFront)
-        {
-            _block.SetTexture(BaseMap, frontFrame);
-            picture.SetPropertyBlock(_block);
-            _block.SetTexture(BaseMap, mask);
-            foreach (var edge in edges) edge.SetPropertyBlock(_block);
-        }
-        if (backFrame != _shownBack)
-        {
-            _block.SetTexture(BaseMap, backFrame);
-            backPicture.SetPropertyBlock(_block);
-        }
-        _shownFront = frontFrame;
-        _shownBack = backFrame;
+        var edge = !backSeen ? mask : backMask != null && backIndex < backMask.Length ? backMask[backIndex] : null;
+        _sprites.Show(frontFrame, back[backIndex], edge, backSeen);
     }
 
     Vector3 World(Vector2 local) => transform.TransformPoint(new Vector3(local.x, 0f, local.y));

@@ -21,13 +21,21 @@ public class PlayerRig : MonoBehaviour
     [SerializeField, Min(0.05f)] float focusSeconds = 0.45f;
     [Tooltip("걷는 길의 꺾인 곳을 둥글게 펴는 횟수")]
     [SerializeField, Range(0, 3)] int pathSmoothing = 2;
+    [Header("둘러보기(작업 중 우클릭 드래그)")]
+    [Tooltip("손·도구가 따르는 작업 시점(head와 같은 자리). 둘러보기로 카메라만 돌려도 이 기준은 그대로라 손·도구가 제자리에 있다")]
+    [SerializeField] Transform handFrame;
+    [Tooltip("둘러보기 한계(도): x 좌우, y 위아래")]
+    [SerializeField] Vector2 lookLimits = new Vector2(75f, 50f);
+    [Tooltip("둘러본 시점이 작업 시점으로 돌아오는 시간(초)")]
+    [SerializeField, Min(0.05f)] float lookReturnSeconds = 0.25f;
 
     readonly Vector3[] _corners = new Vector3[MaxCorners];
     readonly Vector3[] _path = new Vector3[MaxPoints], _swap = new Vector3[MaxPoints];
     NavMeshPath _nav;
     float _yaw, _pitch, _yawVel, _pitchVel;
-    bool _focusing, _turnWhileWalking;
+    bool _focusing, _turnWhileWalking, _lookReturn;
     Vector3 _focus;
+    Vector2 _look, _lookVel;   // 둘러보기: 작업 시점에서 카메라만 더 돈 각도(도: x 오른쪽, y 아래)
 
     /// <summary>지금 서 있는 작업 지점(걷는 중이거나 처음엔 null).</summary>
     public Transform At { get; private set; }
@@ -38,7 +46,23 @@ public class PlayerRig : MonoBehaviour
         _nav = new NavMeshPath();
         _yaw = transform.eulerAngles.y;
         _pitch = Mathf.DeltaAngle(0f, head.localEulerAngles.x);
+        if (handFrame) handFrame.SetLocalPositionAndRotation(head.localPosition, head.localRotation);
     }
+
+    /// <summary>손·도구 기준(작업 시점)은 그대로 두고 카메라만 돌려 둘러본다(드래그 픽셀).</summary>
+    public void LookAround(Vector2 deltaPixels)
+    {
+        _lookReturn = false;
+        var d = deltaPixels * (lookDegrees / Mathf.Max(1, Screen.height));
+        _look = new Vector2(Mathf.Clamp(_look.x + d.x, -lookLimits.x, lookLimits.x), Mathf.Clamp(_look.y - d.y, -lookLimits.y, lookLimits.y));
+        Apply();
+    }
+
+    /// <summary>둘러본 시점을 작업 시점으로 부드럽게 되돌린다.</summary>
+    public void RecenterLook() => _lookReturn = _look != Vector2.zero;
+
+    /// <summary>둘러보기로 카메라가 작업 시점에서 벗어나 있음.</summary>
+    public bool LookingAround => _look != Vector2.zero;
 
     /// <summary>드래그로 시점을 돌린다(걷는 중에도). 자동 바라보기는 해제.</summary>
     public void Look(Vector2 deltaPixels) => Turn(deltaPixels * (lookDegrees / Mathf.Max(1, Screen.height)));
@@ -100,6 +124,12 @@ public class PlayerRig : MonoBehaviour
 
     void Update()
     {
+        if (_lookReturn)
+        {
+            _look = Vector2.SmoothDamp(_look, Vector2.zero, ref _lookVel, lookReturnSeconds * 0.5f);
+            if (_look.sqrMagnitude < 0.01f) { _look = _lookVel = Vector2.zero; _lookReturn = false; }
+            Apply();
+        }
         if (!_focusing) return;
         var (yaw, pitch) = ViewAngles(_focus - head.position);
         _yaw = Mathf.SmoothDampAngle(_yaw, yaw, ref _yawVel, focusSeconds);
@@ -184,6 +214,8 @@ public class PlayerRig : MonoBehaviour
     void Apply()
     {
         transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
-        head.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        var work = Quaternion.Euler(_pitch, 0f, 0f);
+        head.localRotation = _look == Vector2.zero ? work : Quaternion.Euler(0f, _look.x, 0f) * Quaternion.Euler(Mathf.Clamp(_pitch + _look.y, -89f, 89f), 0f, 0f);
+        if (handFrame) handFrame.localRotation = work;
     }
 }

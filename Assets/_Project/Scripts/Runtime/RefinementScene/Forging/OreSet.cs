@@ -1,0 +1,107 @@
+using System;
+using UnityEngine;
+
+/// <summary>작업대의 광석들(철·은·금 등)과 지금 다루는 광석 하나(Current). 광석마다 놓인 곳(작업대·보관대·진열대, 들고 있으면 null)과
+/// 칼날 자리를 기억한다. 진행 상태(ForgingSession)는 ForgingController가 같은 순서로 광석마다 따로 갖는다.
+/// 다른 광석은 지금 광석을 들고 있지 않고 작업대·보관대·진열대에 내려놓았을 때만 고를 수 있다(모루·연마대에 둔 채 바꾸지 않음).</summary>
+public class OreSet : MonoBehaviour
+{
+    [Tooltip("광석들(순서 = 진행 상태 순서). 처음엔 모두 작업대(home)에 놓임")]
+    [SerializeField] OreView[] ores;
+    [Tooltip("광석이 처음 놓인 작업대(도구·광석 진열대)")]
+    [SerializeField] WorkStation home;
+    [Tooltip("작업 중인 칼날을 두는 보관대")]
+    [SerializeField] WorkStation storage;
+    [Tooltip("보관대 위 칼날 자리(칼날 피벗 위치·자세)")]
+    [SerializeField] Transform[] storeSlots;
+    [Tooltip("진열대 위 완성 칼날 자리(칼날 피벗 위치·자세)")]
+    [SerializeField] Transform[] displaySlots;
+
+    int _current;
+    WorkStation[] _at;
+    Transform[] _slot;   // 광석마다 차지한 칼날 자리(없으면 null)
+
+    public OreView Current => ores[_current];
+    public int Index => _current;
+    public int Count => ores.Length;
+    public OreView this[int i] => ores[i];
+    public WorkStation Storage => storage;
+    /// <summary>지금 광석이 바뀜(새 광석을 집기 직전).</summary>
+    public event Action Changed;
+
+    /// <summary>지금 광석이 놓인 작업대(들고 있으면 null).</summary>
+    public WorkStation At
+    {
+        get => _at[_current];
+        set => _at[_current] = value;
+    }
+
+    void Awake()
+    {
+        _at = new WorkStation[ores.Length];
+        _slot = new Transform[ores.Length];
+        for (int i = 0; i < ores.Length; i++) _at[i] = home;
+    }
+
+    /// <summary>터치 콜라이더의 광석(없으면 null).</summary>
+    public OreView Find(Collider touch)
+    {
+        foreach (var o in ores) if (o.Touch == touch) return o;
+        return null;
+    }
+
+    public int IndexOf(OreView ore) => Array.IndexOf(ores, ore);
+
+    /// <summary>ore가 놓인 작업대(들고 있으면 null).</summary>
+    public WorkStation AtOf(OreView ore) => _at[IndexOf(ore)];
+
+    /// <summary>ore로 바꿔 다룰 수 있음: 같은 광석이거나, 지금 광석과 ore가 모두 작업대·보관대·진열대에 놓여 있음.</summary>
+    public bool CanSelect(OreView ore)
+    {
+        if (ore == Current) return true;
+        return Parked(_at[_current]) && Parked(AtOf(ore));
+    }
+
+    bool Parked(WorkStation at) => at && (at == home || at == storage);
+
+    /// <summary>ore를 지금 광석으로(CanSelect일 때만). 바뀌면 true.</summary>
+    public bool Select(OreView ore)
+    {
+        if (ore == Current || !CanSelect(ore)) return false;
+        _current = IndexOf(ore);
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>지금 광석을 집어 듦: 놓였던 칼날 자리를 비운다.</summary>
+    public void Lift()
+    {
+        _at[_current] = null;
+        _slot[_current] = null;
+    }
+
+    /// <summary>station(보관대 또는 진열대)에 남은 칼날 자리. 없으면 false.</summary>
+    public bool FreeSlot(WorkStation station, out Pose pose)
+    {
+        var slots = station == storage ? storeSlots : displaySlots;
+        foreach (var s in slots)
+        {
+            if (Array.IndexOf(_slot, s) >= 0) continue;
+            pose = new Pose(s.position, s.rotation);
+            return true;
+        }
+        pose = default;
+        return false;
+    }
+
+    /// <summary>지금 광석을 station의 칼날 자리(pose 위치)에 놓았다고 기록한다. 덩어리를 원래 자리에 둔 경우 slot 없이 station만.</summary>
+    public void Place(WorkStation station, Pose? slotPose)
+    {
+        _at[_current] = station;
+        _slot[_current] = null;
+        if (slotPose is not Pose p) return;
+        var slots = station == storage ? storeSlots : displaySlots;
+        foreach (var s in slots)
+            if ((s.position - p.position).sqrMagnitude < 1e-6f) { _slot[_current] = s; break; }
+    }
+}

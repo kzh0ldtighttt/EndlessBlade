@@ -13,9 +13,11 @@ public class AimSelector : MonoBehaviour
 
     readonly RaycastHit[] _hits = new RaycastHit[16];
 
-    public AimKind Find(out WorkStation station)
+    /// <summary>조준 대상 종류와 작업대, 재료를 조준했으면 그 광석.</summary>
+    public AimKind Find(out WorkStation station, out OreView aimedOre)
     {
         station = null;
+        aimedOre = null;
         float stationDistance = float.MaxValue, oreDistance = float.MaxValue, tongsDistance = float.MaxValue, hammerDistance = float.MaxValue, assistantDistance = float.MaxValue;
         var hands = work.Hands;
         bool oreFree = !AimRules.Has(hands, HandState.TongsMaterial | HandState.HandMaterial);
@@ -25,7 +27,8 @@ public class AimSelector : MonoBehaviour
         {
             var c = _hits[i].collider;
             float d = _hits[i].distance;
-            if (c == work.OreTouch) { if (oreFree) oreDistance = d; }
+            var hitOre = work.FindOre(c);
+            if (hitOre) { if (oreFree && d < oreDistance) { oreDistance = d; aimedOre = hitOre; } }
             else if (c == work.TongsTouch) { if (tongsFree) tongsDistance = d; }
             else if (c == work.HammerTouch) { if (hammerFree) hammerDistance = d; }
             else if (assistant && c == assistant.Touch) { if (!assistant.Running) assistantDistance = d; }
@@ -37,9 +40,10 @@ public class AimSelector : MonoBehaviour
         if (assistantDistance < Mathf.Min(Mathf.Min(oreDistance, toolDistance), stationDistance)) return AimKind.Assistant;
         bool ore = oreDistance <= toolDistance;
         float item = Mathf.Min(oreDistance, toolDistance);
-        if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.OreAt : work.Bench)))
+        if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.RestOf(aimedOre) : work.Bench)))
             return ore ? AimKind.Material : tongsDistance <= hammerDistance ? AimKind.Tongs : AimKind.Hammer;
+        aimedOre = null;
         if (!station) return AimKind.None;
-        return station == work.Bench ? AimKind.Display : AimKind.Station;
+        return station == work.Bench || station == work.Storage ? AimKind.Display : AimKind.Station;   // 작업대·보관대는 내려놓기만
     }
 }

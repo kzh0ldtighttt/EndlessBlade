@@ -1,7 +1,8 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>볼 꼬집기(E): 조수가 멈춰 플레이어를 보고, 빈 오른손이 볼 접촉점까지 뻗어 엄지·검지로 집은 뒤 옆으로 당겼다가 되돌려 놓는다.
+/// <summary>볼 꼬집기(E 한 번): 조수가 멈춰 플레이어를 보고, 빈 오른손이 볼 가장자리까지 뻗어 엄지·검지로 집은 뒤 옆으로 길게 당겨 가장 늘어난 자세로 잠깐 멈춘다.
+/// 손가락을 펴기 시작하는 순간 볼 그림이 바로 일반 표정으로 돌아가고(탁), 손은 HandReach.Release로 빈손 자세에 돌아온다(볼을 서서히 되감지 않음).
 /// 볼 그림 3단계(잡음 → 조금 늘어남 → 더 늘어남)는 시간이 아니라 집은 손가락 사이 점이 실제로 옮겨 간 거리로 바뀐다.
 /// 단계별 볼 끝 = 그림 속 늘어난 볼 끝 픽셀(tips)을 표정 판 위 월드 점으로 바꾼 것. 손은 tips[0] → tips[2]를 따라 움직이고, 다음 단계 볼 끝과의 중간을 넘으면 그림이 바뀐다.
 /// 꼬집기 그림은 표정 그림보다 캔버스가 넓을 수 있어, 표정 그림이 놓이는 자리(faceRect)로 판 크기·위치를 맞춘다.</summary>
@@ -17,16 +18,18 @@ public class AssistantPinch : MonoBehaviour
     [SerializeField] Collider touch;
     [Tooltip("잡음 → 조금 늘어남 → 더 늘어남(같은 캔버스 크기)")]
     [SerializeField] Texture2D[] stages = new Texture2D[3];
-    [Tooltip("꼬집기 그림 캔버스 안에서 일반 표정 그림이 차지하는 사각형(픽셀, 왼쪽 위 원점: x, y, 폭, 높이)")]
-    [SerializeField] Rect faceRect = new Rect(0f, 0f, 512f, 512f);
-    [Tooltip("단계별 손가락이 무는 볼 끝(픽셀, 왼쪽 위 원점)")]
-    [SerializeField] Vector2[] tips = new Vector2[3];
+    [Tooltip("꼬집기 그림 캔버스 안에서 일반 표정 그림이 차지하는 사각형(픽셀, 왼쪽 위 원점: x, y, 폭, 높이). y를 늘리면 판이 그만큼 위로")]
+    [SerializeField] Rect faceRect = new Rect(0f, 0f, 108f, 100f);
+    [Tooltip("단계별 엄지·검지 사이 점(픽셀, 왼쪽 위 원점): 0 = 얼굴 윤곽 안쪽 볼, 1·2 = 늘어난 볼 끝에서 안쪽 약 5px")]
+    [SerializeField] Vector2[] tips = { new Vector2(89f, 59f), new Vector2(124f, 59f), new Vector2(139f, 58f) };
     [Tooltip("손등이 향할 방향: 위(y)·오른쪽(x) 비율")]
     [SerializeField] Vector2 backDirection = new Vector2(0.8f, 0.6f);
+    [Tooltip("플레이어 쪽으로 도는 시간(초)")]
     [SerializeField, Min(0f)] float turnSeconds = 0.35f;
+    [Tooltip("잡은 볼을 끝까지 당기는 시간(초)")]
     [SerializeField, Min(0.1f)] float pullSeconds = 0.8f;
+    [Tooltip("가장 늘어난 자세로 멈춰 있는 시간(초). 끝나면 손가락을 펴며 볼이 바로 돌아감")]
     [SerializeField, Min(0f)] float holdSeconds = 0.4f;
-    [SerializeField, Min(0.1f)] float returnSeconds = 0.5f;
 
     Transform _point;
     Vector3[] _tips = new Vector3[3];
@@ -60,25 +63,24 @@ public class AssistantPinch : MonoBehaviour
         finger.y = 0f;
         var right = Vector3.Cross(Vector3.up, finger).normalized;
         yield return hand.Pinch(_point, finger.normalized, (Vector3.up * backDirection.y + right * backDirection.x).normalized);
-        yield return Pull(0f, 1f, pullSeconds, size, shift);
+        yield return Pull(size, shift);
         yield return new WaitForSeconds(holdSeconds);
-        yield return Pull(1f, 0f, returnSeconds, size, shift);
-        yield return hand.Release();
-        face.ClearOverride();
+        face.ClearOverride();   // 손가락을 펴기 시작하는 순간(Release 첫 프레임) 볼이 탁 돌아감
         Stage = -1;
+        yield return hand.Release();
         Pulled = 0f;
         walker.Resume();
         Running = false;
     }
 
-    /// <summary>집은 점을 볼 끝 경로(tips 0 → 1 → 2) 위 from → to 비율로 옮기며, 손가락 사이 점이 실제로 간 거리로 그림 단계를 고른다.</summary>
-    IEnumerator Pull(float from, float to, float seconds, Vector2 size, Vector2 shift)
+    /// <summary>집은 점을 볼 끝 경로(tips 0 → 1 → 2) 끝까지 옮기며, 손가락 사이 점이 실제로 간 거리로 그림 단계를 고른다.</summary>
+    IEnumerator Pull(Vector2 size, Vector2 shift)
     {
         float d1 = Vector3.Distance(_tips[0], _tips[1]), d2 = d1 + Vector3.Distance(_tips[1], _tips[2]);
         for (float t = 0f; t < 1f;)
         {
-            t = Mathf.Min(1f, t + Time.deltaTime / seconds);
-            _point.position = Along(Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t)) * d2, d1, d2);
+            t = Mathf.Min(1f, t + Time.deltaTime / pullSeconds);
+            _point.position = Along(Mathf.SmoothStep(0f, 1f, t) * d2, d1, d2);
             yield return null;   // 손(HandReach)이 이번 프레임 점을 따라간 뒤 잰다
             Pulled = Vector3.Distance(hand.PinchPoint, _tips[0]);
             Show(Pulled >= (d1 + d2) * 0.5f ? 2 : Pulled >= d1 * 0.5f ? 1 : 0, size, shift);

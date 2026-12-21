@@ -55,6 +55,17 @@ public class InteractionHud : MonoBehaviour
         prompt.text = !widthEdit ? text : text.Length == 0 ? widthAimText : text + "\n" + widthAimText;
     }
 
+    /// <summary>자유 이동: 조준점과 이미 만든 안내 한 줄(수주·납품 창구). 빈 문자열이면 안내 없음.</summary>
+    public void ShowPrompt(string text)
+    {
+        crosshair.SetActive(true);
+        Corner("");
+        _action = (AimAction)(-1);   // 다음 ShowAim이 안내를 다시 쓰게
+        _station = null;
+        _widthAim = false;
+        prompt.text = text;
+    }
+
     /// <summary>숫돌 폭 편집 중: 조준 안내를 끄고 휠·E 안내만.</summary>
     public void ShowWidthEdit()
     {

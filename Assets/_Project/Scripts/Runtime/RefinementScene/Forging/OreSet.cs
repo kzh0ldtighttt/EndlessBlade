@@ -20,6 +20,7 @@ public class OreSet : MonoBehaviour
     int _current;
     WorkStation[] _at;
     Transform[] _slot;   // 광석마다 차지한 칼날 자리(없으면 null)
+    bool[] _sold;        // 판매해 사라진 광석(구매하면 다시 작업대 처음 자리에)
 
     public OreView Current => ores[_current];
     public int Index => _current;
@@ -40,6 +41,7 @@ public class OreSet : MonoBehaviour
     {
         _at = new WorkStation[ores.Length];
         _slot = new Transform[ores.Length];
+        _sold = new bool[ores.Length];
         for (int i = 0; i < ores.Length; i++) _at[i] = home;
     }
 
@@ -59,7 +61,7 @@ public class OreSet : MonoBehaviour
     public bool CanSelect(OreView ore)
     {
         if (ore == Current) return true;
-        return Parked(_at[_current]) && Parked(AtOf(ore));
+        return !_sold[IndexOf(ore)] && (_sold[_current] || Parked(_at[_current])) && Parked(AtOf(ore));
     }
 
     bool Parked(WorkStation at) => at && (at == home || at == storage);
@@ -78,6 +80,30 @@ public class OreSet : MonoBehaviour
     {
         _at[_current] = null;
         _slot[_current] = null;
+    }
+
+    public bool IsSold(int i) => _sold[i];
+
+    /// <summary>판매해 빈 첫 광석 자리(없으면 -1).</summary>
+    public int FirstSold() => Array.IndexOf(_sold, true);
+
+    /// <summary>지금 광석을 판매함: 숨기고 놓인 곳·칼날 자리 기록을 비운다.</summary>
+    public void Sell()
+    {
+        _sold[_current] = true;
+        _at[_current] = null;
+        _slot[_current] = null;
+        Current.gameObject.SetActive(false);
+    }
+
+    /// <summary>i번 광석을 새로 들여옴(원석 복구는 OreView.Restore): 작업대 처음 자리에 다시 보인다.</summary>
+    public void Restock(int i)
+    {
+        _sold[i] = false;
+        _at[i] = home;
+        _slot[i] = null;
+        ores[i].gameObject.SetActive(true);
+        if (i == _current) Changed?.Invoke();   // 팔린 광석이 지금 광석이었으면 도안서 등 다시 표시
     }
 
     /// <summary>station(보관대 또는 진열대)에 남은 칼날 자리. 없으면 false.</summary>

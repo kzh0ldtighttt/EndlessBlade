@@ -44,6 +44,8 @@ public sealed class ForgingSession
     public bool CanComplete => !Busy && !OnGrinder && Step == ForgeStep.Ground;
     /// <summary>진열대에 놓아 이 흐름이 끝남.</summary>
     public bool IsDone => Step == ForgeStep.Done;
+    /// <summary>조립대에 올릴 수 있음: 담금질을 한 번 이상 마쳤고(연마율과 무관) 다른 동작·연마대 위가 아님. 연마 완료(CanComplete)와 별개이고 연마율은 바꾸지 않는다.</summary>
+    public bool CanAssemble => !Busy && !OnGrinder && Durability > 0 && Step >= ForgeStep.ToGrind && Heat <= 0f;   // 다음 회차로 다시 달군 칼날은 식을 때까지 아님
     /// <summary>형태 진행도: 0~1 = 길이 가공(1에서 최종 길이), 1~2 = 형태 다듬기(2에서 최종 형태). 보너스가 경계를 넘으면 남은 타수가 다음 구간에 들어간다.</summary>
     public float Form => FormAt(Hits);
     public float FormAt(float hits) => hits <= LengthHits ? hits / LengthHits : Math.Min(2f, 1f + (hits - LengthHits) / ShapeHits);

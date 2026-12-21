@@ -187,6 +187,44 @@ public class ForgingSessionTests
     }
 
     [Test]
+    public void Assemble_AllowedAfterQuench_AtZeroGrind_AndKeepsGrind()
+    {
+        var s = ReadyToStrike();
+        Shape(s);
+        Assert.IsFalse(s.CanAssemble, "담금질 전엔 조립 불가");
+        s.Lift();
+        Temper(s);
+        s.Lift();
+        Quench(s);
+        Assert.IsTrue(s.CanAssemble, "연마 0%여도 담금질 뒤 조립 가능");
+        s.Tick(0.1f, inFire: true);
+        Assert.IsFalse(s.CanAssemble, "다시 달군 칼날은 조립 불가");
+        int n = 0;
+        do s.Tick(1f); while (s.Heat > 0f && ++n < 200);
+        Assert.IsTrue(s.CanAssemble, "식으면 다시 조립 가능");
+        Assert.IsFalse(s.CanComplete, "조립 가능과 연마 완료는 별개");
+        Assert.AreEqual(0f, s.Grind);
+        Do(s, ForgeTarget.Grind);
+        Assert.IsFalse(s.CanAssemble, "연마대 위에선 조립 불가");
+        s.SetGrind(0.4f);
+        s.Lift();
+        Assert.IsTrue(s.CanAssemble);
+        Assert.AreEqual(0.4f, s.Grind, 1e-4f);
+    }
+
+    [Test]
+    public void SectionNear_FollowsCurvedRoot_NotBoundsCenter()
+    {
+        // 뿌리(z 0)는 x 0.05~0.09, 칼끝 쪽(z 1)은 x -0.1~0.1: 외곽 상자 가운데 x 0은 뿌리 단면 밖
+        var pts = new[] { new Vector3(0.05f, -0.003f, 0f), new Vector3(0.09f, 0.003f, 0.01f), new Vector3(-0.1f, 0f, 1f), new Vector3(0.1f, 0f, 1f) };
+        Assert.IsTrue(OreShapes.SectionNear(pts, 0.005f, 0.02f, out var c, out float t));
+        Assert.AreEqual(0.07f, c.x, 1e-4f);
+        Assert.AreEqual(0f, c.y, 1e-4f);
+        Assert.AreEqual(0.006f, t, 1e-4f);
+        Assert.IsFalse(OreShapes.SectionNear(pts, 0.5f, 0.02f, out _, out _), "점이 없으면 false");
+    }
+
+    [Test]
     public void Quench_CoolsOnlyInOil_AndLiftOutOnlyWhenCold()
     {
         var s = ReadyToStrike();

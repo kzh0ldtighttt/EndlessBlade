@@ -224,15 +224,19 @@ public static class OreShapes
         return at;
     }
 
-    public static float ThicknessNear(Vector3[] points, float z, float band)
+    /// <summary>길이 z 근처(±band) 단면의 가운데(폭 x·두께 y)와 두께. 휜 칼날은 뿌리 단면이 전체 외곽 상자 가운데에서 벗어나므로 이 점을 문다. 점이 없으면 false.</summary>
+    public static bool SectionNear(Vector3[] points, float z, float band, out Vector3 center, out float thickness)
     {
-        float lo = float.MaxValue, hi = float.MinValue;
+        float xl = float.MaxValue, xh = float.MinValue, yl = float.MaxValue, yh = float.MinValue;
         foreach (var p in points)
         {
             if (Mathf.Abs(p.z - z) > band) continue;
-            lo = Mathf.Min(lo, p.y); hi = Mathf.Max(hi, p.y);
+            xl = Mathf.Min(xl, p.x); xh = Mathf.Max(xh, p.x);
+            yl = Mathf.Min(yl, p.y); yh = Mathf.Max(yh, p.y);
         }
-        return hi > lo ? hi - lo : 0f;
+        center = new Vector3((xl + xh) * 0.5f, (yl + yh) * 0.5f, z);
+        thickness = yh > yl ? yh - yl : 0f;
+        return xh >= xl;
     }
 }
 

@@ -20,6 +20,8 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] GrindingStation grinder;
     [Tooltip("숫돌 폭 편집(자유 이동 중 숫돌을 조준하고 Q)")]
     [SerializeField] WheelWidthEdit widthEdit;
+    [Tooltip("수주·납품 창구(조준하면 작업 모드 대신 창구 안내·E). 비우면 없음")]
+    [SerializeField] TradeCounter trade;
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
     [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
 
@@ -87,6 +89,7 @@ public class DesktopControls : MonoBehaviour
             return;
         }
         var aimed = aim.Find(out var station, out var aimedOre);
+        if (trade && aimed == AimKind.Station && trade.Owns(station)) { trade.Aim(station, use); return; }
         bool canEdit = widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.CanBegin();
         if (canEdit && keyboard.qKey.wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
         var action = work.Decide(aimed, station, aimedOre);

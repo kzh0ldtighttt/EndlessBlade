@@ -15,6 +15,7 @@ MonoBehaviour:
   partId: HandleD
   displayName: HandleD
   slot: 2
+  concept: 4
   prefab: {fileID: -5861059755795195194, guid: 1a8638ea5d26317438b380a864a62a00, type: 3}
   scale: {x: 0.35, y: 0.35, z: 0.35}
   attachSound: 2

@@ -15,8 +15,15 @@ MonoBehaviour:
   partId: GuardA
   displayName: GuardA
   slot: 1
+  concept: 1
   prefab: {fileID: 8688467083786147558, guid: baa13022d8d4dcb49bdbef16d1e883e8, type: 3}
   scale: {x: 0.5, y: 0.5, z: 0.5}
+  attachSound: 0
+  tint: {r: 1, g: 0.78, b: 0.5, a: 1}
+  sparkle: 0
+  sparkleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
+  metallic: 0.1
+  roughness: 0.65
   plug:
     id: plug
     position: {x: 0, y: 0, z: 0}
@@ -34,7 +41,10 @@ MonoBehaviour:
     euler: {x: 0, y: 180, z: 0}
     radius: 0.1
     accepts: 3
-  tint: {r: 1, g: 0.78, b: 0.5, a: 1}
+  fit: {fileID: 0}
+  grip: {x: 0, y: 0, z: 0}
+  gripRadius: 0
+  grindIcon: {fileID: 0}
   baseStats:
     attack: 0
     weight: 0

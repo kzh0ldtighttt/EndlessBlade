@@ -15,6 +15,7 @@ MonoBehaviour:
   partId: GuardB
   displayName: GuardB
   slot: 1
+  concept: 2
   prefab: {fileID: 8688467083786147558, guid: 70d632abfe2bda64fb0f824349a3df42, type: 3}
   scale: {x: 0.5, y: 0.5, z: 0.5}
   attachSound: 0
@@ -41,6 +42,9 @@ MonoBehaviour:
     radius: 0.1
     accepts: 3
   fit: {fileID: 0}
+  grip: {x: 0, y: 0, z: 0}
+  gripRadius: 0
+  grindIcon: {fileID: 0}
   baseStats:
     attack: 0
     weight: 0

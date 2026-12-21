@@ -59,6 +59,9 @@ public class OreView : MonoBehaviour
     Texture _oreTexture, _oreOrm;
     Material _designMaterial;   // 바꾼 도안의 발광 재질 사본
     float _bladeScale;   // 완성 칼날 크기 / 칼날 파츠 크기(씬 배율, 모든 도안 공통)
+    Vector3 _hold, _otherHold;   // 집게 무는 점(holdInset), 다른 inset 하나의 잡는 점(맨손) — 실제 단면 가운데
+    float _otherInset = -1f;
+    PartDefinition _firstDesign;   // 처음(씬) 도안: 새 원석의 기본 도안
 
     public bool IsFinished { get; private set; }
     /// <summary>작업대 위 처음 자리(월드).</summary>
@@ -99,7 +102,7 @@ public class OreView : MonoBehaviour
     }
     public Vector3 TopCenter => SurfacePoint(_shape.center);
     /// <summary>집게가 잡는 점(뿌리 쪽 끝, 두께 가운데), 이 오브젝트 로컬.</summary>
-    public Vector3 HoldInner => HoldLocal(holdInset);
+    public Vector3 HoldInner => _hold;
     /// <summary>approach(이 오브젝트 로컬) 방향으로 다가오는 집게가 무는 점과 그곳의 두께: 덩어리는 집게 쪽 가장자리에서 조금 안쪽, 긴 소재는 뿌리 쪽 끝.</summary>
     public Vector3 BiteLocal(Vector3 approach, out float thickness)
     {
@@ -108,7 +111,25 @@ public class OreView : MonoBehaviour
         return IsLong || approach == Vector3.zero ? HoldInner : OreShapes.EdgePoint(_pivot, _shape.center, approach.normalized, holdInset, 0.02f, ref thickness);
     }
     /// <summary>뿌리 쪽 끝에서 inset만큼 안쪽(짧으면 가운데)의 잡는 점, 이 오브젝트 로컬.</summary>
-    public Vector3 HoldLocal(float inset) => new Vector3(_shape.center.x, _shape.center.y, Mathf.Min(_shape.center.z, _shape.min.z + inset));
+    public Vector3 HoldLocal(float inset)
+    {
+        if (inset == holdInset) return _hold;
+        if (inset != _otherInset) { _otherHold = Section(inset, out _); _otherInset = inset; }   // 맨손 운반은 매 프레임 부르므로 형태가 바뀔 때만 다시 잼
+        return _otherHold;
+    }
+
+    /// <summary>보이는 형태(완성 칼날이면 그 메시)의 뿌리 쪽 inset 위치 단면 가운데와 두께.</summary>
+    Vector3 Section(float inset, out float thickness)
+    {
+        float z = Mathf.Min(_shape.center.z, _shape.min.z + inset);
+        return OreShapes.SectionNear(ShapePoints, z, 0.02f, out var c, out thickness) ? c : new Vector3(_shape.center.x, _shape.center.y, z);
+    }
+
+    void MeasureHold()
+    {
+        _otherInset = -1f;
+        _hold = Section(holdInset, out _holdThickness);
+    }
     /// <summary>지금 형태의 길이(m, 칼끝 방향).</summary>
     public float Length => _shape.size.z;
     public float Width => _shape.size.x;
@@ -120,6 +141,7 @@ public class OreView : MonoBehaviour
     void Awake()
     {
         Home = new Pose(transform.position, transform.rotation);
+        _firstDesign = finishedPart;
         Gloss = GetComponent<GrindGloss>();
         Shake = GetComponent<OreShake>();
         _mesh = Instantiate(visual.sharedMesh);
@@ -270,8 +292,20 @@ public class OreView : MonoBehaviour
     {
         finished.gameObject.SetActive(true);
         IsFinished = true;
+        MeasureHold();   // 이제부터 완성 칼날 메시의 단면을 묾
         if (fadeMaterial) _fade = new OreFade(_rock, fadeMaterial);
         else _rock.enabled = false;
+    }
+
+    /// <summary>새 원석으로 되돌린다(판매 뒤 구매): 붙인 파츠 제거, 원석 형태·광택, 처음 도안, 작업대 처음 자리.</summary>
+    public void Restore()
+    {
+        var fit = GetComponentInChildren<SwordAssembly>(true);
+        if (fit) Destroy(fit.gameObject);   // Fittings(가드·손잡이·보석). 칼날 자체는 Fittings의 자식이 아님
+        ResetShape(false);
+        SetDesign(_firstDesign);
+        if (Gloss) Gloss.Clear();
+        transform.SetPositionAndRotation(Home.position, Home.rotation);
     }
 
     /// <summary>테스트 단축키: 형태를 바로 원석(false) 또는 1차 완성 칼날(true)로 바꾼다(변형·교차 연출 없음).</summary>
@@ -300,7 +334,6 @@ public class OreView : MonoBehaviour
         _surfaceBlend.Apply(blend);   // 마지막 타격(blend 1)에 칼날 텍스처가 됨(교체 때 색이 튀지 않게)
         _shape = OreShapes.Evaluate(_keys, _u, progress, timing, _floor, _work);
         System.Array.Copy(_work, _pivot, _work.Length);
-        _holdThickness = OreShapes.ThicknessNear(_pivot, Mathf.Min(_shape.center.z, _shape.min.z + holdInset), 0.02f);
         for (int i = 0; i < _work.Length; i++) _work[i] = _toMesh.MultiplyPoint3x4(_work[i]);
         _mesh.SetVertices(_work);
         _mesh.RecalculateNormals();
@@ -308,6 +341,7 @@ public class OreView : MonoBehaviour
         _mesh.RecalculateBounds();
         touch.center = _shape.center;
         touch.size = _shape.size + Vector3.one * (touchPadding * 2f);
+        MeasureHold();
     }
 
 }

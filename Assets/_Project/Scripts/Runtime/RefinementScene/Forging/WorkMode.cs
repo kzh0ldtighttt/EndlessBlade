@@ -102,7 +102,7 @@ public class WorkMode : MonoBehaviour
         if (station == anvil) return motions.Hammer.InHand || !forging.NeedsHammer;
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding;
-        if (IsAssembly(station)) return ore.IsLong && (forging.CanComplete || forging.IsDone) && (motions.Tongs.Holding || hand.Holding || OreAt == station);   // 연마를 마친 칼날을 들었거나 이미 받침에 있음
+        if (IsAssembly(station)) return ore.IsLong && forging.CanAssemble && (motions.Tongs.Holding || hand.Holding || OreAt == station);   // 담금질을 마친 칼날(연마율 무관)을 들었거나 이미 받침에 있음
         return true;
     }
 
@@ -266,6 +266,23 @@ public class WorkMode : MonoBehaviour
         var place = hand.Holding ? hand.Put(motions.Rested(rest)) : motions.PlaceOn(rest);
         yield return station == bench ? forging.PutOnBench(place) : place;   // 작업대에 놓을 때만 완료 판정
         ores.Place(station, slot ? rest : (Pose?)null);
+    }
+
+    /// <summary>든 칼날·검을 rest(창구 받침)에 내려놓고 done을 부른다(판매). 놓는 동안 Busy. 들고 있지 않거나 움직이는 중이면 false.</summary>
+    public bool HandOver(Pose rest, System.Action done)
+    {
+        if (!CanHandOver(rest)) return false;
+        StartCoroutine(Run(HandOverRun(rest, done)));
+        return true;
+    }
+
+    /// <summary>든 것을 rest에 내려놓을 수 있음(움직이는 중이 아니고 손이 닿음, 내려놓기와 같은 거리 판정).</summary>
+    public bool CanHandOver(Pose rest) => !Busy && HeldItem && reach.ToRest(motions.Rested(rest));
+
+    IEnumerator HandOverRun(Pose rest, System.Action done)
+    {
+        yield return hand.Holding ? hand.Put(motions.Rested(rest)) : motions.PlaceOn(rest);
+        done();
     }
 
     IEnumerator PickRun(AimAction action)

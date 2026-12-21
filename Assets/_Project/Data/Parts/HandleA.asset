@@ -15,6 +15,7 @@ MonoBehaviour:
   partId: HandleA
   displayName: HandleA
   slot: 2
+  concept: 1
   prefab: {fileID: 8688467083786147558, guid: ba130b7686e936f48ae5df1ccc484840, type: 3}
   scale: {x: 0.35, y: 0.35, z: 0.35}
   attachSound: 2
@@ -33,6 +34,7 @@ MonoBehaviour:
   fit: {fileID: 0}
   grip: {x: 0, y: -0.12, z: 0}
   gripRadius: 0.068
+  grindIcon: {fileID: 0}
   baseStats:
     attack: 0
     weight: 0

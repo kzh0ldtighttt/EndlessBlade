@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bac1870b99563f144bc7ad6933435c46, type: 3}
+  m_Name: Contract_BladeA
+  m_EditorClassIdentifier: EndlessBlade.Runtime::SwordContract
+  design: {fileID: 11400000, guid: a8b115b50dc94c04d8e72d23741a888b, type: 2}
+  minGrind: 30
+  needGrind: 80
+  minQuench: 1
+  needQuench: 3
+  basePrice: 100
+  unsatisfiedRate: 0.7
+  satisfiedFame: 2
+  unsatisfiedFame: 0
+  grindBonus: 30
+  quenchBonus: 30
+  setFame: 1
+  gemPrice: 40
+  gemFame: 1

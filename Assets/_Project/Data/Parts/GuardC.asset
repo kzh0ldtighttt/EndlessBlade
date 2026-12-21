@@ -15,6 +15,7 @@ MonoBehaviour:
   partId: GuardC
   displayName: GuardC
   slot: 1
+  concept: 3
   prefab: {fileID: 959462279321436725, guid: 743da783d6fab5740986046eb69c1701, type: 3}
   scale: {x: 0.6, y: 0.6, z: 0.6}
   attachSound: 0

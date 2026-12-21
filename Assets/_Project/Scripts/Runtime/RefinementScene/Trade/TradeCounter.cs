@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>북쪽 벽 두 창구. 접수 창구 = 계약 한 건 받기(이미 있으면 안내 없이 E 무시). 납품·판매 창구 = 든 칼날·검을 계약과 비교해 판매(거절이면 검·계약 그대로),
+/// 아무것도 들지 않았으면 판매로 빈 광석 자리 하나를 구매. 조준·E는 DesktopControls가 넘기고, 판정은 ContractJudge, 돈은 Purse, 표시는 TradeHud·InteractionHud.
+/// 판매는 확정 순간 잠가(_selling) 검 인도와 보상 지급을 한 번만 한다.</summary>
+public class TradeCounter : MonoBehaviour
+{
+    [SerializeField] WorkStation orderWindow;
+    [SerializeField] WorkStation deliveryWindow;
+    [Tooltip("납품 창구 받침 위 칼날 자리(칼날 피벗 위치·자세). 판매하면 여기 놓은 뒤 사라짐")]
+    [SerializeField] Transform deliveryRest;
+    [Tooltip("접수 창구에서 받는 계약(첫 버전: 첫 번째)")]
+    [SerializeField] SwordContract[] contracts;
+    [SerializeField, Min(0)] int startMoney = 30;
+    [Tooltip("광석 순서(OreSet)대로 표시 이름")]
+    [SerializeField] string[] oreNames = { "구리", "은", "금" };
+    [Tooltip("광석 순서대로 구매 가격(G)")]
+    [SerializeField] int[] orePrices = { 20, 30, 40 };
+    [SerializeField] WorkMode work;
+    [SerializeField] OreSet ores;
+    [SerializeField] ForgingController forging;
+    [SerializeField] InteractionHud hud;
+    [SerializeField] TradeHud tradeHud;
+
+    readonly Purse _purse = new Purse();
+    readonly List<SwordAssembly.Attachment> _parts = new List<SwordAssembly.Attachment>();
+    SwordContract _contract;
+    bool _selling;
+
+    public Purse Purse => _purse;
+    public bool Owns(WorkStation station) => station && (station == orderWindow || station == deliveryWindow);
+
+    void Start()
+    {
+        _purse.Changed += () => tradeHud.ShowPurse(_purse);
+        _purse.Earn(startMoney, 0);
+        tradeHud.ShowOrder(null);
+    }
+
+    /// <summary>창구를 조준한 프레임: 할 일이 있으면 안내, use면 실행. 할 일이 없으면 안내 없이 무시.</summary>
+    public void Aim(WorkStation station, bool use)
+    {
+        if (_selling) hud.ShowPrompt("");
+        else if (station == orderWindow) AimOrder(use);
+        else AimDelivery(use);
+    }
+
+    void AimOrder(bool use)
+    {
+        bool can = !_contract && contracts.Length > 0 && contracts[0];
+        hud.ShowPrompt(can ? tradeHud.TakeOrderText : "");
+        if (!use || !can) return;
+        _contract = contracts[0];
+        tradeHud.ShowOrder(_contract);
+    }
+
+    void AimDelivery(bool use)
+    {
+        if (!work.HeldItem) { AimBuy(use); return; }
+        var sword = ores.Current;
+        var rest = new Pose(deliveryRest.position, deliveryRest.rotation);
+        if (!_contract || !sword.IsFinished || !work.CanHandOver(rest)) { hud.ShowPrompt(""); return; }   // 손이 닿지 않으면 확인표도 없음
+        var facts = Facts(sword);
+        hud.ShowPrompt(tradeHud.CheckText(facts, _contract));
+        if (!use) return;
+        var result = ContractJudge.Judge(_contract, facts);
+        if (result.refusal != Refusal.None) { tradeHud.ShowRefusal(result.refusal); return; }
+        _selling = true;   // 확정: 인도가 끝날 때까지 다른 입력 무시
+        if (!work.HandOver(rest, () => Settle(result))) _selling = false;
+    }
+
+    void Settle(Settlement result)
+    {
+        _contract = null;
+        tradeHud.ShowOrder(null);
+        _purse.Earn(result.Total, result.fame);
+        tradeHud.ShowSettlement(result);
+        ores.Sell();
+        for (int i = 0; i < ores.Count; i++)   // 다음 광석으로(작업대·보관대에 놓인 것)
+            if (!ores.IsSold(i) && forging.Select(ores[i])) break;
+        _selling = false;
+    }
+
+    void AimBuy(bool use)
+    {
+        int i = ores.FirstSold();
+        bool can = i >= 0 && i < orePrices.Length && _purse.Money >= orePrices[i];
+        hud.ShowPrompt(can ? tradeHud.BuyText(i, i < oreNames.Length ? oreNames[i] : "", orePrices[i]) : "");
+        if (!use || !can || !_purse.Spend(orePrices[i])) return;
+        ores[i].Restore();
+        forging.Renew(i);
+        ores.Restock(i);
+        if (ores.IsSold(ores.Index)) forging.Select(ores[i]);   // 지금 광석이 팔린 상태면 산 광석으로
+    }
+
+    SwordFacts Facts(OreView sword)
+    {
+        var f = new SwordFacts { design = sword.Design, grindPercent = Mathf.RoundToInt(forging.Grind * 100f), quenches = forging.Durability };
+        var fit = sword.GetComponentInChildren<SwordAssembly>();
+        if (!fit) return f;
+        if (fit.TryGetPart(PartSlot.Guard, out var guard, out _)) f.guard = guard.concept;
+        if (fit.TryGetPart(PartSlot.Handle, out var handle, out _)) f.handle = handle.concept;
+        fit.CollectAttachments(_parts);
+        foreach (var p in _parts) f.gem |= p.def.slot == PartSlot.Ornament;
+        return f;
+    }
+}

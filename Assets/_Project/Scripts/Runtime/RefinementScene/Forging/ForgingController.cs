@@ -110,6 +110,17 @@ public class ForgingController : MonoBehaviour
     public bool Unstruck => _session.Hits == 0;
     /// <summary>연마까지 마쳐 진열대에 놓으면 완료됨.</summary>
     public bool CanComplete => _session.CanComplete;
+    public bool CanAssemble => _session.CanAssemble;
+
+    readonly System.Random _rng = new System.Random();
+    ForgingSession NewSession() => new ForgingSession(minLengthHits, maxLengthHits, minShapeHits, maxShapeHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, _rng, temperHits, maxQuenches);
+
+    /// <summary>i번 광석의 진행을 처음(원석)으로(판매 뒤 새로 구매).</summary>
+    public void Renew(int i)
+    {
+        _sessions[i] = NewSession();
+        if (_toolsTaken) _sessions[i].ToolsReady();
+    }
     /// <summary>other 광석이 뜨거움(맨손으로 못 집음).</summary>
     public bool IsHotOre(OreView other) => _sessions[ores.IndexOf(other)].Heat > 0f;
     /// <summary>other 광석의 작업이 끝남(진열대 완성 칼날).</summary>
@@ -134,10 +145,8 @@ public class ForgingController : MonoBehaviour
     void Awake()
     {
         foreach (var go in hideInPlay) if (go) go.SetActive(false);
-        var rng = new System.Random();
         _sessions = new ForgingSession[ores.Count];
-        for (int i = 0; i < _sessions.Length; i++)
-            _sessions[i] = new ForgingSession(minLengthHits, maxLengthHits, minShapeHits, maxShapeHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, rng, temperHits, maxQuenches);
+        for (int i = 0; i < _sessions.Length; i++) _sessions[i] = NewSession();
         motions.Barrel.Cooling = () => _session.QuenchProgressThisDip;   // 담금질 연기·기포 세기(이번 담금질의 냉각 진행도)
         _gesture = new PointerGesture(dragThreshold);
         _focusKey = FocusKey();

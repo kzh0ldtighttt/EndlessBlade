@@ -48,7 +48,12 @@ public class DesktopControls : MonoBehaviour
         if (keyboard == null || mouse == null || GamePause.BlocksInput) return;
         bool use = keyboard.eKey.wasPressedThisFrame;
         _muteWS &= keyboard.wKey.isPressed || keyboard.sKey.isPressed;
-        if (widthEdit && widthEdit.Editing) { hud.Clear(); widthEdit.Drive(Notches(mouse), use); return; }   // 휠 = 폭, E = 확정만(이동·시점·감상 없음)
+        if (widthEdit && widthEdit.Editing)
+        {
+            if (widthEdit.Ready) hud.ShowWidthEdit(); else hud.Clear();
+            widthEdit.Drive(Notches(mouse), use);
+            return;
+        }   // 휠 = 폭, E = 확정만(이동·시점·감상 없음)
         if (_inspecting) { Inspect(keyboard, mouse); return; }
         if (work.Working) { Work(keyboard, mouse, use); return; }
         _leaving = false;
@@ -82,9 +87,10 @@ public class DesktopControls : MonoBehaviour
             return;
         }
         var aimed = aim.Find(out var station, out var aimedOre);
-        if (keyboard.qKey.wasPressedThisFrame && widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.Begin()) { hud.Clear(); return; }
+        bool canEdit = widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.CanBegin();
+        if (canEdit && keyboard.qKey.wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
         var action = work.Decide(aimed, station, aimedOre);
-        hud.ShowAim(action, action == AimAction.Use || action == AimAction.PutDown ? station : null);
+        hud.ShowAim(action, action == AimAction.Use || action == AimAction.PutDown ? station : null, canEdit);
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
         else work.Handle(action, station, aimedOre);

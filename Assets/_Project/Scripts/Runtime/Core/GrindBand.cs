@@ -5,18 +5,23 @@ public static class GrindBand
 {
     /// <summary>숫돌 돌 부분의 회전축 방향 폭(m). points = 축 위 한 점 기준 월드 오프셋, axle = 회전축(단위).
     /// 축에서 가장 먼 점의 stoneFraction 이상 떨어진 점만 돌로 본다(축봉·허브 제외).</summary>
-    public static float WheelWidth(Vector3[] points, Vector3 axle, float stoneFraction = 0.5f)
+    public static float WheelWidth(Vector3[] points, Vector3 axle, float stoneFraction = 0.5f) =>
+        WheelSpan(points, axle, out float min, out float max, stoneFraction) ? max - min : 0f;
+
+    /// <summary>숫돌 돌 부분의 회전축 방향 양 끝(m, points 기준점에서 axle 방향 거리). 돌이 없으면 false.</summary>
+    public static bool WheelSpan(Vector3[] points, Vector3 axle, out float min, out float max, float stoneFraction = 0.5f)
     {
         float reach = 0f;
         foreach (var p in points) reach = Mathf.Max(reach, Vector3.ProjectOnPlane(p, axle).sqrMagnitude);
-        float min = float.MaxValue, max = float.MinValue, limit = reach * stoneFraction * stoneFraction;
+        min = float.MaxValue; max = float.MinValue;
+        float limit = reach * stoneFraction * stoneFraction;
         foreach (var p in points)
         {
             if (Vector3.ProjectOnPlane(p, axle).sqrMagnitude < limit) continue;
             float a = Vector3.Dot(p, axle);
             min = Mathf.Min(min, a); max = Mathf.Max(max, a);
         }
-        return max > min ? max - min : 0f;
+        return max > min;
     }
 
     /// <summary>가운데 u, 폭 width(m)인 띠를 칼날 길이 length(m) 안으로 자른 [from, to](0~1)와 실제로 겹친 폭(m).</summary>

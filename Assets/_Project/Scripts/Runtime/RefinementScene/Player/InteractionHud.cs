@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>조준점과 상호작용 안내. 배치·글꼴은 프리팹이 정하고, 바뀐 때만 글자를 갱신한다.
-/// 합의된 문구(작업대 사용, 광석·칼날·도구 집기, 진열대·보관대에 놓기, 조수 상호 작용, 작업 마치기, 감상 종료)만 띄우고 나머지 상황은 비워 둔다.</summary>
+/// 합의된 문구(작업대 사용, 광석·칼날·도구 집기, 진열대·보관대에 놓기, 조수 상호 작용, 작업 마치기, 감상 종료, 숫돌 폭 편집)만 띄우고 나머지 상황은 비워 둔다.</summary>
 public class InteractionHud : MonoBehaviour
 {
     [SerializeField] GameObject crosshair;
@@ -26,23 +26,37 @@ public class InteractionHud : MonoBehaviour
     [SerializeField] string statsFormat = "담금질 {0}/{1}\n연마 {2}%";
     [Tooltip("감상 중 종료 안내 위 줄")]
     [SerializeField] string lampText = "[W/S] 조명 조절";
+    [Tooltip("자유 이동 중 숫돌을 조준해 폭 편집에 들어갈 수 있을 때 조준 안내 아래 줄")]
+    [SerializeField] string widthAimText = "[Q] 숫돌 폭 편집";
+    [Tooltip("숫돌 폭 편집 중(진입이 끝난 뒤, 우측 하단)")]
+    [SerializeField] string widthEditText = "[휠 위] 폭 늘리기 / [휠 아래] 폭 줄이기\n[E] 확정";
 
     AimAction _action;
     WorkStation _station;
+    bool _widthAim;
 
-    /// <summary>자유 이동: 조준점과 E가 할 일 하나.</summary>
-    public void ShowAim(AimAction action, WorkStation station)
+    /// <summary>자유 이동: 조준점과 E가 할 일 하나. widthEdit = 숫돌을 조준해 Q로 폭 편집에 들어갈 수 있음(아래 줄).</summary>
+    public void ShowAim(AimAction action, WorkStation station, bool widthEdit = false)
     {
         crosshair.SetActive(true);
         Corner("");
-        if (action == _action && station == _station) return;
+        if (action == _action && station == _station && widthEdit == _widthAim) return;
         _action = action;
         _station = station;
-        prompt.text = action == AimAction.Use ? string.Format(useFormat, station.DisplayName)
+        _widthAim = widthEdit;
+        string text = action == AimAction.Use ? string.Format(useFormat, station.DisplayName)
                     : action == AimAction.PickTongs ? pickToolsText
                     : action == AimAction.PutDown ? (storage && station == storage ? storeText : putDownText)
                     : action == AimAction.Interact ? interactText
                     : action == AimAction.None ? "" : pickText;
+        prompt.text = !widthEdit ? text : text.Length == 0 ? widthAimText : text + "\n" + widthAimText;
+    }
+
+    /// <summary>숫돌 폭 편집 중: 조준 안내를 끄고 휠·E 안내만.</summary>
+    public void ShowWidthEdit()
+    {
+        ClearAim();
+        Corner(widthEditText);
     }
 
     /// <summary>작업 모드: 조준 안내를 끄고 종료 안내만.</summary>
@@ -96,6 +110,7 @@ public class InteractionHud : MonoBehaviour
         crosshair.SetActive(false);
         _action = AimAction.None;
         _station = null;
+        _widthAim = false;
         prompt.text = "";
     }
 }

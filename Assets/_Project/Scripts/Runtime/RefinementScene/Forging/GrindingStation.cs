@@ -44,12 +44,18 @@ public class GrindingStation : MonoBehaviour
     [SerializeField, Min(0f)] float crankGain = 4f;
     [Tooltip("최고 속도(초당 회전)")]
     [SerializeField, Min(0.1f)] float maxSpeed = 2f;
-    [Tooltip("잡고 돌리는 동안 줄어드는 속도(초당 회전/초)")]
+    [Tooltip("잡고 돌리는 동안 최고 속도에서 줄어드는 속도(초당 회전/초). 속도 비율만큼만 걸려 멈춰 있을 땐 0(약하게 끌어도 움직이기 시작)")]
     [SerializeField, Min(0f)] float drag = 0.25f;
     [Tooltip("좌클릭을 떼면 줄어드는 속도(초당 회전/초). 클수록 빨리 멈춤")]
     [SerializeField, Min(0f)] float releaseDrag = 1.2f;
     [Tooltip("멈춰 있을 때 가속 배율(0~1). 작을수록 묵직하게 시작하고, 이어 돌리면 곡선으로 1배까지 잘 돌다 최고 속도에 부드럽게 닿음")]
     [SerializeField, Range(0.05f, 1f)] float heavy = 0.3f;
+    [Tooltip("멈춰 있을 때 최대 가속(초당 회전/초). 한 번에 크게 흔들어도 이보다 빨리 오르지 않음(시간 기준)")]
+    [SerializeField, Min(0.05f)] float accelStart = 0.35f;
+    [Tooltip("속도가 절반 넘게 붙은 뒤 최대 가속(초당 회전/초). 멈춰 있을 때 값에서 곡선으로 올라감")]
+    [SerializeField, Min(0.05f)] float accelTop = 1f;
+    [Tooltip("진입 뒤 처음 몇 초 동안 크랭크 입력(마우스 위아래 픽셀·화면 비율)과 적용 전후 속도를 콘솔에 남김(확인용)")]
+    [SerializeField] bool logCrank;
 
     [Header("칼날")]
     [Tooltip("좌우 이동 속도(m/초)")]
@@ -73,7 +79,7 @@ public class GrindingStation : MonoBehaviour
     CrankSpin _spin;
     Quaternion _wheelRest, _crankRest, _handleRotation;
     float _u, _face, _faceTarget, _gap, _root, _tip, _midY, _half, _width;
-    float _slide, _shake, _sparkTimer;
+    float _slide, _shake, _shakePixels, _sparkTimer, _logUntil;
     int _roll;
     bool _press, _active, _touching, _holding;
 
@@ -82,8 +88,12 @@ public class GrindingStation : MonoBehaviour
     public float WheelRatio => _spin.Ratio;
     /// <summary>숫돌 회전축(월드, 단위).</summary>
     public Vector3 AxleWorld => wheel.TransformDirection(axle).normalized;
-    /// <summary>같은 설정의 크랭크 회전 계산(eased = false면 변경 전 직선 가속·같은 감속, 감각 비교용).</summary>
-    public CrankSpin NewSpin(bool eased) => eased ? new CrankSpin(crankGain, maxSpeed, drag, heavy, releaseDrag, true) : new CrankSpin(crankGain, maxSpeed, drag, heavy);
+    /// <summary>숫돌 회전축 위의 점(월드).</summary>
+    public Vector3 AxlePoint => wheel.position;
+    /// <summary>같은 설정의 크랭크 회전 계산(current = false면 v0.43.0: 최대 가속 0.8→2.0, 잡는 동안 마찰 고정, 감각 비교용).</summary>
+    public CrankSpin NewSpin(bool current) => current
+        ? new CrankSpin(crankGain, maxSpeed, drag, heavy, releaseDrag, true, accelStart, accelTop, true)
+        : new CrankSpin(crankGain, maxSpeed, drag, heavy, releaseDrag, true, 0.8f, 2f);
     /// <summary>칼날이 접촉 높이까지 내려와 숫돌에 닿음.</summary>
     public bool Touching => _touching;
     /// <summary>숫돌이 닿는 칼날 위치(0 = 밑동, 1 = 칼끝).</summary>
@@ -119,6 +129,7 @@ public class GrindingStation : MonoBehaviour
         if (roll != 0) _roll = roll;
         _press = press;
         _holding = crank;
+        _shakePixels = crank ? shake : 0f;
         _shake = crank ? shake / Mathf.Max(1, Screen.height) : 0f;
     }
 
@@ -127,7 +138,10 @@ public class GrindingStation : MonoBehaviour
 
     void Update()
     {
+        float before = _spin.Speed;
         _spin.Tick(Time.deltaTime, _shake, _holding);
+        if (logCrank && Time.time < _logUntil && (_shake != 0f || before > 0f))
+            Debug.Log($"[크랭크] 잡음 {_holding} 위아래 {_shakePixels:F0}px(화면 {_shake:F3}) 속도 {before:F3} → {_spin.Speed:F3}회전/초");
         _shake = 0f;
         wheel.localRotation = _wheelRest * Quaternion.AngleAxis(_spin.Angle, axle);
         crank.localRotation = _crankRest * Quaternion.AngleAxis(_spin.Angle, axle);
@@ -145,7 +159,8 @@ public class GrindingStation : MonoBehaviour
     void Begin()
     {
         Measure();   // 연마 중엔 칼날 형태가 바뀌지 않으므로 한 번만
-        _width = MeasureWheel();
+        MeasureWheel();
+        if (logCrank) { _logUntil = Time.time + 3f; Debug.Log($"[크랭크] 진입: 남은 속도 {_spin.Speed:F3}회전/초"); }
         _u = Mathf.InverseLerp(_root, _tip, Vector3.Dot(contact.position - ore.transform.position, contact.forward));
         _face = _faceTarget = DownFace == 1 ? 180f : 0f;
         _gap = hoverGap;
@@ -209,16 +224,20 @@ public class GrindingStation : MonoBehaviour
         _root = zMin; _tip = zMax; _midY = (yMin + yMax) * 0.5f; _half = (yMax - yMin) * 0.5f;
     }
 
-    /// <summary>숫돌(wheel 아래 메시) 돌 부분의 회전축 방향 폭(m, 월드 스케일 반영).</summary>
-    float MeasureWheel()
+    /// <summary>숫돌(wheel 아래 메시) 돌 부분의 양 끝을 재서 폭(m, 월드 스케일 반영)을 정하고, 접촉점을 두 끝의 가운데로 옮긴다
+    /// (한쪽으로만 넓힌 숫돌도 보이는 폭 = 연마 범위).</summary>
+    void MeasureWheel()
     {
+        _width = referenceWidth;
         var mesh = wheel.GetComponentInChildren<MeshFilter>();
-        if (!mesh) return referenceWidth;
-        var axleWorld = wheel.TransformDirection(axle).normalized;
+        if (!mesh) return;
+        var axleWorld = AxleWorld;
         var verts = mesh.sharedMesh.vertices;
         for (int i = 0; i < verts.Length; i++) verts[i] = mesh.transform.TransformPoint(verts[i]) - wheel.position;
-        float width = GrindBand.WheelWidth(verts, axleWorld);
-        return width > 0f ? width : referenceWidth;
+        if (!GrindBand.WheelSpan(verts, axleWorld, out float lo, out float hi)) return;
+        _width = hi - lo;
+        float at = Vector3.Dot(contact.position - wheel.position, axleWorld);
+        contact.position += axleWorld * ((lo + hi) * 0.5f - at);
     }
 
     void SetTouching(bool touching)

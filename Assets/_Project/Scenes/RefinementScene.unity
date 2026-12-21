@@ -9404,8 +9404,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 1.1
-      minScalar: 0.6
+      scalar: 0.55
+      minScalar: 0.3
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -9457,8 +9457,8 @@ ParticleSystem:
     startSpeed:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.25
-      minScalar: 0.05
+      scalar: 0.9
+      minScalar: 0.35
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -9511,7 +9511,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 0.58, g: 0.53, b: 0.48, a: 0.55}
+      maxColor: {r: 0.72, g: 0.68, b: 0.62, a: 0.85}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -9575,8 +9575,8 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.1
-      minScalar: 0.04
+      scalar: 0.05
+      minScalar: 0.02
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -9892,14 +9892,14 @@ ParticleSystem:
         m_RotationOrder: 4
     randomizeRotationDirection: 0
     gravitySource: 0
-    maxNumParticles: 40
+    maxNumParticles: 260
     customEmitterVelocity: {x: 0, y: 0, z: 0}
     size3D: 0
     rotation3D: 0
     gravityModifier:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 0.12
+      scalar: 0.5
       minScalar: 0
       maxCurve:
         serializedVersion: 2
@@ -9952,7 +9952,7 @@ ParticleSystem:
   ShapeModule:
     serializedVersion: 6
     enabled: 1
-    type: 0
+    type: 16
     angle: 25
     length: 5
     boxThickness: {x: 0, y: 0, z: 0}
@@ -9960,7 +9960,7 @@ ParticleSystem:
     donutRadius: 0.2
     m_Position: {x: 0, y: 0, z: 0}
     m_Rotation: {x: 0, y: 0, z: 0}
-    m_Scale: {x: 1, y: 1, z: 1}
+    m_Scale: {x: 0.084, y: 0.01, z: 0.344}
     placementMode: 0
     m_MeshMaterialIndex: 0
     m_MeshNormalOffset: 0
@@ -10261,66 +10261,8 @@ ParticleSystem:
         m_PreInfinity: 2
         m_PostInfinity: 2
         m_RotationOrder: 4
-    m_BurstCount: 1
-    m_Bursts:
-    - serializedVersion: 2
-      time: 0
-      countCurve:
-        serializedVersion: 2
-        minMaxState: 0
-        scalar: 18
-        minScalar: 30
-        maxCurve:
-          serializedVersion: 2
-          m_Curve:
-          - serializedVersion: 3
-            time: 0
-            value: 1
-            inSlope: 0
-            outSlope: 0
-            tangentMode: 0
-            weightedMode: 0
-            inWeight: 0.33333334
-            outWeight: 0.33333334
-          - serializedVersion: 3
-            time: 1
-            value: 1
-            inSlope: 0
-            outSlope: 0
-            tangentMode: 0
-            weightedMode: 0
-            inWeight: 0.33333334
-            outWeight: 0.33333334
-          m_PreInfinity: 2
-          m_PostInfinity: 2
-          m_RotationOrder: 4
-        minCurve:
-          serializedVersion: 2
-          m_Curve:
-          - serializedVersion: 3
-            time: 0
-            value: 1
-            inSlope: 0
-            outSlope: 0
-            tangentMode: 0
-            weightedMode: 0
-            inWeight: 0.33333334
-            outWeight: 0.33333334
-          - serializedVersion: 3
-            time: 1
-            value: 1
-            inSlope: 0
-            outSlope: 0
-            tangentMode: 0
-            weightedMode: 0
-            inWeight: 0.33333334
-            outWeight: 0.33333334
-          m_PreInfinity: 2
-          m_PostInfinity: 2
-          m_RotationOrder: 4
-      cycleCount: 1
-      repeatInterval: 0.0001
-      probability: 1
+    m_BurstCount: 0
+    m_Bursts: []
   SizeModule:
     enabled: 1
     curve:
@@ -28304,6 +28246,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -1139808728922908273, guid: 7ebbb5301a6629f4887ae4202ad0c4eb, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1445453445}
+    - targetCorrespondingSourceObject: {fileID: -1139808728922908273, guid: 7ebbb5301a6629f4887ae4202ad0c4eb, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1445453448}
   m_SourcePrefab: {fileID: -4161369568681901532, guid: 7ebbb5301a6629f4887ae4202ad0c4eb, type: 3}
 --- !u!4 &1445453443 stripped
 Transform:
@@ -28335,6 +28280,33 @@ MonoBehaviour:
   m_IgnoreFromBuild: 0
   m_ApplyToChildren: 1
   m_AffectedAgents: ffffffff
+--- !u!33 &1445453447 stripped
+MeshFilter:
+  m_CorrespondingSourceObject: {fileID: 1522582004002890642, guid: 7ebbb5301a6629f4887ae4202ad0c4eb, type: 3}
+  m_PrefabInstance: {fileID: 1445453442}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1445453448
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1445453444}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a20532e01fb80e48bd43bbf7e7e4c78, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::GrindSlot
+  station: {fileID: 1445453447}
+  wallX: 0.615
+  cutEndX: 0.645
+  wallEndX: 0.657
+  halfZ: 0.195
+  floorY: 0.445
+  topY: 0.604
+  cutTopY: 0.64
+  floorFarX: 0.726
+  floorHalfZ: 0.21
 --- !u!1001 &1450997179
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -29431,6 +29403,9 @@ MonoBehaviour:
   drag: 0.25
   releaseDrag: 1.2
   heavy: 0.3
+  accelStart: 0.35
+  accelTop: 1
+  logCrank: 0
   slideSpeed: 0.35
   rollSeconds: 0.35
   hoverGap: 0.04
@@ -29460,15 +29435,21 @@ MonoBehaviour:
   reach: 2
   wheel: {fileID: 1906612435}
   previewMaterial: {fileID: 2100000, guid: 76177042ad0483448aec034a7b49768c, type: 2}
-  step: 0.005
-  maxWidth: 0.1196
-  previewInflate: 1.004
+  slot: {fileID: 1445453448}
+  step: 0.01
+  maxWidth: 1.0442
+  previewInflate: 1.01
+  hubRadius: 0.038
+  faceCap: 0.012
   sfx: {fileID: 1956495395}
   tick: {fileID: 8300000, guid: f191aa590f0154c429d5f1f68ca19cf7, type: 3}
   tickVolume: 0.5
   thud: {fileID: 8300000, guid: d14d0bd7246667541be7a4924021e85a, type: 3}
-  thudVolume: 0.9
+  thudVolume: 1
   dust: {fileID: 908000177}
+  dustDrop: 0.058
+  dustHalfWidth: 0.172
+  dustPerMeter: 200
 --- !u!1 &1651341293
 GameObject:
   m_ObjectHideFlags: 0

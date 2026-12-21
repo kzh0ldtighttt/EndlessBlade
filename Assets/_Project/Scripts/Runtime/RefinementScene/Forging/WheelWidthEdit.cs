@@ -3,9 +3,11 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>PC 숫돌 폭 편집(씬 연결): 자유 이동 중 숫돌을 조준하고 Q를 누르면 연마 진입과 같은 자리(GrindStand)·시선·화각·이동 연출로 들어간다(옮겨 서다 막히면 진입 취소 그대로).
-/// 들어가도 작업 모드·연마·감상은 시작하지 않고 손과 도구도 그대로다. 휠 한 칸마다 step씩 반투명 미리보기의 축 방향 폭만 바꾸고 눈금 소리를 내며(최소 = 처음 씬 숫돌 폭, 최대 = maxWidth),
-/// E를 누르면 미리보기 폭으로 실제 숫돌 메시를 바꾸고 '쿵' 소리·돌먼지를 한 번 낸 뒤 나간다(폭이 그대로면 연출 없이 나감). 연마대는 다음 진입 때 폭을 다시 잰다(GrindBand).
-/// 늘이기는 돌 두께 구간만(Core/WheelStretch, 축봉 끝·크랭크·고정부는 그대로). 확정 직전·확정 폭은 WheelWidthChange 하나로 Confirmed에 넘긴다(추후 비용).</summary>
+/// 들어가도 작업 모드·연마·감상은 시작하지 않고 손과 도구도 그대로다. 휠 한 칸마다 step씩 반투명 미리보기(돌 원판 모양 관, 축봉·허브 자리 비움)만 바꾸고 홈은 지금 모습 그대로 두며
+/// 눈금 소리를 내고(최소 = 처음 씬 숫돌 폭, 최대 = maxWidth), E를 누르면 미리보기 폭으로 실제 숫돌 메시와 홈(GrindSlot)을 함께 바꾸고 '쿵' 소리와
+/// 숫돌·홈 접점(상판 높이의 숫돌 양옆 선) 전체에서 돌먼지를 한 번 낸 뒤 나간다(폭이 그대로면 연출 없이 나감).
+/// 넓히기는 크랭크 반대쪽으로만(Core/WheelStretch: 크랭크 쪽 면·축봉·고정부 그대로). 연마대는 다음 진입 때 돌 양 끝을 다시 재서 폭과 접촉 가운데를 맞춘다(GrindBand).
+/// 확정 직전·확정 폭은 WheelWidthChange 하나로 Confirmed에 넘긴다(추후 비용).</summary>
 public class WheelWidthEdit : MonoBehaviour
 {
     [SerializeField] WorkMode work;
@@ -23,14 +25,20 @@ public class WheelWidthEdit : MonoBehaviour
     [SerializeField] MeshFilter wheel;
     [Tooltip("반투명 미리보기 재질")]
     [SerializeField] Material previewMaterial;
+    [Tooltip("숫돌 홈(확정 때 숫돌과 같은 폭으로)")]
+    [SerializeField] GrindSlot slot;
 
     [Header("폭")]
     [Tooltip("휠 한 칸에 바뀌는 폭(m)")]
     [SerializeField, Min(0.001f)] float step = 0.005f;
-    [Tooltip("최대 폭(m). 크랭크 쪽 고정부(GrindBracket)까지 숫돌 면에서 20.7mm, 3mm 남긴 대칭 폭")]
-    [SerializeField, Min(0.01f)] float maxWidth = 0.1196f;
-    [Tooltip("미리보기를 축에 수직 방향으로 키우는 배율(실제 숫돌과 겹쳐 깜빡이지 않게)")]
-    [SerializeField, Range(1f, 1.02f)] float previewInflate = 1.004f;
+    [Tooltip("최대 폭(m). 완성 칼날 연마 길이(1.001m) + 양쪽 2cm를 넘는 첫 눈금(기본 84.2mm + 10mm × 96). 크랭크 반대쪽으로만 넓힘(상판 위 회전 여유는 연마대 끝까지 막힘 없음)")]
+    [SerializeField, Min(0.01f)] float maxWidth = 1.0442f;
+    [Tooltip("미리보기 관을 숫돌 가장 먼 점보다 키우는 배율(실제 숫돌과 겹쳐 깜빡이지 않게)")]
+    [SerializeField, Range(1f, 1.05f)] float previewInflate = 1.01f;
+    [Tooltip("축봉·허브 반지름(m). 이 안쪽은 미리보기에서 비우고, 반대쪽 허브는 넓힐 때 면과 함께 옮김")]
+    [SerializeField, Min(0.001f)] float hubRadius = 0.038f;
+    [Tooltip("넓힐 때 모양 그대로 두는 양쪽 면 두께(m, 면의 굴곡). 가운데 둘레만 늘어남")]
+    [SerializeField, Min(0f)] float faceCap = 0.012f;
 
     [Header("연출")]
     [SerializeField] AudioSource sfx;
@@ -38,21 +46,29 @@ public class WheelWidthEdit : MonoBehaviour
     [SerializeField, Range(0f, 1f)] float tickVolume = 0.5f;
     [SerializeField] AudioClip thud;
     [SerializeField, Range(0f, 1f)] float thudVolume = 0.9f;
-    [Tooltip("확정 때 한 번 터뜨리는 돌먼지")]
+    [Tooltip("확정 때 한 번 터뜨리는 돌먼지(모양 = 상자 모서리, 크기는 넓힌 숫돌에 맞춤)")]
     [SerializeField] ParticleSystem dust;
+    [Tooltip("숫돌 축에서 상판(홈 입구)까지 높이(m)")]
+    [SerializeField, Min(0f)] float dustDrop = 0.058f;
+    [Tooltip("상판 높이에서 숫돌이 차지하는 반폭(m, 먼지가 나는 양옆 선)")]
+    [SerializeField, Min(0f)] float dustHalfWidth = 0.172f;
+    [Tooltip("숫돌 폭 1m당 먼지 수(최소 24, 최대 220)")]
+    [SerializeField, Min(1f)] float dustPerMeter = 200f;
 
     Vector3[] _src, _srcNormals, _verts, _normals;
     Vector4[] _srcTangents, _tangents;
     Vector3 _axis, _origin;
-    float _center, _half, _toWorld, _min, _width, _shown, _scroll;
+    float _lo, _hi, _toWorld, _min, _width, _shown, _scroll;
     Mesh _applied, _preview;
-    GameObject _ghost;
+    Transform _ghost;
     Renderer _wheelRenderer;
     bool _ready;
 
     /// <summary>편집 중(진입 이동·확정 연출 포함). 이동·조준·E 사용은 모두 이 편집이 받는다.</summary>
     public bool Editing { get; private set; }
     public WorkStation Station => grind;
+    /// <summary>진입이 끝나 휠·E를 받는 중(편집 안내 표시).</summary>
+    public bool Ready => _ready;
     /// <summary>확정한 폭(m).</summary>
     public float Width => _width;
     /// <summary>폭을 바꿔 확정할 때 한 번(확정 직전 폭 → 확정 폭).</summary>
@@ -63,20 +79,22 @@ public class WheelWidthEdit : MonoBehaviour
         var mesh = wheel.sharedMesh;
         _src = mesh.vertices; _srcNormals = mesh.normals; _srcTangents = mesh.tangents;
         _verts = new Vector3[_src.Length]; _normals = new Vector3[_srcNormals.Length]; _tangents = new Vector4[_srcTangents.Length];
-        _axis = wheel.transform.InverseTransformDirection(grinder.AxleWorld).normalized;
-        WheelStretch.Measure(_src, _axis, out _origin, out _center, out _half);
+        _axis = wheel.transform.InverseTransformDirection(grinder.AxleWorld).normalized;   // 크랭크 쪽
+        _origin = wheel.transform.InverseTransformPoint(grinder.AxlePoint);
+        WheelStretch.Measure(_src, _origin, _axis, out _lo, out _hi, out float reach);
         _toWorld = wheel.transform.TransformVector(_axis).magnitude;
-        _min = _width = _shown = _half * 2f * _toWorld;   // 씬에 둔 기본 숫돌 폭 = 최솟값
+        _min = _width = _shown = (_hi - _lo) * _toWorld;   // 씬에 둔 기본 숫돌 폭 = 최솟값
         _wheelRenderer = wheel.GetComponent<Renderer>();
-        _preview = Instantiate(mesh);
-        _preview.name = mesh.name + " (폭 미리보기)";
-        _ghost = new GameObject("WheelWidthPreview");
-        _ghost.transform.SetParent(wheel.transform, false);   // 숫돌과 함께 돎
-        _ghost.AddComponent<MeshFilter>().sharedMesh = _preview;
-        var r = _ghost.AddComponent<MeshRenderer>();
+        _preview = TubeMesh.Build(reach * previewInflate, hubRadius / _toWorld);
+        var ghost = new GameObject("WheelWidthPreview");
+        _ghost = ghost.transform;
+        _ghost.SetParent(wheel.transform, false);   // 숫돌과 함께 돎(축 대칭이라 보이는 모양은 그대로)
+        _ghost.localRotation = Quaternion.FromToRotation(Vector3.forward, _axis);
+        ghost.AddComponent<MeshFilter>().sharedMesh = _preview;
+        var r = ghost.AddComponent<MeshRenderer>();
         r.sharedMaterial = previewMaterial;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        _ghost.SetActive(false);
+        ghost.SetActive(false);
     }
 
     void OnDestroy()
@@ -91,10 +109,19 @@ public class WheelWidthEdit : MonoBehaviour
     /// <summary>편집에 들어간다. 이미 편집·작업 중이거나 동작 중, 연마대 앞에 설 수 없거나 조수가 막으면 false.</summary>
     public bool Begin()
     {
-        if (Editing || work.Working || work.Busy || !work.GrindSpot(out var spot) || player.Blocked(player.transform.position, spot.position)) return false;
+        if (!CanBegin(out var spot) || player.Blocked(player.transform.position, spot.position)) return false;
         Editing = true;
         StartCoroutine(Enter(spot));
         return true;
+    }
+
+    /// <summary>지금 편집에 들어갈 수 있음(편집·작업·동작 중이 아니고 연마대 앞에 설 수 있음). Q 안내 표시 조건.</summary>
+    public bool CanBegin() => CanBegin(out _);
+
+    bool CanBegin(out Pose spot)
+    {
+        spot = default;
+        return !Editing && !work.Working && !work.Busy && work.GrindSpot(out spot);
     }
 
     IEnumerator Enter(Pose spot)
@@ -109,8 +136,8 @@ public class WheelWidthEdit : MonoBehaviour
             yield break;
         }
         _shown = _width;
-        Build(_preview, _shown, previewInflate);
-        _ghost.SetActive(true);
+        ShowPreview();
+        _ghost.gameObject.SetActive(true);
         _ready = true;
     }
 
@@ -126,33 +153,53 @@ public class WheelWidthEdit : MonoBehaviour
         float next = Mathf.Clamp(_shown + whole * step, _min, Mathf.Max(_min, maxWidth));
         if (Mathf.Abs(next - _shown) < 1e-6f) return;   // 끝에 닿아 그대로면 소리 없음
         _shown = next;
-        Build(_preview, _shown, previewInflate);
+        ShowPreview();
         if (sfx && tick) sfx.PlayOneShot(tick, tickVolume);
     }
 
     IEnumerator Finish()
     {
         _ready = false;
-        _ghost.SetActive(false);
+        _ghost.gameObject.SetActive(false);
         var change = new WheelWidthChange(_width, _shown);
         if (change.Changed)
         {
             if (!_applied) { _applied = Instantiate(wheel.sharedMesh); _applied.name = wheel.sharedMesh.name + " (폭 조절)"; wheel.sharedMesh = _applied; }
-            Build(_applied, _shown, 1f);
+            Build(_applied, _shown);
+            if (slot) slot.Apply(_shown - _min);
             _width = _shown;
             if (sfx && thud) sfx.PlayOneShot(thud, thudVolume);
-            if (dust) dust.Play();
+            if (dust) Dust();
             Confirmed?.Invoke(change);   // 비용: change.Grown(m)만큼(지금은 차감 없음)
         }
         yield return framing.Exit();
         Editing = false;
     }
 
-    /// <summary>원본 숫돌을 width(m) 폭으로 늘린 모양을 mesh에 쓴다.</summary>
-    void Build(Mesh mesh, float width, float radial)
+    /// <summary>미리보기 관을 지금 보여 줄 폭(크랭크 쪽 면 고정, 반대쪽으로 넓힘)에 맞추고 홈 미리보기도 같은 폭으로.</summary>
+    void ShowPreview()
     {
-        float factor = width / Mathf.Max(1e-5f, _half * 2f * _toWorld);
-        WheelStretch.Apply(_src, _srcNormals, _srcTangents, _axis, _origin, _center, _half, factor, radial, _verts, _normals, _tangents);
+        float grow = (_shown - _min) / _toWorld;
+        _ghost.localPosition = _origin + _axis * (_lo - grow);
+        _ghost.localScale = new Vector3(1f, 1f, _hi - _lo + grow);
+    }
+
+    /// <summary>바뀐 숫돌이 홈 입구(상판 높이)와 만나는 양옆 선 전체에서 짧게 한 번(상자 모서리 모양을 숫돌 폭에 맞춰 길게 → 한 점에 뭉치지 않음).</summary>
+    void Dust()
+    {
+        float grow = (_width - _min) / _toWorld;
+        var axle = grinder.AxleWorld;
+        dust.transform.SetPositionAndRotation(wheel.transform.TransformPoint(_origin + _axis * ((_lo - grow + _hi) * 0.5f)) + Vector3.down * dustDrop,
+            Quaternion.LookRotation(Vector3.Cross(axle, Vector3.up), Vector3.up));   // 로컬 x = 숫돌 축
+        var shape = dust.shape;
+        shape.scale = new Vector3(_width, 0.01f, dustHalfWidth * 2f);
+        dust.Emit(Mathf.Clamp(Mathf.RoundToInt(_width * dustPerMeter), 24, 220));
+    }
+
+    /// <summary>원본 숫돌을 width(m) 폭으로 넓힌 모양을 mesh에 쓴다.</summary>
+    void Build(Mesh mesh, float width)
+    {
+        WheelStretch.Apply(_src, _srcNormals, _srcTangents, _axis, _origin, _lo, _hi, (width - _min) / _toWorld, hubRadius / _toWorld, faceCap / _toWorld, _verts, _normals, _tangents);
         mesh.vertices = _verts;
         if (_normals.Length > 0) mesh.normals = _normals;
         if (_tangents.Length > 0) mesh.tangents = _tangents;

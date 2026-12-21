@@ -181,6 +181,7 @@ public class OreView : MonoBehaviour
         BuildBlade();
         Apply(_shown, _blend);
         Bake();
+        glow.Rebind();   // 새 칼날 색·광택·광맥 맵으로 바로 다시 칠함(차가운 원석은 값이 안 바뀌어 안 칠하므로)
     }
 
     void OnDestroy()

@@ -6,7 +6,8 @@ using System;
 /// 잡고 있는 동안은 drag, 손을 뗀 동안은 releaseDrag로 줄어든다. 속도 단위는 초당 회전수, Angle은 누적 회전 각도(도).</summary>
 public sealed class CrankSpin
 {
-    const float EaseUntil = 0.6f, Taper = 0.25f, TaperFloor = 0.05f;   // 곡선이 1배에 닿는 속도 비율, 최고 속도 앞에서 줄여 가는 구간, 최고 속도에서 남는 가속 몫
+    // 곡선: 멈춰 있을 때 heavy × EaseStart배에서 시작해 속도 비율 EaseUntil에서 1배(smoothstep), 최고 속도 앞 Taper 구간에서 TaperFloor배까지 줄임(잡고 있는 동안의 drag를 이기고 최고 속도에 닿는 값)
+    const float EaseStart = 0.6f, EaseUntil = 0.5f, Taper = 0.2f, TaperFloor = 0.35f;
     readonly float _gain, _maxSpeed, _drag, _releaseDrag, _heavy;
     readonly bool _eased;
 
@@ -40,6 +41,7 @@ public sealed class CrankSpin
         if (!_eased) return _heavy + (1f - _heavy) * r;
         float t = Math.Min(1f, r / EaseUntil);
         float top = Math.Max(TaperFloor, Math.Min(1f, (1f - r) / Taper));
-        return (_heavy + (1f - _heavy) * t * t * (3f - 2f * t)) * top;
+        float start = _heavy * EaseStart;
+        return (start + (1f - start) * t * t * (3f - 2f * t)) * top;
     }
 }

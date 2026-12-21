@@ -64,6 +64,8 @@ public class HeatGlow : MonoBehaviour
     public float PolishRoughness => polishRoughness;
     public float QuenchMetallic => quenchMetallic;
     public float PolishMetallic => polishMetallic;
+    /// <summary>원석 모델의 광맥 금속성·거칠기 맵을 쓰는 광석(은·금).</summary>
+    public bool UsesOreMetal => oreMetalMap;
     public Renderer FinishedRenderer => _finishedIndex >= 0 ? targets[_finishedIndex].renderer : null;
 
     /// <summary>완성 칼날 광택을 위치별 텍스처가 맡음: 금속성 계수 = 연마 끝 값(텍스처가 덜 갈린 곳을 낮춤), 거칠기 계수 = 담금질 값(텍스처가 갈린 곳을 낮춤).</summary>

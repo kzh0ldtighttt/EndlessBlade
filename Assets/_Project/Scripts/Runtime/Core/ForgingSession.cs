@@ -176,6 +176,9 @@ public sealed class ForgingSession
         Step = ForgeStep.ToForge;
     }
 
+    /// <summary>단조 표면 비교(에디터 메뉴): 지금 열량을 유지한다(불에 넣지 않으면 식지 않음).</summary>
+    public void TestHoldHeat() => _cooling = false;
+
     /// <summary>테스트 단축키 3: 완성 칼날의 담금질 횟수 +1(최대 뒤엔 0으로 순환). 식은 담금질 표면으로 바로 보인다.</summary>
     public void TestQuench()
     {

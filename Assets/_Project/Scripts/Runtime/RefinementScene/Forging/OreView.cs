@@ -50,6 +50,7 @@ public class OreView : MonoBehaviour
     Matrix4x4 _toMesh;
     Bounds _shape;
     float _floor, _shown, _from, _to, _t = 1f, _seconds, _alpha = 1f, _holdThickness, _swap;
+    float _blend, _blendFrom, _blendTo;   // 원석 → 칼날 표면 혼합(0~1 = 누적 유효 타수 / 목표 타수), 형태와 같은 시간에 오름
     MeshRenderer _rock;
     OreFade _fade;
     Vector3[] _blade;   // 완성 칼날 꼭짓점(피벗 좌표)
@@ -131,10 +132,10 @@ public class OreView : MonoBehaviour
             PartVisuals.ApplyGloss(finished.gameObject, finishedPart);
         }
         glow.AddFinishedRenderer(bladeRenderer);
-        glow.SetOreMetal(rockRenderer, oreOrm);
-        _surfaceBlend = new OreSurfaceBlend(rockRenderer, _mesh, _keys[OreShapes.KeyCount - 1], blade, finished.sharedMesh.uv, oreTexture);
+        _surfaceBlend = new OreSurfaceBlend(rockRenderer, _mesh, _keys[OreShapes.KeyCount - 1], blade, finished.sharedMesh.uv, finished.sharedMesh, bladeToPivot, oreTexture, glow.UsesOreMetal ? oreOrm : null);
+        glow.SetOreMetal(rockRenderer, _surfaceBlend.Orm ? _surfaceBlend.Orm : oreOrm);   // 광맥 맵도 표면 혼합값만큼 칼날 쪽으로
         finished.gameObject.SetActive(false);
-        Apply(0f);
+        Apply(0f, 0f);
         Bake();
     }
 
@@ -155,7 +156,7 @@ public class OreView : MonoBehaviour
     public void SetSurface(float heat, float temperLevel)
     {
         glow.SetFinish(temperLevel);
-        glow.SetSurface(heat, Mathf.Clamp01(_shown * 0.5f), _alpha);
+        glow.SetSurface(heat, _blend, _alpha);
     }
 
     /// <summary>원석 → 칼날 메시 교차(0 = 원석만, 1 = 칼날만). 마지막 변형이 끝난 뒤 swapSeconds 동안, 두 메시의 실루엣이 같아 모양은 그대로다.</summary>
@@ -189,9 +190,12 @@ public class OreView : MonoBehaviour
     }
 
     /// <summary>망치가 닿은 순간 호출: 그 프레임에 바로 형태 진행도 form(0~2, ForgingSession.Form)으로 변형을 시작해 morphSeconds × strikes 안에 끝내고,
-    /// 다음 타격까지 그 형태를 유지한다. strikes = 이번 타격이 몇 타격분인지(보너스는 그만큼 길게 펴서 한 번에 튀지 않게).</summary>
-    public void MorphTo(float form, int strikes = 1)
+    /// 다음 타격까지 그 형태를 유지한다. strikes = 이번 타격이 몇 타격분인지(보너스는 그만큼 길게 펴서 한 번에 튀지 않게).
+    /// blend = 표면 혼합 목표(누적 유효 타수 / 목표 타수), 같은 시간·이징으로 따라 오른다.</summary>
+    public void MorphTo(float form, float blend, int strikes = 1)
     {
+        _blendFrom = _blend;
+        _blendTo = Mathf.Clamp01(blend);
         _seconds = morphSeconds * Mathf.Max(1, strikes);
         _from = _shown;
         _to = Mathf.Clamp(form, 0f, 2f);
@@ -209,7 +213,7 @@ public class OreView : MonoBehaviour
     {
         _t = _seconds > 0f ? Mathf.Min(1f, _t + dt / _seconds) : 1f;
         float e = 1f - (1f - _t) * (1f - _t);   // 충격처럼 처음에 크게
-        Apply(Mathf.Lerp(_from, _to, e));
+        Apply(Mathf.Lerp(_from, _to, e), Mathf.Lerp(_blendFrom, _blendTo, e));
         if (_t < 1f) return;
         Bake();
         if (_to >= 2f) BeginFade();
@@ -225,25 +229,29 @@ public class OreView : MonoBehaviour
     }
 
     /// <summary>테스트 단축키: 형태를 바로 원석(false) 또는 1차 완성 칼날(true)로 바꾼다(변형·교차 연출 없음).</summary>
-    public void ResetShape(bool shaped)
+    public void ResetShape(bool shaped) => ShowStage(shaped ? 2f : 0f, shaped ? 1f : 0f, shaped);
+
+    /// <summary>형태 진행도 form·표면 혼합 blend를 바로 두고 원석(blade false) 또는 완성 칼날(true)만 보이게 한다(변형·교차 연출 없음). 테스트 단축키·단조 표면 비교 메뉴.</summary>
+    public void ShowStage(float form, float blend, bool blade)
     {
         _fade?.Dispose();
         _fade = null;
         _t = 1f;
-        _swap = shaped ? 1f : 0f;
-        _alpha = shaped ? 0f : 1f;
+        _swap = blade ? 1f : 0f;
+        _alpha = blade ? 0f : 1f;
         _rock.sharedMaterials = _rockMaterials;
-        _rock.enabled = !shaped;
-        finished.gameObject.SetActive(shaped);
-        IsFinished = shaped;
-        Apply(shaped ? 2f : 0f);
+        _rock.enabled = !blade;
+        finished.gameObject.SetActive(blade);
+        IsFinished = blade;
+        Apply(form, blend);
         Bake();
     }
 
-    void Apply(float progress)
+    void Apply(float progress, float blend)
     {
         _shown = progress;
-        _surfaceBlend.Apply(progress * 0.5f);   // 표면 텍스처는 형태 다듬기 끝(form 2)에 칼날 텍스처가 됨(교체 때 색이 튀지 않게)
+        _blend = blend;
+        _surfaceBlend.Apply(blend);   // 마지막 타격(blend 1)에 칼날 텍스처가 됨(교체 때 색이 튀지 않게)
         _shape = OreShapes.Evaluate(_keys, _u, progress, timing, _floor, _work);
         System.Array.Copy(_work, _pivot, _work.Length);
         _holdThickness = OreShapes.ThicknessNear(_pivot, Mathf.Min(_shape.center.z, _shape.min.z + holdInset), 0.02f);

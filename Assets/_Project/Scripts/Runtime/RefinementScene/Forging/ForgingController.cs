@@ -353,7 +353,7 @@ public class ForgingController : MonoBehaviour
         if (!_session.RegisterHit(_bonus ? bonusHits : 1)) return;
         float clarity = tempering ? (temperHits > 1 ? (_session.TemperHits - 1f) / (temperHits - 1f) : 1f) : -1f;   // 준비 타격: 1타 일반음 → 10타 가장 맑은 음
         feedback.Play(_strikePoint, strength, _bonus, ore.Shake, clarity);
-        if (!tempering) ore.MorphTo(_session.Form, _bonus ? bonusHits : 1);   // 담금질 회차 타격은 길이·형태 그대로
+        if (!tempering) ore.MorphTo(_session.Form, (float)_session.Hits / _session.TargetHits, _bonus ? bonusHits : 1);   // 표면 혼합 = 보너스 포함 누적 타수 / 목표, 담금질 회차 타격은 길이·형태 그대로
         if (!tempering && _session.IsShaped) Shaped?.Invoke();
     }
 

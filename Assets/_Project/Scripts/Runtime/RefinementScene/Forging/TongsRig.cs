@@ -8,7 +8,7 @@ using UnityEngine.Serialization;
 [DefaultExecutionOrder(100)]
 public class TongsRig : MonoBehaviour
 {
-    enum Mode { Rest, Carry, Follow }
+    enum Mode { Rest, Carry, Follow, Parked }
 
     [Tooltip("원석을 집는 점(집게 끝)")]
     [SerializeField] Transform grip;
@@ -58,14 +58,16 @@ public class TongsRig : MonoBehaviour
     float _carryFloor = float.NegativeInfinity;
     bool _press;           // Follow: 누르는 각도로 맞춤(아니면 문 각도 그대로)
     bool _attached;        // Follow: 이미 잡고 있던 원석(옮기는 동안 집게 끝을 붙인 채 돌기만)
-    Pose _from, _rest;
+    Pose _from, _rest, _park;
     float _blend = 1f, _gripped = -1f, _biteRoll;
     Pose _handLocal;          // 집게 기준 왼손 자세(들기 시작할 때 한 번 읽음: 매 프레임 읽으면 손↔집게가 서로 따라가며 떨림)
     HandReach _mirrorReach;   // 오른손(쉬는 중이면 이번 프레임 자세를 직접 계산: 갱신 전 transform은 한 프레임 늦음)
 
     public Collider Touch => touch;
     /// <summary>손에 들려 있음(작업대에 놓이지 않음).</summary>
-    public bool InHand => _mode != Mode.Rest;
+    public bool InHand => _mode != Mode.Rest && _mode != Mode.Parked;
+    /// <summary>작업대 원래 자리가 아닌 임시 자리에 세워 둠(조립대).</summary>
+    public bool Parked => _mode == Mode.Parked;
     /// <summary>원석·칼날을 물고 있음.</summary>
     public bool Holding => _ore;
 
@@ -162,6 +164,15 @@ public class TongsRig : MonoBehaviour
         return Blend(Mode.Rest);
     }
 
+    /// <summary>원래 자리와 별개인 임시 자리(pose = 집게 루트)에 세워 둔다. 다시 들 때는 Carry.</summary>
+    public IEnumerator Park(Pose pose)
+    {
+        _park = pose;
+        _ore = null;
+        if (jaw) { jaw.SetHeld(false); jaw.Close(); }
+        return Blend(Mode.Parked);
+    }
+
     IEnumerator Blend(Mode mode)
     {
         _from = new Pose(transform.position, transform.rotation);
@@ -230,6 +241,7 @@ public class TongsRig : MonoBehaviour
     Pose Target()
     {
         if (_mode == Mode.Carry) return CarryPose();
+        if (_mode == Mode.Parked) return _park;
         if (_mode != Mode.Follow || !_ore) return _rest;
         var point = _ore.transform.TransformPoint(_bite);
         var rot = _press ? TongsAngles.Aim(point - viewer.position, pressYaw, pressPitch) : _ore.transform.rotation * Quaternion.Inverse(_grasp);

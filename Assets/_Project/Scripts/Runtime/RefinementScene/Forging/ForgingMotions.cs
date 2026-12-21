@@ -73,6 +73,13 @@ public class ForgingMotions : MonoBehaviour
         yield return TakeHammer();
     }
 
+    /// <summary>든 집게·망치를 각자 임시 자리(집게 루트·망치 루트 자세)에 세워 두고 손을 뗀다(조립대, 작업대 원래 자리는 그대로).</summary>
+    public IEnumerator ParkTools(Pose tongsPose, Pose hammerPose) =>
+        Both(tongs.InHand ? PutDown(leftHand, () => tongs.Park(tongsPose)) : Nothing(), hammer.InHand ? ParkHammer(hammerPose) : Nothing());
+
+    /// <summary>세워 둔 집게·망치(연마대에 기대 둔 망치 포함)를 다시 든다.</summary>
+    public IEnumerator UnparkTools() => Both(tongs.Parked ? TakeTongs() : Nothing(), UnparkHammer());
+
     /// <summary>들고 있는 집게·망치를 한꺼번에 각자 작업대 원래 자리에 내려놓고 손을 뗀다.</summary>
     public IEnumerator PutToolsDown() => Both(tongs.InHand ? PutDown(leftHand, () => tongs.PutDown()) : Nothing(), hammer.InHand ? PutHammerDown() : Nothing());
 

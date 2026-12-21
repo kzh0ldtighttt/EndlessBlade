@@ -191,6 +191,8 @@ public class WorkMode : MonoBehaviour
         if (Working && !Busy && !forging.IsDone && !NeedsTools && !NeedsOre) forging.Tap(ray);
     }
 
+    static Pose PoseOf(Transform t) => new Pose(t.position, t.rotation);
+
     IEnumerator Run(IEnumerator steps)
     {
         _busy = true;
@@ -225,6 +227,7 @@ public class WorkMode : MonoBehaviour
                 yield return hand.Holding ? hand.Put(motions.Rested(rest)) : motions.PlaceOn(rest);
                 ores.Place(station, null);
             }
+            yield return motions.ParkTools(PoseOf(assembly.TongsRest), PoseOf(assembly.HammerRest));   // 두 손을 비워 조립(나올 때 다시 듦)
             assembly.Begin(ore);
             yield break;
         }
@@ -244,7 +247,7 @@ public class WorkMode : MonoBehaviour
             yield return motions.Raise();
         }
         if (assembly && assembly.Active) assembly.End();   // 칼날은 받침에 둠
-        yield return motions.UnparkHammer();   // 연마대에 기대어 둔 망치(크랭크를 놓은 뒤)
+        yield return motions.UnparkTools();   // 연마대에 기대어 둔 망치(크랭크를 놓은 뒤)·조립대에 세워 둔 집게·망치
         forging.Station = null;
         yield return framing.Exit();
         Working = false;

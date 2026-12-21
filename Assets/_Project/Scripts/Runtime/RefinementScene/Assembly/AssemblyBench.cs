@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-/// <summary>조립대: 연마를 마친 칼날을 받침에 눕혀 두고 가드·보석을 붙인다. 트레이의 파츠를 눌러 고르면 맞는 소켓 근처에서 반투명 고스트가 보이고,
+/// <summary>조립대: 연마를 마친 칼날을 받침에 눕혀 두고 가드·핸들·보석을 붙인다. 트레이의 파츠를 눌러 고르면 맞는 소켓 근처에서 반투명 고스트가 보이고,
 /// 그 상태로 누르면 붙는다(보석은 가드를 붙인 뒤에만 고를 수 있음). 붙인 파츠는 칼날(광석)의 자식 SwordAssembly에 남아 다시 집거나 진열해도 따라간다.
 /// W = 칼날을 길이 축으로 180도 뒤집어 가드 반대 면을 위로. 입력 장치는 모르고, 진입·종료는 WorkMode가 부른다.</summary>
 public class AssemblyBench : MonoBehaviour
@@ -16,6 +16,9 @@ public class AssemblyBench : MonoBehaviour
     [SerializeField] Transform look;
     [Tooltip("트레이·상판에 놓인 고를 수 있는 파츠(무한 공급: 붙여도 그대로 남음)")]
     [SerializeField] Pick[] picks;
+    [Tooltip("조립하는 동안 집게·망치를 세워 둘 자세(각 도구 루트)")]
+    [SerializeField] Transform tongsRest;
+    [SerializeField] Transform hammerRest;
     [Tooltip("부착 위치 미리보기 재질(조립 씬과 같은 반투명 재질)")]
     [SerializeField] Material ghostMaterial;
     [SerializeField] Color ghostTint = new Color(0.7f, 1f, 0.9f, 0.5f);
@@ -36,6 +39,8 @@ public class AssemblyBench : MonoBehaviour
     public WorkStation Station => station;
     public Transform Cradle => cradle;
     public Vector3 LookPoint => look.position;
+    public Transform TongsRest => tongsRest;
+    public Transform HammerRest => hammerRest;
     public bool Active => _ore;
     public bool Busy { get; private set; }
 
@@ -56,6 +61,7 @@ public class AssemblyBench : MonoBehaviour
     {
         _ore = ore;
         _fit = FittingsOf(ore);
+        _fit.ScalePlug = true;   // 핸들처럼 플러그가 0이 아닌 파츠도 줄인 칼날 비율대로
     }
 
     public void End()
@@ -92,7 +98,7 @@ public class AssemblyBench : MonoBehaviour
         if (near)
         {
             var def = picks[_selected].part;
-            var pose = AttachMath.Place(hit.pose, def.plug, def.scale);   // shortcut: Fittings 크기(0.7145)를 플러그 오프셋에 안 곱함(SwordAssembly.Attach와 같게). 지금 파츠는 plug 0이라 무관, 0 아닌 파츠를 넣을 때 둘 다 lossyScale 반영
+            var pose = AttachMath.Place(hit.pose, def.plug, _fit.PlugScale(def));
             _ghost.transform.SetPositionAndRotation(pose.position, pose.rotation);
         }
         _ghostFade.Visible = near;

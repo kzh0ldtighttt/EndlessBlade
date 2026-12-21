@@ -27,6 +27,9 @@ public class SwordAssembly : MonoBehaviour
     static (PartSlot, PartSlot, int) KeyOf(PartDefinition def, PartSlot host, int socket) =>
         def.slot == PartSlot.Ornament ? (def.slot, host, socket) : (def.slot, def.slot, 0);
     public event Action Changed;
+    /// <summary>플러그 오프셋에 이 묶음의 크기를 곱함(재련 씬 Fittings처럼 부모를 줄인 경우). 조립 씬·LoadoutSword는 기존대로 false.</summary>
+    public bool ScalePlug { get; set; }
+    public Vector3 PlugScale(PartDefinition def) => ScalePlug ? def.scale * transform.lossyScale.x : def.scale;
 
     public bool IsAttached(PartSlot slot)
     {
@@ -90,7 +93,7 @@ public class SwordAssembly : MonoBehaviour
         var key = KeyOf(def, hit.host, hit.index);
         var removed = new List<PartDefinition>();
         DetachEntry(key, removed);
-        Spawn(def, AttachMath.Place(hit.pose, def.plug, def.scale), hit.host, key, hit.index);
+        Spawn(def, AttachMath.Place(hit.pose, def.plug, PlugScale(def)), hit.host, key, hit.index);
         return removed;
     }
 

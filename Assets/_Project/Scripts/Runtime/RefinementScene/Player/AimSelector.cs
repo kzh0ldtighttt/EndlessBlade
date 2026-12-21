@@ -13,6 +13,9 @@ public class AimSelector : MonoBehaviour
 
     readonly RaycastHit[] _hits = new RaycastHit[16];
 
+    /// <summary>화면 중앙 조준 광선.</summary>
+    public Ray Ray => new Ray(view.transform.position, view.transform.forward);
+
     /// <summary>조준 대상 종류와 작업대, 재료를 조준했으면 그 광석.</summary>
     public AimKind Find(out WorkStation station, out OreView aimedOre)
     {

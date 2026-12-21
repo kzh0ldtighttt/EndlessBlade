@@ -7,7 +7,8 @@ using UnityEngine;
 /// 눈금 소리를 내고(최소 = 처음 씬 숫돌 폭, 최대 = maxWidth), E를 누르면 미리보기 폭으로 실제 숫돌 메시와 홈(GrindSlot)을 함께 바꾸고 '쿵' 소리와
 /// 숫돌·홈 접점(상판 높이의 숫돌 양옆 선) 전체에서 돌먼지를 한 번 낸 뒤 나간다(폭이 그대로면 연출 없이 나감).
 /// 넓히기는 크랭크 반대쪽으로만(Core/WheelStretch: 크랭크 쪽 면·축봉·고정부 그대로). 연마대는 다음 진입 때 돌 양 끝을 다시 재서 폭과 접촉 가운데를 맞춘다(GrindBand).
-/// 확정 직전·확정 폭은 WheelWidthChange 하나로 Confirmed에 넘긴다(추후 비용).</summary>
+/// 넓혀 확정하면 WheelCost만큼 소지금(TradeCounter.Purse)에서 한 번 결제하고, 모자라면 확정하지 않고 편집을 유지한다(휠 미리보기는 차감 없음).
+/// 확정 직전·확정 폭은 WheelWidthChange 하나로 Confirmed에 넘긴다.</summary>
 public class WheelWidthEdit : MonoBehaviour
 {
     [SerializeField] WorkMode work;
@@ -39,6 +40,14 @@ public class WheelWidthEdit : MonoBehaviour
     [SerializeField, Min(0.001f)] float hubRadius = 0.038f;
     [Tooltip("넓힐 때 모양 그대로 두는 양쪽 면 두께(m, 면의 굴곡). 가운데 둘레만 늘어남")]
     [SerializeField, Min(0f)] float faceCap = 0.012f;
+
+    [Header("비용")]
+    [Tooltip("소지금(비우면 무료)")]
+    [SerializeField] TradeCounter trade;
+    [Tooltip("최소 폭에서 최대 폭까지 넓히는 총비용(G)")]
+    [SerializeField, Min(0f)] float totalCost = 1000f;
+    [Tooltip("이만큼(m) 더 넓힐 때마다 1cm당 비용이 두 배(작을수록 끝으로 갈수록 가파름)")]
+    [SerializeField, Min(0.01f)] float doublingWidth = 0.15f;
 
     [Header("연출")]
     [SerializeField] AudioSource sfx;
@@ -73,6 +82,8 @@ public class WheelWidthEdit : MonoBehaviour
     public float Width => _width;
     /// <summary>폭을 바꿔 확정할 때 한 번(확정 직전 폭 → 확정 폭).</summary>
     public event Action<WheelWidthChange> Confirmed;
+    /// <summary>지금 미리보기 폭으로 확정할 때 낼 비용(G, 줄이거나 같으면 0).</summary>
+    public int PreviewCost => WheelCost.Of(new WheelWidthChange(_width, _shown), _min, Mathf.Max(_min, maxWidth), totalCost, doublingWidth);
 
     void Awake()
     {
@@ -145,7 +156,13 @@ public class WheelWidthEdit : MonoBehaviour
     public void Drive(float notches, bool confirm)
     {
         if (!_ready) return;
-        if (confirm) { StartCoroutine(Finish()); return; }
+        if (confirm)
+        {
+            int cost = PreviewCost;
+            if (cost > 0 && trade && !trade.Purse.Spend(cost)) return;   // 잔액 부족: 확정하지 않고 편집 유지(폭을 낮출 수 있음)
+            StartCoroutine(Finish());
+            return;
+        }
         _scroll += notches;
         int whole = (int)_scroll;   // 트랙패드처럼 잘게 들어와도 한 칸씩
         if (whole == 0) return;
@@ -170,7 +187,7 @@ public class WheelWidthEdit : MonoBehaviour
             _width = _shown;
             if (sfx && thud) sfx.PlayOneShot(thud, thudVolume);
             if (dust) Dust();
-            Confirmed?.Invoke(change);   // 비용: change.Grown(m)만큼(지금은 차감 없음)
+            Confirmed?.Invoke(change);
         }
         yield return framing.Exit();
         Editing = false;

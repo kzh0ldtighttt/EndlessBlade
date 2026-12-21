@@ -20,6 +20,8 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] GrindingStation grinder;
     [Tooltip("숫돌 폭 편집(자유 이동 중 숫돌을 조준하고 Q)")]
     [SerializeField] WheelWidthEdit widthEdit;
+    [Tooltip("도안서(양피지를 조준하면 왼쪽 위에 지금 도안 이름)")]
+    [SerializeField] DesignLectern lectern;
     [Tooltip("수주·납품 창구(조준하면 작업 모드 대신 창구 안내·E). 비우면 없음")]
     [SerializeField] TradeCounter trade;
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
@@ -47,12 +49,13 @@ public class DesktopControls : MonoBehaviour
         var mouse = Mouse.current;
         bool relocked = UpdateCursor();
         if (_inspecting && GamePause.IsPaused) hud.Clear();   // 풀면 Inspect가 다시 띄운다
+        if (GamePause.IsPaused) hud.ShowDesignName("");      // 일시 정지 화면 뒤에 도안 이름이 남지 않게
         if (keyboard == null || mouse == null || GamePause.BlocksInput) return;
         bool use = keyboard.eKey.wasPressedThisFrame;
         _muteWS &= keyboard.wKey.isPressed || keyboard.sKey.isPressed;
         if (widthEdit && widthEdit.Editing)
         {
-            if (widthEdit.Ready) hud.ShowWidthEdit(); else hud.Clear();
+            if (widthEdit.Ready) hud.ShowWidthEdit(widthEdit.PreviewCost); else hud.Clear();
             widthEdit.Drive(Notches(mouse), use);
             return;
         }   // 휠 = 폭, E = 확정만(이동·시점·감상 없음)
@@ -89,6 +92,7 @@ public class DesktopControls : MonoBehaviour
             return;
         }
         var aimed = aim.Find(out var station, out var aimedOre);
+        hud.ShowDesignName(lectern && aimed == AimKind.Station && station == lectern.Station && lectern.Faces(aim.Ray) ? lectern.ShownName : "");   // 양피지 조준 중에만(바꿀 수 없어도)
         if (trade && aimed == AimKind.Station && trade.Owns(station)) { trade.Aim(station, use); return; }
         bool canEdit = widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.CanBegin();
         if (canEdit && keyboard.qKey.wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
@@ -167,20 +171,21 @@ public class DesktopControls : MonoBehaviour
     /// <summary>작업 모드·일시 정지에서는 커서를 풀고, 그 밖에는 화면 중앙에 잠근다. 이번 프레임에 잠갔으면 true.</summary>
     bool UpdateCursor()
     {
-#if UNITY_WEBGL && !UNITY_EDITOR
-        // 브라우저는 커서 잠금 중의 Esc를 잠금 해제에만 쓰고 게임에 안 보낼 수 있어, 풀린 것을 일시 정지로 본다
+        // 창 전환·브라우저 Esc 등으로 잠금만 풀린 경우(Esc가 게임에 오지 않을 수 있음) 일시 정지로 본다
         if (_locked && _wasLocked && Cursor.lockState != CursorLockMode.Locked && !GamePause.BlocksInput) GamePause.Request();
         _wasLocked = Cursor.lockState == CursorLockMode.Locked;
-#endif
         bool locked = !GamePause.IsPaused && !work.Working;
         if (locked == _locked) return false;
         _locked = locked;
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
         return locked;
     }
-#if UNITY_WEBGL && !UNITY_EDITOR
     bool _wasLocked;
-#endif
+
+    void OnApplicationFocus(bool focused)
+    {
+        if (!focused && enabled) GamePause.Request();   // 창 전환: 잠금이 풀리기 전에 포커스부터 잃는 플랫폼
+    }
 
     static float Axis(UnityEngine.InputSystem.Controls.KeyControl plus, UnityEngine.InputSystem.Controls.KeyControl minus)
         => (plus.isPressed ? 1f : 0f) - (minus.isPressed ? 1f : 0f);

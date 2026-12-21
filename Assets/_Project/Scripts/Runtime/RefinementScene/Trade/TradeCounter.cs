@@ -17,6 +17,10 @@ public class TradeCounter : MonoBehaviour
     [SerializeField] string[] oreNames = { "구리", "은", "금" };
     [Tooltip("광석 순서대로 구매 가격(G)")]
     [SerializeField] int[] orePrices = { 20, 30, 40 };
+    [Tooltip("판매 대금이 지급되는 순간 한 번(금전등록기 결제음). 거절·광석 구매엔 없음")]
+    [SerializeField] AudioSource saleSource;
+    [SerializeField] AudioClip saleClip;
+    [SerializeField, Range(0f, 1f)] float saleVolume = 0.8f;
     [SerializeField] WorkMode work;
     [SerializeField] OreSet ores;
     [SerializeField] ForgingController forging;
@@ -75,6 +79,7 @@ public class TradeCounter : MonoBehaviour
         _contract = null;
         tradeHud.ShowOrder(null);
         _purse.Earn(result.Total, result.fame);
+        if (saleSource && saleClip) saleSource.PlayOneShot(saleClip, saleVolume);
         tradeHud.ShowSettlement(result);
         ores.Sell();
         for (int i = 0; i < ores.Count; i++)   // 다음 광석으로(작업대·보관대에 놓인 것)

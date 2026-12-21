@@ -264,6 +264,7 @@ MonoBehaviour:
   hud: {fileID: 1253651777}
   grinder: {fileID: 1647815591}
   widthEdit: {fileID: 1647815592}
+  lectern: {fileID: 574172517}
   trade: {fileID: 64836045}
   degreesPerPixel: 0.1
 --- !u!114 &12358287
@@ -822,6 +823,9 @@ MonoBehaviour:
   - "\uC740"
   - "\uAE08"
   orePrices: 140000001e00000028000000
+  saleSource: {fileID: 718651512}
+  saleClip: {fileID: 8300000, guid: 14c872c24252dd144820b7b1df3df99b, type: 3}
+  saleVolume: 0.8
   work: {fileID: 938783883}
   ores: {fileID: 938783886}
   forging: {fileID: 938783879}
@@ -930,7 +934,7 @@ Transform:
   m_GameObject: {fileID: 74134152}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.25, z: 1.1047502}
+  m_LocalPosition: {x: 0, y: 1.3, z: 1.1247501}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -955,7 +959,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.85, y: 2.5, z: 0.7105}
+  m_Size: {x: 2, y: 2.6, z: 0.7093614}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1001 &78968842
 PrefabInstance:
@@ -1841,7 +1845,7 @@ Transform:
   m_GameObject: {fileID: 156085662}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
-  m_LocalPosition: {x: -0.48000002, y: 1.1, z: 1.06}
+  m_LocalPosition: {x: -0.5, y: 1.17, z: 1.0799999}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -9865,11 +9869,11 @@ MonoBehaviour:
       m_Calls: []
   m_FontData:
     m_Font: {fileID: 12800000, guid: 87d9cd2ce663dc54ea183c4cb0302aa6, type: 3}
-    m_FontSize: 40
+    m_FontSize: 20
     m_FontStyle: 0
     m_BestFit: 0
-    m_MinSize: 10
-    m_MaxSize: 40
+    m_MinSize: 5
+    m_MaxSize: 20
     m_Alignment: 0
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -10340,11 +10344,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4914531824009264812, guid: 7e5cdbcde048e8240b66659d1caee69b, type: 3}
       propertyPath: m_LocalScale.x
-      value: 2.45
+      value: 2.7567568
       objectReference: {fileID: 0}
     - target: {fileID: 4914531824009264812, guid: 7e5cdbcde048e8240b66659d1caee69b, type: 3}
       propertyPath: m_LocalScale.y
-      value: 2.45
+      value: 2.62
       objectReference: {fileID: 0}
     - target: {fileID: 4914531824009264812, guid: 7e5cdbcde048e8240b66659d1caee69b, type: 3}
       propertyPath: m_LocalScale.z
@@ -10352,7 +10356,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4914531824009264812, guid: 7e5cdbcde048e8240b66659d1caee69b, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.17000008
+      value: 0.22054052
       objectReference: {fileID: 0}
     - target: {fileID: 4914531824009264812, guid: 7e5cdbcde048e8240b66659d1caee69b, type: 3}
       propertyPath: m_LocalPosition.y
@@ -10360,7 +10364,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4914531824009264812, guid: 7e5cdbcde048e8240b66659d1caee69b, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 1.03125
+      value: 1.05125
       objectReference: {fileID: 0}
     - target: {fileID: 4914531824009264812, guid: 7e5cdbcde048e8240b66659d1caee69b, type: 3}
       propertyPath: m_LocalRotation.w
@@ -11723,6 +11727,7 @@ GameObject:
   m_Component:
   - component: {fileID: 718651510}
   - component: {fileID: 718651511}
+  - component: {fileID: 718651512}
   m_Layer: 0
   m_Name: DeliveryWindow
   m_TagString: Untagged
@@ -11767,6 +11772,103 @@ MonoBehaviour:
   sideRange: {x: -0.5, y: 0.5}
   side: 0
   top: {fileID: 0}
+--- !u!82 &718651512
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 718651509}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 0.8
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 8
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.7
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &730788149
 GameObject:
   m_ObjectHideFlags: 0
@@ -19252,7 +19354,7 @@ Transform:
   m_GameObject: {fileID: 956821504}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.25, z: 1.03125}
+  m_LocalPosition: {x: 0, y: 1.3, z: 1.05125}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -19277,7 +19379,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.85, y: 2.5, z: 0.8575}
+  m_Size: {x: 2, y: 2.6, z: 0.85863}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &961628092
 GameObject:
@@ -35433,6 +35535,30 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1083851640405607114, guid: 1ecb3344c15e79a409244d600d07031d, type: 3}
+      propertyPath: pauseButton
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 1083851640405607114, guid: 1ecb3344c15e79a409244d600d07031d, type: 3}
+      propertyPath: cursorOnlyWhenPaused
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2069784457735188198, guid: 1ecb3344c15e79a409244d600d07031d, type: 3}
+      propertyPath: m_FontData.m_MaxSize
+      value: 70
+      objectReference: {fileID: 0}
+    - target: {fileID: 2069784457735188198, guid: 1ecb3344c15e79a409244d600d07031d, type: 3}
+      propertyPath: m_FontData.m_MinSize
+      value: 20
+      objectReference: {fileID: 0}
+    - target: {fileID: 2069784457735188198, guid: 1ecb3344c15e79a409244d600d07031d, type: 3}
+      propertyPath: m_FontData.m_FontSize
+      value: 70
+      objectReference: {fileID: 0}
+    - target: {fileID: 7280896355943651787, guid: 1ecb3344c15e79a409244d600d07031d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7711683634092383354, guid: 1ecb3344c15e79a409244d600d07031d, type: 3}
       propertyPath: m_Name
       value: PauseOverlay
@@ -35910,11 +36036,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -848148971813299685, guid: 602dbbcb0c6e4ab44af16a6b0d5773f8, type: 3}
       propertyPath: m_LocalScale.x
-      value: 2.45
+      value: 3.090909
       objectReference: {fileID: 0}
     - target: {fileID: -848148971813299685, guid: 602dbbcb0c6e4ab44af16a6b0d5773f8, type: 3}
       propertyPath: m_LocalScale.y
-      value: 2.45
+      value: 2.62
       objectReference: {fileID: 0}
     - target: {fileID: -848148971813299685, guid: 602dbbcb0c6e4ab44af16a6b0d5773f8, type: 3}
       propertyPath: m_LocalScale.z
@@ -35930,7 +36056,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -848148971813299685, guid: 602dbbcb0c6e4ab44af16a6b0d5773f8, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 1.1047502
+      value: 1.1247501
       objectReference: {fileID: 0}
     - target: {fileID: -848148971813299685, guid: 602dbbcb0c6e4ab44af16a6b0d5773f8, type: 3}
       propertyPath: m_LocalRotation.w
@@ -37275,6 +37401,9 @@ MonoBehaviour:
   previewInflate: 1.01
   hubRadius: 0.038
   faceCap: 0.012
+  trade: {fileID: 64836045}
+  totalCost: 1000
+  doublingWidth: 0.15
   sfx: {fileID: 1956495395}
   tick: {fileID: 8300000, guid: f191aa590f0154c429d5f1f68ca19cf7, type: 3}
   tickVolume: 0.5

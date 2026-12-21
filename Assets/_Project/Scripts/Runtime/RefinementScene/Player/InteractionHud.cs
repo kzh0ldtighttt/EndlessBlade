@@ -33,6 +33,10 @@ public class InteractionHud : MonoBehaviour
     [SerializeField] string widthAimText = "[Q] 숫돌 폭 편집";
     [Tooltip("숫돌 폭 편집 중(진입이 끝난 뒤, 우측 하단)")]
     [SerializeField] string widthEditText = "[휠 위] 폭 늘리기 / [휠 아래] 폭 줄이기\n[E] 확정";
+    [Tooltip("숫돌 폭 편집 중 넓힐 때 편집 안내 위 줄(확장 비용)")]
+    [SerializeField] string widthCostFormat = "확장 비용 {0}G";
+    [Tooltip("양피지 조준 중 왼쪽 위 도안 이름")]
+    [SerializeField] Text designName;
 
     AimAction _action;
     WorkStation _station;
@@ -67,10 +71,20 @@ public class InteractionHud : MonoBehaviour
     }
 
     /// <summary>숫돌 폭 편집 중: 조준 안내를 끄고 휠·E 안내만.</summary>
-    public void ShowWidthEdit()
+    public void ShowWidthEdit(int cost = 0)
     {
         ClearAim();
-        Corner(widthEditText);
+        if (cost != _widthCost) { _widthCost = cost; _widthText = cost > 0 ? string.Format(widthCostFormat, cost) + "\n" + widthEditText : widthEditText; }
+        Corner(_widthText ?? widthEditText);
+    }
+
+    int _widthCost = -1;
+    string _widthText;
+
+    /// <summary>양피지 조준 중 도안 이름(빈 문자열 = 숨김).</summary>
+    public void ShowDesignName(string text)
+    {
+        if (designName && designName.text != text) designName.text = text;
     }
 
     /// <summary>작업 모드: 조준 안내를 끄고 종료 안내만.</summary>
@@ -126,5 +140,6 @@ public class InteractionHud : MonoBehaviour
         _station = null;
         _widthAim = false;
         prompt.text = "";
+        ShowDesignName("");
     }
 }

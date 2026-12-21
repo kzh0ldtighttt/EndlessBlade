@@ -71,6 +71,15 @@ public class OreView : MonoBehaviour
     /// <summary>완성 칼날 메시 오브젝트와 그 파츠 정의(조립대가 가드·보석을 붙일 루트).</summary>
     public Transform FinishedBlade => finished.transform;
     public PartDefinition FinishedPart => finishedPart;
+    /// <summary>조립대에서 붙인 손잡이(Fittings의 Handle 슬롯). 없으면 false. 손잡이가 달린 검은 오른손 맨손으로만 다룬다.</summary>
+    public bool TryHandle(out PartDefinition def, out Transform handle)
+    {
+        var fit = GetComponentInChildren<SwordAssembly>();
+        if (fit) return fit.TryGetPart(PartSlot.Handle, out def, out handle);
+        def = null; handle = null;
+        return false;
+    }
+    public bool Hilted => TryHandle(out _, out _);
     /// <summary>지금 형태의 칼끝(+z 끝, 폭·두께 가운데), 이 오브젝트 로컬.</summary>
     public Vector3 TipLocal => new Vector3(_shape.center.x, _shape.center.y, _shape.max.z);
     public float WorldBottom

@@ -31,6 +31,15 @@ public class SwordAssembly : MonoBehaviour
     public bool ScalePlug { get; set; }
     public Vector3 PlugScale(PartDefinition def) => ScalePlug ? def.scale * transform.lossyScale.x : def.scale;
 
+    /// <summary>슬롯에 하나만 붙는 파츠(칼날·가드·핸들)의 정의와 오브젝트. 없으면 false.</summary>
+    public bool TryGetPart(PartSlot slot, out PartDefinition def, out Transform part)
+    {
+        bool found = _entries.TryGetValue((slot, slot, 0), out var e) && e.go;
+        def = found ? e.def : null;
+        part = found ? e.go.transform : null;
+        return found;
+    }
+
     public bool IsAttached(PartSlot slot)
     {
         foreach (var key in _entries.Keys)

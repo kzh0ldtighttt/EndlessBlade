@@ -10,10 +10,12 @@ public enum AimAction { None, Use, PickByHand, PickWithTongs, PickTongs, PickHam
 /// 집게는 왼손, 망치는 오른손에만 들고 하나씩 집는다. 맨손으로 재료를 드는 손은 오른손이다.</summary>
 public static class AimRules
 {
-    public static AimAction Decide(AimKind aimed, HandState hands, bool hot)
+    /// <param name="hilted">조준한 재료가 손잡이가 달린 검: 오른손(망치·맨손 재료)이 비어 있을 때만 맨손으로 집는다(왼손 빈 집게는 상관없음).</param>
+    public static AimAction Decide(AimKind aimed, HandState hands, bool hot, bool hilted = false)
     {
         switch (aimed)
         {
+            case AimKind.Material when hilted: return hot || Has(hands, HandState.Hammer | HandState.HandMaterial | HandState.TongsMaterial) ? AimAction.None : AimAction.PickByHand;
             case AimKind.Station: return AimAction.Use;
             case AimKind.Display: return hands == HandState.Empty ? AimAction.None : AimAction.PutDown;   // 진열대는 작업 모드가 없고 든 것을 내려놓기만
             case AimKind.Tongs: return Has(hands, HandState.Tongs) ? AimAction.None : AimAction.PickTongs;

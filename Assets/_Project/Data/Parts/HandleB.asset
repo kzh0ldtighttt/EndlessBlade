@@ -31,6 +31,8 @@ MonoBehaviour:
     accepts: 0
   sockets: []
   fit: {fileID: 0}
+  grip: {x: 0, y: -0.1, z: 0}
+  gripRadius: 0.08
   baseStats:
     attack: 0
     weight: 0

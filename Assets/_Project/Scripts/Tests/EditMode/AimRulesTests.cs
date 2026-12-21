@@ -25,6 +25,13 @@ public class AimRulesTests
     [TestCase(AimKind.Assistant, HandState.Hammer, false, AimAction.None)]
     public void Decide(AimKind aimed, HandState hands, bool hot, AimAction expected) => Assert.AreEqual(expected, AimRules.Decide(aimed, hands, hot));
 
+    [TestCase(HandState.Empty, AimAction.PickByHand)]
+    [TestCase(HandState.Tongs, AimAction.PickByHand)]   // 왼손 빈 집게여도 오른손 맨손
+    [TestCase(HandState.Hammer, AimAction.None)]
+    [TestCase(HandState.Tongs | HandState.Hammer, AimAction.None)]
+    [TestCase(HandState.HandMaterial, AimAction.None)]
+    public void HiltedSword_OnlyByEmptyRightHand(HandState hands, AimAction expected) => Assert.AreEqual(expected, AimRules.Decide(AimKind.Material, hands, false, true));
+
     [Test]
     public void ItemOnItsStation_WinsOverTheStationBox_ButNotThroughAnother()
     {

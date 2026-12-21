@@ -45,6 +45,7 @@ public class HandCarry : MonoBehaviour
         _grip.localPosition = GripLocal(ore);
         // 덩어리는 폭과 두께를 가로질러 비스듬히 감싼다.
         float radius = compact ? (ore.Width + ore.HoldThickness) * 0.25f : ore.HoldThickness * 0.5f;
+        if (ore.TryHandle(out var def, out var handle)) radius = def.gripRadius * handle.lossyScale.x;   // 손잡이 굵기대로 감쌈
         yield return hand.Grab(_grip, Mathf.Clamp(radius, gripRadius.x, gripRadius.y), compact ? (Pose?)null : new Pose(bladePosition, Quaternion.Euler(bladeEuler)));
         _from = new Pose(_grip.position, ore.transform.rotation);
         _blend = 0f;
@@ -52,8 +53,9 @@ public class HandCarry : MonoBehaviour
         while (_blend < 1f) yield return null;
     }
 
-    /// <summary>손이 쥐는 점(재료 로컬).</summary>
-    public Vector3 GripLocal(OreView ore) => ore.IsLong ? ore.HoldLocal(holdInset) : ore.HoldLocal(ore.Length * 0.5f) + Vector3.forward * oreGripShift;
+    /// <summary>손이 쥐는 점(재료 로컬). 손잡이가 달린 검은 손잡이의 쥐는 부분(집을 때·들고 다닐 때·닿는 거리 모두 같은 점).</summary>
+    public Vector3 GripLocal(OreView ore) => ore.TryHandle(out var def, out var handle) ? ore.transform.InverseTransformPoint(handle.TransformPoint(def.grip))
+        : ore.IsLong ? ore.HoldLocal(holdInset) : ore.HoldLocal(ore.Length * 0.5f) + Vector3.forward * oreGripShift;
 
     /// <summary>지정한 자리에 내려놓고 손을 뗀다.</summary>
     public IEnumerator Put(Pose rest)

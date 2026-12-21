@@ -26,5 +26,7 @@ public class PartDefinition : ScriptableObject
     public AttachPoint plug;                  // 이 파츠가 소켓에 끼워지는 점 (칼날은 사용 안 함)
     public AttachPoint[] sockets;             // 이 파츠가 다른 파츠를 받는 자리
     public BladeFit fit;                      // 칼날 전용: 이 칼날에 맞춘 부착 위치(없으면 각 파츠의 sockets)
+    public Vector3 grip;                      // 핸들 전용: 손바닥에 닿는 쥐는 부분 가운데(파츠 로컬, 메시 단위)
+    public float gripRadius;                  // 핸들 전용: 쥐는 부분 반지름(메시 단위, 손가락이 감싸는 굵기)
     public SwordStats baseStats;
 }

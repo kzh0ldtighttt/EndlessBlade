@@ -3,7 +3,8 @@ using UnityEngine.AI;
 
 /// <summary>대장간 구석의 2D 조수(이 오브젝트 = 이동 구역 가운데, +z = 방 안쪽). 두께 1cm 흰 판(등신대) 앞면에 그림, 뒷면에 뒷모습을 붙여
 /// 구역 안에서 걷기·대기를 무작위 시간으로 되풀이한다(8방향, 길 전체가 내비메시 위인 곳만). 플레이어가 가까우면 멈춰 대기한다(WanderSchedule).
-/// 판은 걸음을 시작할 때만 걷는 방향에 맞춰 짧게 돌고 걷는 동안·멈춘 동안은 그대로다(보는 쪽을 따라 돌지 않음).
+/// 판은 걷는 방향에 맞춰 짧게 돌고 멈춘 동안은 그대로다. 걷는 동안엔 실제 이동 방향(몸 충돌로 비켜 가는 방향 포함)과 플레이어 쪽을 매 프레임 다시 보고,
+/// 앞뒤 ↔ 옆 그림이 경계를 sideKeep 넘게 바뀔 때만 판을 돌린다(구간 도중 상대 각도가 바뀌어도 판 모서리만 보이며 걷지 않음).
 /// 다른 행동(구경·메롱·볼 꼬집기)은 TravelTo(구역 밖도 NavMesh 경로로, 속도 배율)·Hold(그 자리에 서서 한 점을 봄)·Resume(배회로, 구역 밖이면 먼저 돌아옴)으로 부린다.</summary>
 public class AssistantWalker : MonoBehaviour
 {
@@ -27,6 +28,8 @@ public class AssistantWalker : MonoBehaviour
     [SerializeField, Min(0.05f)] float speed = 0.65f;
     [Tooltip("걸음을 시작할 때 판이 도는 속도(도/초)")]
     [SerializeField, Min(10f)] float turnSpeed = 540f;
+    [Tooltip("걷는 도중 앞뒤 ↔ 옆 그림을 바꾸기 전에 경계(45°)를 더 넘어야 하는 각도(도). 클수록 덜 바뀌고 판이 더 비스듬히 보임")]
+    [SerializeField, Range(0f, 30f)] float sideKeep = 10f;
 
     [Header("걷기·대기")]
     [Tooltip("한 번 걷는 시간(초, 최소·최대)")]
@@ -73,6 +76,7 @@ public class AssistantWalker : MonoBehaviour
     Vector2 _at, _to;
     Texture2D[] _frames, _masks;
     Quaternion _facing;
+    WalkSide _side;
     float _walked;
 
     public bool Walking => _schedule.Walking;
@@ -158,6 +162,7 @@ public class AssistantWalker : MonoBehaviour
         bool backSeen = Vector3.Dot(card.forward, viewer.position - card.position) > 0f;   // 앞면 그림 = 판 -z 쪽 → 카메라가 +z 쪽이면 뒷모습이 보임
         if (_at != before)
         {
+            Face(World(_at) - World(before));   // 실제 이동 방향·지금 보는 쪽으로 그림·판 방향 다시 고름
             float cycle = _walked / strideMeters;
             int i = (int)(cycle * _frames.Length) % _frames.Length;
             int b = (int)(cycle * back.Length) % back.Length;
@@ -215,6 +220,7 @@ public class AssistantWalker : MonoBehaviour
         if (d.sqrMagnitude > 1e-6f) _facing = Quaternion.LookRotation(-d);   // 앞면 그림은 판의 -z 쪽
         _frames = front;
         _masks = frontMask;
+        _side = WalkSide.Front;
     }
 
     bool Inside(Vector2 local) => Mathf.Abs(local.x) <= halfSize.x && Mathf.Abs(local.y) <= halfSize.y;
@@ -238,7 +244,7 @@ public class AssistantWalker : MonoBehaviour
         var toViewer = viewer.position - World(_at);
         var move = new Vector2(step.x, step.z);
         var seen = new Vector2(toViewer.x, toViewer.z);
-        var side = WalkPlan.SideSeen(move, seen);
+        var side = _side = WalkPlan.SideSeen(move, seen, _side, sideKeep);
         switch (side)
         {
             case WalkSide.Left: _frames = left; _masks = leftMask; break;

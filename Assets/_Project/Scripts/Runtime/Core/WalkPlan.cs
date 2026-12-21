@@ -36,6 +36,17 @@ public static class WalkPlan
         return right >= 0f ? WalkSide.Right : WalkSide.Left;
     }
 
+    /// <summary>걷는 도중 다시 볼 때: 지금 그림(current)을 앞뒤·옆 경계(45°)에서 keepDegrees 더 넘어갈 때까지 유지한다(경계에서 그림·판이 깜빡이지 않게).
+    /// 앞뒤 그림은 판이 걷는 방향, 옆 그림은 판이 걷는 방향과 나란하므로 보는 쪽과 판 면 사이 각은 늘 45° - keepDegrees 이상이다.</summary>
+    public static WalkSide SideSeen(Vector2 move, Vector2 toViewer, WalkSide current, float keepDegrees)
+    {
+        float near = Vector2.Dot(move, toViewer), right = Vector2.Dot(move, new Vector2(-toViewer.y, toViewer.x));
+        float across = Mathf.Atan2(Mathf.Abs(right), Mathf.Abs(near)) * Mathf.Rad2Deg;   // 0 = 다가오거나 멀어짐, 90 = 옆으로
+        bool sideways = current == WalkSide.Left || current == WalkSide.Right ? across > 45f - keepDegrees : across > 45f + keepDegrees;
+        if (sideways) return right >= 0f ? WalkSide.Right : WalkSide.Left;
+        return near >= 0f ? WalkSide.Front : WalkSide.Back;
+    }
+
     /// <summary>side 그림으로 걸을 때 판 앞면이 향할 수평 방향(단위). 앞·뒤 = 걷는 방향(뒤로 걸으면 보는 쪽엔 뒷면), 좌·우 = 걷는 방향에 수직인 보는 쪽.</summary>
     public static Vector2 FrontFacing(Vector2 move, Vector2 toViewer, WalkSide side)
     {

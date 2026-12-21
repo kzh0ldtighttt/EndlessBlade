@@ -16,6 +16,8 @@ public class AssistantWatch : MonoBehaviour
     [SerializeField] AssistantWalker walker;
     [SerializeField] ForgingController forging;
     [SerializeField] WorkMode work;
+    [Tooltip("작업 모드 화면: 진입 때 플레이어가 옮겨 설 자리(모루 앞·연마대 GrindStand)를 구경 자리 기준으로 씀")]
+    [SerializeField] WorkFraming framing;
     [Tooltip("구경할 때 바라볼 작업물(재료). 화로에서는 불 속 재료 = 화로 쪽")]
     [SerializeField] Transform focus;
     [Tooltip("작업 모드가 있는 작업대(모루·기름통·연마대)")]
@@ -67,7 +69,7 @@ public class AssistantWatch : MonoBehaviour
     bool Go(WorkStation station)
     {
         var player = walker.Viewer.position;
-        if (station && station.TryFacing(player, out var stand)) player = stand.position;   // 모루: 옮겨 서는 중이어도 들어온 쪽 넓은 면 앞 최종 자리
+        if (station && framing && framing.Destination is Vector3 stand) player = stand;   // 옮겨 서는 중이어도 최종 자리(모루 = 들어온 쪽 넓은 면 앞, 연마대 = GrindStand)
         var target = station ? station.Touch.bounds.center : focus.position;
         Vector2 from = Flat(player), center = Flat(target);
         int count = station ? tries : tries * 2;

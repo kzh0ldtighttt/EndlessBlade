@@ -1,19 +1,25 @@
 using System;
 
-/// <summary>숫돌 크랭크 회전(순수 로직). 잡은 채 흔든 양(push, 화면 높이 비율)만큼 가속하고, 손을 떼면 마찰로 서서히 멈춘다. maxSpeed보다 빨라지지 않는다.
-/// 무거운 숫돌: 멈춰 있을 땐 흔든 양의 heavy배만 가속하고, 속도가 붙을수록 같은 흔들기로 더 빨라진다(최고 속도에서 1배).
-/// 속도 단위는 초당 회전수, Angle은 누적 회전 각도(도).</summary>
+/// <summary>숫돌 크랭크 회전(순수 로직). 잡은 채 흔든 양(push, 화면 높이 비율)만큼 가속하고, 손을 떼면 마찰로 멈춘다. maxSpeed보다 빨라지지 않는다.
+/// 무거운 숫돌: 멈춰 있을 땐 흔든 양의 heavy배만 가속한다. eased = 속도가 붙는 정도를 부드러운 곡선(smoothstep)으로 올리고 최고 속도 가까이에서 덜 가속해
+/// 초반엔 천천히, 이어서 흔들면 곡선으로 빨라지며 최고 속도에 부드럽게 닿는다(아니면 속도에 비례하는 직선, 변경 전 감각 비교용).
+/// 잡고 있는 동안은 drag, 손을 뗀 동안은 releaseDrag로 줄어든다. 속도 단위는 초당 회전수, Angle은 누적 회전 각도(도).</summary>
 public sealed class CrankSpin
 {
-    readonly float _gain, _maxSpeed, _drag, _heavy;
+    const float EaseUntil = 0.6f, Taper = 0.25f, TaperFloor = 0.05f;   // 곡선이 1배에 닿는 속도 비율, 최고 속도 앞에서 줄여 가는 구간, 최고 속도에서 남는 가속 몫
+    readonly float _gain, _maxSpeed, _drag, _releaseDrag, _heavy;
+    readonly bool _eased;
 
     /// <param name="heavy">멈춰 있을 때 가속 배율(0~1, 1 = 속도와 무관하게 같음)</param>
-    public CrankSpin(float gain, float maxSpeed, float drag, float heavy = 1f)
+    /// <param name="releaseDrag">손을 뗀 동안 감속(초당 회전/초). 음수면 drag와 같음</param>
+    public CrankSpin(float gain, float maxSpeed, float drag, float heavy = 1f, float releaseDrag = -1f, bool eased = false)
     {
         _gain = gain;
         _maxSpeed = Math.Max(0.01f, maxSpeed);
         _drag = Math.Max(0f, drag);
+        _releaseDrag = releaseDrag < 0f ? _drag : releaseDrag;
         _heavy = Math.Max(0.01f, Math.Min(1f, heavy));
+        _eased = eased;
     }
 
     public float Speed { get; private set; }
@@ -22,10 +28,18 @@ public sealed class CrankSpin
     public float Ratio => Speed / _maxSpeed;
 
     /// <param name="push">이번 프레임에 잡고 흔든 양(위아래 이동 거리, 방향 무관)</param>
-    public void Tick(float dt, float push)
+    /// <param name="holding">크랭크를 잡고 있음(떼면 releaseDrag)</param>
+    public void Tick(float dt, float push, bool holding = true)
     {
-        float momentum = _heavy + (1f - _heavy) * Ratio;
-        Speed = Math.Min(_maxSpeed, Math.Max(0f, Speed + Math.Abs(push) * _gain * momentum - _drag * dt));
+        Speed = Math.Min(_maxSpeed, Math.Max(0f, Speed + Math.Abs(push) * _gain * Momentum(Ratio) - (holding ? _drag : _releaseDrag) * dt));
         Angle = (Angle + Speed * 360f * dt) % 360f;
+    }
+
+    float Momentum(float r)
+    {
+        if (!_eased) return _heavy + (1f - _heavy) * r;
+        float t = Math.Min(1f, r / EaseUntil);
+        float top = Math.Max(TaperFloor, Math.Min(1f, (1f - r) / Taper));
+        return (_heavy + (1f - _heavy) * t * t * (3f - 2f * t)) * top;
     }
 }

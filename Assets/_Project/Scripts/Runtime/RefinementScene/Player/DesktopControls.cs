@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기. 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 숫돌 조준 Q = 숫돌 폭 편집(휠 = 폭, E = 확정). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다. 모바일에서는 꺼져 ForgingController의 터치 흐름이 그대로 쓰인다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -18,6 +18,8 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] InteractionHud hud;
     [Tooltip("연마대(작업 모드에서 칼날이 올라가 있으면 크랭크·칼날 조작을 넘김)")]
     [SerializeField] GrindingStation grinder;
+    [Tooltip("숫돌 폭 편집(자유 이동 중 숫돌을 조준하고 Q)")]
+    [SerializeField] WheelWidthEdit widthEdit;
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
     [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
 
@@ -46,6 +48,7 @@ public class DesktopControls : MonoBehaviour
         if (keyboard == null || mouse == null || GamePause.BlocksInput) return;
         bool use = keyboard.eKey.wasPressedThisFrame;
         _muteWS &= keyboard.wKey.isPressed || keyboard.sKey.isPressed;
+        if (widthEdit && widthEdit.Editing) { hud.Clear(); widthEdit.Drive(Notches(mouse), use); return; }   // 휠 = 폭, E = 확정만(이동·시점·감상 없음)
         if (_inspecting) { Inspect(keyboard, mouse); return; }
         if (work.Working) { Work(keyboard, mouse, use); return; }
         _leaving = false;
@@ -78,7 +81,9 @@ public class DesktopControls : MonoBehaviour
             hud.ShowInspect(true);
             return;
         }
-        var action = work.Decide(aim.Find(out var station, out var aimedOre), station, aimedOre);
+        var aimed = aim.Find(out var station, out var aimedOre);
+        if (keyboard.qKey.wasPressedThisFrame && widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.Begin()) { hud.Clear(); return; }
+        var action = work.Decide(aimed, station, aimedOre);
         hud.ShowAim(action, action == AimAction.Use || action == AimAction.PutDown ? station : null);
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);

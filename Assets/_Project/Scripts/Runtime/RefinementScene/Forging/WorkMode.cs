@@ -4,8 +4,9 @@ using UnityEngine.AI;
 
 /// <summary>작업 모드 진입·종료와 자유 이동 중 집기·내려놓기. 입력 장치를 모르며, PC의 E와 추후 모바일 입력이 같은 Enter·Leave·Handle을 부른다.
 /// 모루는 들어온 쪽 넓은 면의 상판 가운데 앞으로 짧게 옮겨 서며 좌우축을 모루의 긴 축에 맞추고(설 자리가 없으면 들어가지 않음), 다른 작업대와 종료는 선 자리 그대로다.
-/// 모루는 단조가 남았으면 망치를 든 때만 쓴다. 연마대는 숫돌·크랭크가 오른쪽에 오는 넓은 면에서, 왼손 집게로 연마할 칼날을 물고 오른손이 빈 때만 쓴다.
-/// 연마대 앞 자리로 옮겨 서서 집게로 문 칼날을 숫돌 위로 옮기고 연마(GrindingStation)를 받으며, 마치면 집게에 문 채 들어 올린다.
+/// 모루는 단조가 남았으면 망치를 든 때만 쓴다. 연마대는 숫돌·크랭크가 오른쪽에 오는 넓은 면에서, 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만 쓴다.
+/// 연마대 앞 자리로 옮겨 서서(취소되면 든 것 그대로), 오른손에 망치가 있으면 연마대 왼쪽(grindHammerRest)에 기대어 두고, 집게로 문 칼날을 숫돌 위로 옮기고 연마(GrindingStation)를 받으며,
+/// 마치면 집게에 문 채 들어 올리고 크랭크를 놓은 뒤 기대어 둔 망치를 다시 든다.
 /// 집게(왼손)·망치(오른손)는 하나씩 집고, 내려놓기는 한 번에 든 것을 모두 원래 자리에 둔다.
 /// 작업 모드 안의 클릭은 기존 탭 판정(ForgingController.Tap)을 그 작업대에만 쓴다.
 /// 종료하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.
@@ -24,6 +25,8 @@ public class WorkMode : MonoBehaviour
     [SerializeField] WorkStation anvil;
     [Tooltip("3차 작업 연마대")]
     [SerializeField] WorkStation grind;
+    [Tooltip("연마 중 망치를 기대어 세워 둘 자세(망치 루트, 플레이어 기준 연마대 왼쪽). 작업대 원래 자리와 별개")]
+    [SerializeField] Transform grindHammerRest;
     [SerializeField] PlayerRig player;
     [Tooltip("2D 조수 볼 꼬집기(E 상호 작용)")]
     [SerializeField] AssistantPinch assistant;
@@ -86,11 +89,11 @@ public class WorkMode : MonoBehaviour
         return (forging.CanComplete || forging.IsDone) && ores.FreeSlot(bench, out pose);
     }
 
-    /// <summary>모루: 단조가 남았으면 망치를 들었을 때만. 연마대: 왼손 집게로 연마할 칼날을 물고 오른손(망치·맨손 재료)이 비었을 때만.</summary>
+    /// <summary>모루: 단조가 남았으면 망치를 들었을 때만. 연마대: 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만(망치는 진입 뒤 기대어 둠).</summary>
     bool Usable(WorkStation station)
     {
         if (station == anvil) return motions.Hammer.InHand || !forging.NeedsHammer;
-        if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !motions.Hammer.InHand && !hand.Holding;
+        if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding;
         return true;
     }
 
@@ -117,13 +120,23 @@ public class WorkMode : MonoBehaviour
             if (!AnvilSpot(out var pose)) return false;
             spot = pose;
         }
-        else if (grind && station == grind)   // 연마대 앞 정해진 자리(칼날·숫돌·크랭크가 다 보이는 곳)
+        else if (grind && station == grind)
         {
-            if (NavMesh.Raycast(player.transform.position, grind.Stand.position, out _, NavMesh.AllAreas)) return false;
-            spot = new Pose(new Vector3(grind.Stand.position.x, player.transform.position.y, grind.Stand.position.z), grind.Stand.rotation);
+            if (!GrindSpot(out var pose)) return false;
+            spot = pose;
         }
         if (spot is Pose p && player.Blocked(player.transform.position, p.position)) return false;   // 설 자리까지 조수가 막고 있음
         StartCoroutine(Run(EnterRun(station, spot)));
+        return true;
+    }
+
+    /// <summary>연마대 앞 정해진 자리(칼날·숫돌·크랭크가 다 보이는 곳, 연마·숫돌 폭 편집 공용): 손이 닿는 넓은 면 쪽에 서 있고 지금 자리에서 막힘 없이 가야 한다.</summary>
+    public bool GrindSpot(out Pose spot)
+    {
+        spot = default;
+        var feet = player.transform.position;
+        if (!grind || !reach.ToGrind || !grind.Beside(feet) || NavMesh.Raycast(feet, grind.Stand.position, out _, NavMesh.AllAreas)) return false;
+        spot = new Pose(new Vector3(grind.Stand.position.x, feet.y, grind.Stand.position.z), grind.Stand.rotation);
         return true;
     }
 
@@ -189,6 +202,7 @@ public class WorkMode : MonoBehaviour
             yield return hand.Put(motions.Rested(motions.AnvilRest));
             ores.At = anvil;
         }
+        if (grind && station == grind && motions.Hammer.InHand) yield return motions.ParkHammer(new Pose(grindHammerRest.position, grindHammerRest.rotation));   // 오른손을 비워 크랭크를 쥠
         if (grind && station == grind && forging.CanGrind && motions.Tongs.Holding) yield return forging.PutOnGrind(motions.OntoGrind());   // 칼날은 계속 집게에 물림
         if (NeedsOre && OreAt == station && station != grind) yield return forging.Resume();   // 두고 간 작업을 이어서(연마대는 칼날을 집지 않음)
     }
@@ -205,6 +219,7 @@ public class WorkMode : MonoBehaviour
             forging.OreLifted();
             yield return motions.Raise();
         }
+        yield return motions.UnparkHammer();   // 연마대에 기대어 둔 망치(크랭크를 놓은 뒤)
         forging.Station = null;
         yield return framing.Exit();
         Working = false;

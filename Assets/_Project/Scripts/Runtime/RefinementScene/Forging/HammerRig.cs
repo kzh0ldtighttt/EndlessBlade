@@ -3,14 +3,14 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>오른손 망치(작업대에 놓인 기존 망치, 자식: 타격면 마커 face·오른손·터치 콜라이더).
-/// 작업대(Rest) → 카메라 오른쪽 아래에 들림(Carry) → 모루 위 원석 위에서 대기(Ready) → 내려치기.
+/// 작업대(Rest) → 카메라 오른쪽 아래에 들림(Carry) → 모루 위 원석 위에서 대기(Ready) → 내려치기. 연마 중엔 연마대 옆에 잠시 기대어 둔다(Parked, 손에 들지 않음).
 /// 내려치기: 오른손(손잡이를 쥔 점)을 축으로 위·뒤로 크게 들어 올린 뒤 넓은 호로 빠르게 내리치고, 닿는 순간 onContact(강도), 짧게 튀어 오른 뒤 대기 자세로.
 /// 닿은 뒤엔 손과 함께 짧게 튀고 감쇠하는 떨림을 준다. 내려치는 동안만 머리 궤적 잔상(trail)을 그린다.
 /// 강도(minStrength~1)는 매번 무작위로 정해 들어 올리는 각도·당김·내려치는 속도·반동에 쓴다.</summary>
 [DefaultExecutionOrder(100)]
 public class HammerRig : MonoBehaviour
 {
-    enum Mode { Rest, Carry, Ready, Swing }
+    enum Mode { Rest, Carry, Ready, Swing, Parked }
 
     [Tooltip("타격면 마커(망치 자식). 앞(+z)이 면 바깥, 위(+y)가 손잡이 쪽")]
     [SerializeField] Transform face;
@@ -58,7 +58,7 @@ public class HammerRig : MonoBehaviour
     [SerializeField, Min(0.05f)] float moveSeconds = 0.45f;
 
     Mode _mode;
-    Pose _rest, _from, _contact;
+    Pose _rest, _from, _contact, _park;
     Vector3 _wrist, _handle, _axis, _shakeAxis;
     float _blend = 1f;
     float _fromLift;
@@ -67,7 +67,9 @@ public class HammerRig : MonoBehaviour
 
     public Collider Touch => touch;
     /// <summary>손에 들려 있음(작업대에 놓이지 않음).</summary>
-    public bool InHand => _mode != Mode.Rest;
+    public bool InHand => _mode != Mode.Rest && _mode != Mode.Parked;
+    /// <summary>작업대 원래 자리가 아닌 임시 자리에 기대어 둠(연마대).</summary>
+    public bool Parked => _mode == Mode.Parked;
 
     void Awake()
     {
@@ -81,6 +83,13 @@ public class HammerRig : MonoBehaviour
     public IEnumerator PutDown() => Blend(Mode.Rest);
 
     public Vector3 RestPosition => _rest.position;
+
+    /// <summary>작업대 원래 자리와 별개인 임시 자리(pose = 망치 루트)에 기대어 둔다. 다시 들 때는 Carry.</summary>
+    public IEnumerator Park(Pose pose)
+    {
+        _park = pose;
+        return Blend(Mode.Parked);
+    }
 
     /// <summary>contact 위 대기 자세로 옮긴다.</summary>
     public IEnumerator Ready(Vector3 contact)
@@ -150,7 +159,8 @@ public class HammerRig : MonoBehaviour
     {
         if (_mode == Mode.Swing) return;   // 내려치기 코루틴이 직접 움직임
         var to = _mode == Mode.Carry ? CarryPose()
-               : _mode == Mode.Ready ? Path(readyAngle, 0f) : _rest;
+               : _mode == Mode.Ready ? Path(readyAngle, 0f)
+               : _mode == Mode.Parked ? _park : _rest;
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);

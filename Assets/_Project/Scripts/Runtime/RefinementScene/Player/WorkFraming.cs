@@ -11,6 +11,8 @@ public class WorkFraming : MonoBehaviour
 
     /// <summary>마지막 Enter가 자리로 옮기는 도중 조수에 막혀 취소됨(시선·화각은 그 자리에서 멈춤, 호출한 쪽이 Exit로 되돌림).</summary>
     public bool Cancelled { get; private set; }
+    /// <summary>마지막 Enter가 옮겨 설 자리(발 위치, 없으면 선 자리 그대로라 null). 조수 구경 자리 계산이 쓴다.</summary>
+    public Vector3? Destination { get; private set; }
 
     Vector2 _freeGaze;
     float _freeFov;
@@ -19,6 +21,7 @@ public class WorkFraming : MonoBehaviour
     public IEnumerator Enter(Vector3 target, float fov, Pose? spot = null)
     {
         Cancelled = false;
+        Destination = spot?.position;
         _freeGaze = player.Gaze;
         _freeFov = view.fieldOfView;
         if (spot is Pose s)

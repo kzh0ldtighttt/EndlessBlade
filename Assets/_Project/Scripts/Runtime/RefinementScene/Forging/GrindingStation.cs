@@ -1,10 +1,12 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 /// <summary>3차 작업 연마대(씬 연결): 크랭크·숫돌 회전, 집게에 물린 칼날의 위치·면, 접촉 불똥·소리, 오른손 크랭크 파지.
 /// 회전은 Core/CrankSpin, 위치별 연마량은 GrindGloss(Core/GrindMap), 진행은 ForgingController(세션)가 맡는다.
 /// 입력 장치를 모르고, PC는 DesktopControls가 Drive로 넘긴다: 누른 채(holding) 위아래로 흔들면(shake) 오른손이 쥔 크랭크가 돌아 숫돌이 돌고(무겁게 시작해 속도가 붙을수록 잘 돎), slide로 칼날을 좌우로 옮기고,
 /// roll로 앞·뒷면을 돌리며(닿아 있지 않을 때만), press 동안 대기 높이에서 접촉 높이로 내려 숫돌에 댄다. 닿은 면의 숫돌 폭 띠만 갈리고,
-/// 전체 연마율은 최고 속도로 덜 갈린 곳에 닿는 동안 초당 ratePerSecond씩(속도 비율만큼) 오른다. 연마 완료(Ground) 뒤에는 대지 않는다.
+/// 전체 연마율은 최고 속도로 덜 갈린 곳에 기준 폭(referenceWidth)만큼 닿는 동안 초당 ratePerSecond씩 오르고, 속도 비율·실제로 겹친 폭(숫돌 폭을 칼날 안으로 자른 것)에 비례한다(Core/GrindBand).
+/// 숫돌 폭은 작업을 시작할 때 숫돌 돌 부분의 축 방향 크기를 재므로(축봉·크랭크 제외) 숫돌을 축 방향으로 스케일하면 반영된다. 연마 완료(Ground) 뒤에는 대지 않는다.
 /// 칼날 길이 방향 = contact.forward(칼끝 쪽, 플레이어 오른쪽). 칼날이 오른쪽으로 가면 닿는 곳은 밑동 쪽으로 옮겨 간다.</summary>
 public class GrindingStation : MonoBehaviour
 {
@@ -42,9 +44,11 @@ public class GrindingStation : MonoBehaviour
     [SerializeField, Min(0f)] float crankGain = 4f;
     [Tooltip("최고 속도(초당 회전)")]
     [SerializeField, Min(0.1f)] float maxSpeed = 2f;
-    [Tooltip("손을 떼면 줄어드는 속도(초당 회전/초). 작을수록 오래 돎")]
+    [Tooltip("잡고 돌리는 동안 줄어드는 속도(초당 회전/초)")]
     [SerializeField, Min(0f)] float drag = 0.25f;
-    [Tooltip("멈춰 있을 때 가속 배율(0~1). 작을수록 묵직하게 시작하고, 속도가 붙을수록 1배까지 잘 돎")]
+    [Tooltip("좌클릭을 떼면 줄어드는 속도(초당 회전/초). 클수록 빨리 멈춤")]
+    [SerializeField, Min(0f)] float releaseDrag = 1.2f;
+    [Tooltip("멈춰 있을 때 가속 배율(0~1). 작을수록 묵직하게 시작하고, 이어 돌리면 곡선으로 1배까지 잘 돌다 최고 속도에 부드럽게 닿음")]
     [SerializeField, Range(0.05f, 1f)] float heavy = 0.3f;
 
     [Header("칼날")]
@@ -60,27 +64,34 @@ public class GrindingStation : MonoBehaviour
     [SerializeField, Min(1f)] float follow = 14f;
 
     [Header("연마")]
-    [Tooltip("숫돌 폭(m) = 한 번에 갈리는 띠의 칼날 길이 방향 폭")]
-    [SerializeField, Min(0.005f)] float wheelWidth = 0.084f;
-    [Tooltip("최고 속도로 덜 갈린 곳에 닿는 동안 오르는 전체 연마율(초당, 0.02 = 0.5초에 1%)")]
+    [Tooltip("기준 숫돌 폭(m). 이 폭 전체가 덜 갈린 곳에 닿을 때 ratePerSecond. 실제 폭은 숫돌 모델에서 잼")]
+    [FormerlySerializedAs("wheelWidth")]
+    [SerializeField, Min(0.005f)] float referenceWidth = 0.084f;
+    [Tooltip("최고 속도로 기준 폭만큼 덜 갈린 곳에 닿는 동안 오르는 전체 연마율(초당, 0.02 = 0.5초에 1%)")]
     [SerializeField, Min(0f)] float ratePerSecond = 0.02f;
 
     CrankSpin _spin;
     Quaternion _wheelRest, _crankRest, _handleRotation;
-    float _u, _face, _faceTarget, _gap, _root, _tip, _midY, _half;
+    float _u, _face, _faceTarget, _gap, _root, _tip, _midY, _half, _width;
     float _slide, _shake, _sparkTimer;
     int _roll;
-    bool _press, _active, _touching;
+    bool _press, _active, _touching, _holding;
 
     /// <summary>연마대 작업 모드이고 칼날이 숫돌 위에 있음(입력을 받음).</summary>
     public bool Active => forging.Station == station.Stand && forging.OnGrinder;
     public float WheelRatio => _spin.Ratio;
+    /// <summary>숫돌 회전축(월드, 단위).</summary>
+    public Vector3 AxleWorld => wheel.TransformDirection(axle).normalized;
+    /// <summary>같은 설정의 크랭크 회전 계산(eased = false면 변경 전 직선 가속·같은 감속, 감각 비교용).</summary>
+    public CrankSpin NewSpin(bool eased) => eased ? new CrankSpin(crankGain, maxSpeed, drag, heavy, releaseDrag, true) : new CrankSpin(crankGain, maxSpeed, drag, heavy);
     /// <summary>칼날이 접촉 높이까지 내려와 숫돌에 닿음.</summary>
     public bool Touching => _touching;
     /// <summary>숫돌이 닿는 칼날 위치(0 = 밑동, 1 = 칼끝).</summary>
     public float ContactU => _u;
     /// <summary>숫돌 위 띄운 간격(m, 0 = 접촉).</summary>
     public float Gap => _gap;
+    /// <summary>작업 시작 때 잰 숫돌 연마면 폭(m, 회전축 방향).</summary>
+    public float WheelWidth => _width;
     /// <summary>숫돌 쪽(아래)을 향한 칼날 면(0 = 로컬 -y, 1 = +y).</summary>
     OreView ore => ores.Current;
     GrindGloss gloss => ores.Current.Gloss;
@@ -89,7 +100,7 @@ public class GrindingStation : MonoBehaviour
 
     void Awake()
     {
-        _spin = new CrankSpin(crankGain, maxSpeed, drag, heavy);
+        _spin = NewSpin(true);
         _wheelRest = wheel.localRotation;
         _crankRest = crank.localRotation;
         // 손잡이 축 = 숫돌 쪽(안쪽), 위 = 하늘: 오른손이 엄지를 안쪽에 두고 손등을 위로 쥐면 손목은 늘 플레이어 쪽(손잡이 너머로 뒤집히지 않음).
@@ -107,6 +118,7 @@ public class GrindingStation : MonoBehaviour
         _slide = slide;
         if (roll != 0) _roll = roll;
         _press = press;
+        _holding = crank;
         _shake = crank ? shake / Mathf.Max(1, Screen.height) : 0f;
     }
 
@@ -115,7 +127,7 @@ public class GrindingStation : MonoBehaviour
 
     void Update()
     {
-        _spin.Tick(Time.deltaTime, _shake);
+        _spin.Tick(Time.deltaTime, _shake, _holding);
         _shake = 0f;
         wheel.localRotation = _wheelRest * Quaternion.AngleAxis(_spin.Angle, axle);
         crank.localRotation = _crankRest * Quaternion.AngleAxis(_spin.Angle, axle);
@@ -133,6 +145,7 @@ public class GrindingStation : MonoBehaviour
     void Begin()
     {
         Measure();   // 연마 중엔 칼날 형태가 바뀌지 않으므로 한 번만
+        _width = MeasureWheel();
         _u = Mathf.InverseLerp(_root, _tip, Vector3.Dot(contact.position - ore.transform.position, contact.forward));
         _face = _faceTarget = DownFace == 1 ? 180f : 0f;
         _gap = hoverGap;
@@ -160,14 +173,14 @@ public class GrindingStation : MonoBehaviour
         _face = Mathf.MoveTowards(_face, _faceTarget, 180f / rollSeconds * dt);
         rolling = !Mathf.Approximately(_face, _faceTarget);
         if (!done) _u = Mathf.Clamp(_u - _slide * slideSpeed / length * dt, -0.15f, 1.15f);   // 칼날이 오른쪽(칼끝 쪽)으로 가면 닿는 곳은 밑동 쪽
-        float band = wheelWidth * 0.5f / length;
-        bool lower = _press && !rolling && !done && _u + band > 0f && _u - band < 1f;
+        float overlap = GrindBand.Contact(_u, _width, length, out float from, out float to);
+        bool lower = _press && !rolling && !done && overlap > 0f;
         _gap = Mathf.MoveTowards(_gap, lower ? 0f : hoverGap, lowerSpeed * dt);
         SetTouching(lower && _gap <= 0f);
         float speed = _spin.Ratio;
         if (_touching && speed > 0f)
         {
-            gloss.Grind(DownFace, _u - band, _u + band, ratePerSecond * speed * dt);
+            gloss.Grind(DownFace, from, to, GrindBand.Amount(ratePerSecond, speed, dt, overlap, referenceWidth));
             forging.SetGrind(gloss.Progress);
             if (sparks && (_sparkTimer -= dt) <= 0f)
             {
@@ -194,6 +207,18 @@ public class GrindingStation : MonoBehaviour
             yMin = Mathf.Min(yMin, p.y); yMax = Mathf.Max(yMax, p.y);
         }
         _root = zMin; _tip = zMax; _midY = (yMin + yMax) * 0.5f; _half = (yMax - yMin) * 0.5f;
+    }
+
+    /// <summary>숫돌(wheel 아래 메시) 돌 부분의 회전축 방향 폭(m, 월드 스케일 반영).</summary>
+    float MeasureWheel()
+    {
+        var mesh = wheel.GetComponentInChildren<MeshFilter>();
+        if (!mesh) return referenceWidth;
+        var axleWorld = wheel.TransformDirection(axle).normalized;
+        var verts = mesh.sharedMesh.vertices;
+        for (int i = 0; i < verts.Length; i++) verts[i] = mesh.transform.TransformPoint(verts[i]) - wheel.position;
+        float width = GrindBand.WheelWidth(verts, axleWorld);
+        return width > 0f ? width : referenceWidth;
     }
 
     void SetTouching(bool touching)

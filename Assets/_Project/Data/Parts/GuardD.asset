@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: GuardD
   slot: 1
   prefab: {fileID: -5084142139223664414, guid: e0a148043eb091d46a2c5f3f8302fc89, type: 3}
-  scale: {x: 0.32, y: 0.32, z: 0.32}
+  scale: {x: 0.45, y: 0.45, z: 0.7}
   attachSound: 0
   tint: {r: 1, g: 1, b: 1, a: 1}
   sparkle: 0
@@ -25,19 +25,19 @@ MonoBehaviour:
   roughness: 0.65
   plug:
     id: plug
-    position: {x: 0, y: -0.387, z: 0}
-    euler: {x: 0, y: 0, z: 0}
+    position: {x: 0, y: 0, z: -0.0905794}
+    euler: {x: 90, y: 0, z: 0}
     radius: 0.25
     accepts: 0
   sockets:
   - id: OrnamentSocket
-    position: {x: 0, y: 0, z: -0.09063533}
-    euler: {x: 0, y: 0, z: 0}
+    position: {x: -0.000000004656614, y: 0.32000014, z: -0.00043079254}
+    euler: {x: 43.06394, y: 180, z: 180}
     radius: 0.1
     accepts: 3
   - id: OrnamentSocketBack
-    position: {x: 0, y: 0, z: 0.14002451}
-    euler: {x: 0, y: 180, z: 0}
+    position: {x: 2.328307e-10, y: -0.32000032, z: -0.0004931645}
+    euler: {x: 320.06482, y: 180, z: 0}
     radius: 0.1
     accepts: 3
   fit: {fileID: 0}

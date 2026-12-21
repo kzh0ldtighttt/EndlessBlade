@@ -91,14 +91,22 @@ public static class AssemblyShot
         go.transform.SetPositionAndRotation(c - dir * 5f, Quaternion.LookRotation(dir, view == "bottom" || view == "top" ? Vector3.forward : Vector3.up));
         int w = view == "bottom" || view == "top" ? px : px / 2;
         var rt = RenderTexture.GetTemporary(w, px, 24, RenderTextureFormat.ARGB32);
-        cam.targetTexture = rt; cam.Render();
-        var prev = RenderTexture.active; RenderTexture.active = rt;
+        var prev = RenderTexture.active;
         var tex = new Texture2D(w, px, TextureFormat.RGB24, false);
-        tex.ReadPixels(new Rect(0, 0, w, px), 0, 0); tex.Apply();
-        RenderTexture.active = prev; cam.targetTexture = null; RenderTexture.ReleaseTemporary(rt);
-        Directory.CreateDirectory(Path.GetDirectoryName(path));
-        File.WriteAllBytes(path, tex.EncodeToPNG());
-        Object.DestroyImmediate(tex);
+        try
+        {
+            cam.targetTexture = rt; cam.Render();
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, w, px), 0, 0); tex.Apply();
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+        }
+        finally
+        {
+            RenderTexture.active = prev; cam.targetTexture = null; RenderTexture.ReleaseTemporary(rt);
+            Object.DestroyImmediate(tex);
+        }
         return path;
     }
 }

@@ -1,7 +1,7 @@
 """완성 검 이미지(단색 배경)에서 외형(바깥 윤곽)만 따서 투명 PNG로 저장한다. 도안서 양피지 위에 겹쳐 쓸 윤곽 그림(재사용).
 
 실행(프로젝트 루트, 시스템 파이썬 + PIL):
-  python Tools/DesignSheet/sword_outline.py <검 이미지.png> <out.png> --tip up|down [--size 1024x768] [--fill 0.85] [--line 5] [--color 64,38,20,230]
+  python Tools/DesignSheet/sword_outline.py <검 이미지.png> <out.png> --tip up|down [--size 1024x768] [--fill 0.85] [--line 13] [--color 40,22,10,255]
   --tip: 원본 이미지에서 칼끝이 향한 쪽. 결과는 칼끝이 오른쪽인 가로 배치, 가운데, 가로 fill 비율.
   미리보기: --preview <양피지.png> <preview.png> 를 주면 양피지 위에 합성한 그림도 저장한다.
 배경 = 왼쪽 위 픽셀 색, 차이 > 18을 검으로 보고 구멍을 메운 뒤 바깥 테두리만 line 픽셀 두께로 남긴다(안쪽 무늬·색은 버림).
@@ -20,8 +20,8 @@ if "--preview" in args:
 tip = opt("--tip", "up")
 W, H = map(int, opt("--size", "1024x768").split("x"))
 fill = float(opt("--fill", "0.85"))
-line = int(opt("--line", "5"))
-color = tuple(int(v) for v in opt("--color", "64,38,20,230").split(","))
+line = int(opt("--line", "13"))
+color = tuple(int(v) for v in opt("--color", "40,22,10,255").split(","))
 src, out = args[0], args[1]
 
 im = Image.open(src).convert("RGB")

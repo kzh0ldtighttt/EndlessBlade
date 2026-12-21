@@ -68,6 +68,9 @@ public class OreView : MonoBehaviour
     /// <summary>형태 진행도 form 타격이 두드리는 지점의 윗면, 이 오브젝트 로컬.</summary>
     public Vector3 FrontLocal(float form) => OreShapes.PointAt(_pivot, _u, OreShapes.StrikeU(form, timing), 0.03f);
     public Collider Touch => touch;
+    /// <summary>완성 칼날 메시 오브젝트와 그 파츠 정의(조립대가 가드·보석을 붙일 루트).</summary>
+    public Transform FinishedBlade => finished.transform;
+    public PartDefinition FinishedPart => finishedPart;
     /// <summary>지금 형태의 칼끝(+z 끝, 폭·두께 가운데), 이 오브젝트 로컬.</summary>
     public Vector3 TipLocal => new Vector3(_shape.center.x, _shape.center.y, _shape.max.z);
     public float WorldBottom

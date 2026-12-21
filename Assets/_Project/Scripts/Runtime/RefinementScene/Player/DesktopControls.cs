@@ -106,6 +106,12 @@ public class DesktopControls : MonoBehaviour
         if (looking && !work.Busy && !engaged && !_pendingPress) player.LookAround(mouse.delta.ReadValue());
         if (_pendingPress && !player.LookingAround && !work.Busy && !_leaving) { _pendingPress = false; work.Press(_pendingRay); }
         if (work.Busy) return;
+        var assembly = work.Assembly;
+        if (assembly && assembly.Active && !_leaving)   // 조립대: 고른 파츠의 고스트(둘러보는 중엔 숨김), W = 칼날 뒤집기, 클릭은 아래 Press로
+        {
+            if (keyboard.wKey.wasPressedThisFrame && !player.LookingAround) assembly.Flip();
+            assembly.Hover(!looking && !player.LookingAround, forging.RayAt(mouse.position.ReadValue()));
+        }
         if (_leaving) { _pendingPress = _pendingRoll = false; work.Leave(); }
         else if (grinder && grinder.Active && Notches(mouse) > 0f && work.HeldItem)   // 휠 업 = 집게에 문 칼날 감상(그동안 연마 입력은 뗀 상태)
         {

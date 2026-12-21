@@ -51,7 +51,7 @@ public class ForgingMotions : MonoBehaviour
     public bool TipLeft => Vector3.Dot(ore.transform.forward, viewer.right) < 0f;
 
     /// <summary>spot 자리에서 칼끝(+z)이 플레이어 오른쪽을 향하게(어느 쪽에서 와도 같은 구도) spot을 수직축으로 뒤집은 자세.</summary>
-    Pose TipRight(Transform spot) =>
+    public Pose TipRight(Transform spot) =>
         new Pose(spot.position, Vector3.Dot(spot.forward, viewer.right) < 0f ? Quaternion.AngleAxis(180f, Vector3.up) * spot.rotation : spot.rotation);
 
     /// <summary>왼손 집게, 오른손 망치를 각자 손을 뻗어 쥐고 든다(터치 흐름).</summary>

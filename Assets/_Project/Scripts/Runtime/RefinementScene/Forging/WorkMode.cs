@@ -27,6 +27,8 @@ public class WorkMode : MonoBehaviour
     [SerializeField] WorkStation grind;
     [Tooltip("연마 중 망치를 기대어 세워 둘 자세(망치 루트, 플레이어 기준 연마대 왼쪽). 작업대 원래 자리와 별개")]
     [SerializeField] Transform grindHammerRest;
+    [Tooltip("조립대(연마를 마친 칼날에 가드·보석). 비우면 없음")]
+    [SerializeField] AssemblyBench assembly;
     [SerializeField] PlayerRig player;
     [Tooltip("2D 조수 볼 꼬집기(E 상호 작용)")]
     [SerializeField] AssistantPinch assistant;
@@ -37,7 +39,9 @@ public class WorkMode : MonoBehaviour
     OreView ore => ores.Current;
 
     public bool Working { get; private set; }
-    public bool Busy => _busy || forging.Busy || (assistant && assistant.Running);
+    public bool Busy => _busy || forging.Busy || (assistant && assistant.Running) || (assembly && assembly.Busy);
+    public AssemblyBench Assembly => assembly;
+    bool IsAssembly(WorkStation station) => assembly && station == assembly.Station;
     /// <summary>도구·재료를 두는 진열대(작업 모드 없음).</summary>
     public WorkStation Bench => bench;
     /// <summary>재료가 놓인 작업대(들고 있으면 의미 없음).</summary>
@@ -94,6 +98,7 @@ public class WorkMode : MonoBehaviour
     {
         if (station == anvil) return motions.Hammer.InHand || !forging.NeedsHammer;
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding;
+        if (IsAssembly(station)) return ore.IsLong && (forging.CanComplete || forging.IsDone) && (motions.Tongs.Holding || hand.Holding || OreAt == station);   // 연마를 마친 칼날을 들었거나 이미 받침에 있음
         return true;
     }
 
@@ -101,7 +106,7 @@ public class WorkMode : MonoBehaviour
     {
         switch (action)
         {
-            case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : reach.ToBarrel;
+            case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : IsAssembly(station) ? reach.ToPoint(assembly.Cradle.position) && assembly.Station.Beside(player.transform.position) : reach.ToBarrel;
             case AimAction.PickTongs: return reach.ToTongs;
             case AimAction.PickHammer: return reach.ToHammer;
             case AimAction.PutDown: return HeldItem ? PutPose(station, out var rest, out _) && reach.ToRest(motions.Rested(rest)) : station == bench && reach.ToTools;
@@ -120,9 +125,9 @@ public class WorkMode : MonoBehaviour
             if (!AnvilSpot(out var pose)) return false;
             spot = pose;
         }
-        else if (grind && station == grind)
+        else if ((grind && station == grind) || IsAssembly(station))
         {
-            if (!GrindSpot(out var pose)) return false;
+            if (!FixedSpot(station, out var pose)) return false;
             spot = pose;
         }
         if (spot is Pose p && player.Blocked(player.transform.position, p.position)) return false;   // 설 자리까지 조수가 막고 있음
@@ -134,9 +139,16 @@ public class WorkMode : MonoBehaviour
     public bool GrindSpot(out Pose spot)
     {
         spot = default;
+        return grind && reach.ToGrind && FixedSpot(grind, out spot);
+    }
+
+    /// <summary>작업대의 정해진 설 자리(연마대·조립대): 쓸 수 있는 면 쪽에 서 있고 지금 자리에서 막힘 없이 가야 한다.</summary>
+    bool FixedSpot(WorkStation station, out Pose spot)
+    {
+        spot = default;
         var feet = player.transform.position;
-        if (!grind || !reach.ToGrind || !grind.Beside(feet) || NavMesh.Raycast(feet, grind.Stand.position, out _, NavMesh.AllAreas)) return false;
-        spot = new Pose(new Vector3(grind.Stand.position.x, feet.y, grind.Stand.position.z), grind.Stand.rotation);
+        if (!station.Beside(feet) || NavMesh.Raycast(feet, station.Stand.position, out _, NavMesh.AllAreas)) return false;
+        spot = new Pose(new Vector3(station.Stand.position.x, feet.y, station.Stand.position.z), station.Stand.rotation);
         return true;
     }
 
@@ -175,6 +187,7 @@ public class WorkMode : MonoBehaviour
     /// <summary>작업 모드에서 월드 광선으로 누른다.</summary>
     public void Press(Ray ray)
     {
+        if (assembly && assembly.Active) { if (!Busy) assembly.Click(ray); return; }
         if (Working && !Busy && !forging.IsDone && !NeedsTools && !NeedsOre) forging.Tap(ray);
     }
 
@@ -189,7 +202,7 @@ public class WorkMode : MonoBehaviour
     {
         Working = true;
         forging.Station = station.Stand;
-        yield return framing.Enter(forging.LookTarget(station.Stand), station.WorkFov, spot);
+        yield return framing.Enter(IsAssembly(station) ? assembly.LookPoint : forging.LookTarget(station.Stand), station.WorkFov, spot);
         if (framing.Cancelled)   // 옮겨 서는 도중 조수가 막음: 작업 모드 없이 원래 시선·화각으로
         {
             forging.Station = null;
@@ -204,6 +217,17 @@ public class WorkMode : MonoBehaviour
         }
         if (grind && station == grind && motions.Hammer.InHand) yield return motions.ParkHammer(new Pose(grindHammerRest.position, grindHammerRest.rotation));   // 오른손을 비워 크랭크를 쥠
         if (grind && station == grind && forging.CanGrind && motions.Tongs.Holding) yield return forging.PutOnGrind(motions.OntoGrind());   // 칼날은 계속 집게에 물림
+        if (IsAssembly(station))   // 든 칼날을 받침에 눕혀 놓고(이미 있으면 그대로) 조립
+        {
+            if (OreAt != station)
+            {
+                var rest = motions.TipRight(assembly.Cradle);
+                yield return hand.Holding ? hand.Put(motions.Rested(rest)) : motions.PlaceOn(rest);
+                ores.Place(station, null);
+            }
+            assembly.Begin(ore);
+            yield break;
+        }
         if (NeedsOre && OreAt == station && station != grind) yield return forging.Resume();   // 두고 간 작업을 이어서(연마대는 칼날을 집지 않음)
     }
 
@@ -219,6 +243,7 @@ public class WorkMode : MonoBehaviour
             forging.OreLifted();
             yield return motions.Raise();
         }
+        if (assembly && assembly.Active) assembly.End();   // 칼날은 받침에 둠
         yield return motions.UnparkHammer();   // 연마대에 기대어 둔 망치(크랭크를 놓은 뒤)
         forging.Station = null;
         yield return framing.Exit();

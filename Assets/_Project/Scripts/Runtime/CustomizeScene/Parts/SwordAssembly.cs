@@ -51,6 +51,13 @@ public class SwordAssembly : MonoBehaviour
         return removed;
     }
 
+    /// <summary>이미 있는 칼날 오브젝트(재련 씬의 단조 칼날)를 루트로 삼는다. 새로 만들지 않고, 떼어 내지도 않는다.</summary>
+    public void AdoptRoot(PartDefinition def, GameObject blade)
+    {
+        _fit = def.fit;
+        _entries[KeyOf(def, def.slot, 0)] = new Entry { def = def, go = blade };
+    }
+
     /// <summary>월드 좌표 근처에서 def를 받을 수 있는 가장 가까운 소켓을 찾는다. flattenAxis(카메라 방향)를 주면 그 축 방향 거리는 무시한다.</summary>
     public bool TryFind(PartDefinition def, Vector3 world, Vector3 flattenAxis, out SocketHit best)
     {

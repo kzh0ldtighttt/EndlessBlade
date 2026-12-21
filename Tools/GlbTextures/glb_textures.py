@@ -10,6 +10,9 @@
   python Tools/GlbTextures/glb_textures.py compare <원본.glb> <수정.glb>
       bufferView 위치·길이와 버퍼 길이를 뺀 JSON(메시·UV 접근자·머티리얼·텍스처 연결)이 같은지,
       이미지가 아닌 bufferView(정점·인덱스·UV 데이터)와 바뀌지 않은 이미지의 바이트가 같은지 검사한다.
+  python Tools/GlbTextures/glb_textures.py match-color <대상.glb> --ref <기준.glb> [--backup DIR]
+      대상의 baseColor 텍스처를 기준 baseColor의 RGB 채널별 평균·표준편차에 맞춰 덮어쓴다(거의 검은 여백은 통계 제외).
+      노멀 맵·메시·UV는 그대로. 같은 세트인데 톤이 다르게 생성된 에셋을 맞출 때(2026-12-21 FlatWall ← ArchWall).
 """
 import io, json, os, shutil, struct, sys
 from PIL import Image
@@ -90,6 +93,33 @@ def rebuild(doc, bin_, replace):
     return bytes(out)
 
 
+def base_color(doc):
+    m = doc["materials"][0]["pbrMetallicRoughness"]
+    return doc["textures"][m["baseColorTexture"]["index"]]["source"]
+
+
+def color_stats(img):
+    import numpy as np
+    a = np.asarray(img.convert("RGB"), dtype=np.float32)
+    px = a[a.max(axis=2) > 12]   # UV 여백(검정) 제외
+    return px.mean(axis=0), px.std(axis=0)
+
+
+def matched(raw, ref_raw):
+    import numpy as np
+    img = Image.open(io.BytesIO(raw)); fmt = img.format
+    (m0, s0), (m1, s1) = color_stats(img), color_stats(Image.open(io.BytesIO(ref_raw)))
+    rgb = np.asarray(img.convert("RGB"), dtype=np.float32)
+    out_rgb = np.clip((rgb - m0) / np.maximum(s0, 1e-3) * s1 + m1, 0, 255).astype(np.uint8)
+    out = Image.fromarray(out_rgb, "RGB")
+    if img.mode == "RGBA": out.putalpha(img.getchannel("A"))
+    buf = io.BytesIO()
+    if fmt == "JPEG": out.save(buf, "JPEG", quality=92, subsampling=0)
+    else: out.save(buf, "PNG", optimize=True)
+    print(f"  mean {m0.round(1)} -> {m1.round(1)}, std {s0.round(1)} -> {s1.round(1)}")
+    return buf.getvalue()
+
+
 def main(argv):
     cmd, rest = argv[0], argv[1:]
     files = [a for a in rest if a.lower().endswith(".glb")]
@@ -127,6 +157,17 @@ def main(argv):
             rep = {doc["images"][i]["bufferView"]: resized(image_bytes(doc, bin_, i), (dst, dst)) for i in hits}
             write_glb(f, doc, rebuild(doc, bin_, rep))
             print(f"{f}: image{hits} {src}->{dst}, {before} -> {os.path.getsize(f)} B")
+        return 0
+    if cmd == "match-color":
+        ref = rest[rest.index("--ref") + 1]
+        f = [x for x in files if x != ref][0]
+        doc, bin_ = read_glb(f); rdoc, rbin = read_glb(ref)
+        i = base_color(doc)
+        if backup:
+            os.makedirs(backup, exist_ok=True); shutil.copy2(f, os.path.join(backup, os.path.basename(f)))
+        rep = {doc["images"][i]["bufferView"]: matched(image_bytes(doc, bin_, i), image_bytes(rdoc, rbin, base_color(rdoc)))}
+        write_glb(f, doc, rebuild(doc, bin_, rep))
+        print(f"{f}: image[{i}] baseColor <- {os.path.basename(ref)}")
         return 0
     if cmd == "compare":
         (d0, b0), (d1, b1) = read_glb(files[0]), read_glb(files[1])

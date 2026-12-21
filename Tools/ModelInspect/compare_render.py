@@ -3,6 +3,7 @@
 실행:
   "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe" -b --factory-startup --python Tools/ModelInspect/compare_render.py -- <out_dir> <a.glb> [b.glb ...] [--size 1024]
 
+  --keep: 모델 방향 그대로(glTF 위 = 세로, 앞 +Z = 카메라 쪽), --transparent: 배경 투명 PNG(조립 비율 합성용, sword_mock.py).
 각 모델: 가장 긴 축을 세로로, 가장 얇은 축을 카메라 쪽으로 돌린 뒤 가장 긴 길이를 1로 맞춤(같은 크기).
 카메라 = 정투영 정면, 조명 = 같은 태양광 2개 + 회색 배경(EEVEE). 출력 = out_dir/<파일 이름>.png
 나란히 붙이기는 compose_sheet.py(시스템 파이썬, PIL).
@@ -15,6 +16,9 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 size = int(argv[argv.index("--size") + 1]) if "--size" in argv else 1024
 if "--size" in argv:
     i = argv.index("--size"); del argv[i:i + 2]
+keep = "--keep" in argv
+transparent = "--transparent" in argv
+argv = [a for a in argv if a not in ("--keep", "--transparent")]
 out, srcs = argv[0], argv[1:]
 os.makedirs(out, exist_ok=True)
 
@@ -23,7 +27,8 @@ def setup():
     sc = bpy.context.scene
     sc.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
     sc.render.resolution_x, sc.render.resolution_y = size // 2, size
-    sc.render.film_transparent = False
+    sc.render.film_transparent = transparent
+    if keep: sc.render.resolution_x = size
     sc.view_settings.view_transform = "Standard"
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.18, 0.18, 0.18, 1)
@@ -52,6 +57,7 @@ for src in srcs:
     # 새 좌표: x = 중간 축, y = 얇은 축(카메라 방향), z = 긴 축
     rot = Matrix((axes[order[1]], axes[order[0]], axes[order[2]]))
     if rot.determinant() < 0: rot[0] = -rot[0]
+    if keep: rot = Matrix.Identity(3)
     s = 1.0 / dims[order[2]]
     c = (lo + hi) / 2
     root.matrix_world = Matrix.Scale(s, 4) @ rot.to_4x4() @ Matrix.Translation(-c)

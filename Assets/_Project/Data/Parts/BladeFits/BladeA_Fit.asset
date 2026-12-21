@@ -12,4 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: baa70acee18227a4bbd8e447531447d5, type: 3}
   m_Name: BladeA_Fit
   m_EditorClassIdentifier: EndlessBlade.Runtime::BladeFit
-  hosts: []
+  hosts:
+  - host: {fileID: 11400000, guid: a8b115b50dc94c04d8e72d23741a888b, type: 2}
+    sockets:
+    - id: GuardSocket
+      position: {x: 0, y: -0.48142856, z: 0}
+      euler: {x: 0, y: 0, z: 0}
+      radius: 0.12
+      accepts: 1
+    - id: HandleSocket
+      position: {x: 0, y: -0.48142856, z: 0}
+      euler: {x: 0, y: 0, z: 0}
+      radius: 0.12
+      accepts: 2

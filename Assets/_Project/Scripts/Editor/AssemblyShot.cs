@@ -98,8 +98,8 @@ public static class AssemblyShot
             cam.targetTexture = rt; cam.Render();
             RenderTexture.active = rt;
             tex.ReadPixels(new Rect(0, 0, w, px), 0, 0); tex.Apply();
-            var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            var folder = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
             File.WriteAllBytes(path, tex.EncodeToPNG());
         }
         finally

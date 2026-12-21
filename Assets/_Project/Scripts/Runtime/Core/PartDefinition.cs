@@ -28,5 +28,6 @@ public class PartDefinition : ScriptableObject
     public BladeFit fit;                      // 칼날 전용: 이 칼날에 맞춘 부착 위치(없으면 각 파츠의 sockets)
     public Vector3 grip;                      // 핸들 전용: 손바닥에 닿는 쥐는 부분 가운데(파츠 로컬, 메시 단위)
     public float gripRadius;                  // 핸들 전용: 쥐는 부분 반지름(메시 단위, 손가락이 감싸는 굵기)
+    public Texture2D grindIcon;               // 칼날 전용: 연마도 아이콘 마스크(도안서 윤곽의 칼날 부분, 칼끝 오른쪽, 읽기 가능)
     public SwordStats baseStats;
 }

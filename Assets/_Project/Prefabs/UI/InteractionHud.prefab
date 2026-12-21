@@ -222,8 +222,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 0, y: -18}
-  m_SizeDelta: {x: 96, y: 15}
+  m_AnchoredPosition: {x: 0, y: -36}
+  m_SizeDelta: {x: 192, y: 30}
   m_Pivot: {x: 0, y: 1}
 --- !u!222 &4575979653289306894
 CanvasRenderer:
@@ -276,7 +276,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Outline
   m_EffectColor: {r: 1, g: 0.95, b: 0.7, a: 1}
-  m_EffectDistance: {x: 1.5, y: -1.5}
+  m_EffectDistance: {x: 3, y: -3}
   m_UseGraphicAlpha: 1
 --- !u!1 &3915282749922189701
 GameObject:
@@ -313,7 +313,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -6, y: -4}
+  m_SizeDelta: {x: -12, y: -8}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7154350246180131265
 CanvasRenderer:
@@ -472,7 +472,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -6, y: -4}
+  m_SizeDelta: {x: -12, y: -8}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4280891456208150836
 CanvasRenderer:
@@ -544,7 +544,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 24, y: -24}
-  m_SizeDelta: {x: 96, y: 34}
+  m_SizeDelta: {x: 192, y: 66}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1849842945376675122
 MonoBehaviour:
@@ -559,7 +559,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::GrindProgressHud
   grinder: {fileID: 0}
-  gloss: {fileID: 0}
+  ores: {fileID: 0}
   root: {fileID: 4295515500286914366}
   front: {fileID: 5862471231542089157}
   back: {fileID: 3613607684817179595}
@@ -567,7 +567,6 @@ MonoBehaviour:
   backFrame: {fileID: 6429926171212009211}
   unground: {r: 0.85, g: 0.15, b: 0.12, a: 1}
   ground: {r: 0.2, g: 0.85, b: 0.25, a: 1}
-  rows: 12
   paintInterval: 0.1
 --- !u!1 &7833887721985890610
 GameObject:
@@ -770,9 +769,20 @@ MonoBehaviour:
   pickText: "[E] \uC9D1\uAE30"
   pickToolsText: "[E] \uC9D1\uAC8C \uC9D1\uAE30"
   putDownText: "[E] \uC9C4\uC5F4\uB300\uC5D0 \uB193\uAE30"
+  storeText: "[E] \uBCF4\uAD00\uB300\uC5D0 \uB193\uAE30"
+  storage: {fileID: 0}
+  lectern: {fileID: 0}
+  designText: "[E] \uB3C4\uC548 \uBC14\uAFB8\uAE30"
+  interactText: "[E] \uC0C1\uD638 \uC791\uC6A9"
   cornerPrompt: {fileID: 2719823976661410764}
   leaveText: "[E] \uC791\uC5C5 \uB9C8\uCE58\uAE30"
   endInspectText: "[\uD720 \uD074\uB9AD] \uAC10\uC0C1 \uC885\uB8CC"
+  statsPrompt: {fileID: 0}
+  statsFormat: "\uB2F4\uAE08\uC9C8 {0}/{1}\n\uC5F0\uB9C8 {2}%"
+  lampText: "[W/S] \uC870\uBA85 \uC870\uC808"
+  widthAimText: "[Q] \uC22B\uB3CC \uD3ED \uD3B8\uC9D1"
+  widthEditText: "[\uD720 \uC704] \uD3ED \uB298\uB9AC\uAE30 / [\uD720 \uC544\uB798]
+    \uD3ED \uC904\uC774\uAE30\n[E] \uD655\uC815"
 --- !u!1 &8920465793757719800
 GameObject:
   m_ObjectHideFlags: 0
@@ -810,7 +820,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 96, y: 15}
+  m_SizeDelta: {x: 192, y: 30}
   m_Pivot: {x: 0, y: 1}
 --- !u!222 &2998202817402977332
 CanvasRenderer:
@@ -863,5 +873,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Outline
   m_EffectColor: {r: 1, g: 0.95, b: 0.7, a: 1}
-  m_EffectDistance: {x: 1.5, y: -1.5}
+  m_EffectDistance: {x: 3, y: -3}
   m_UseGraphicAlpha: 1

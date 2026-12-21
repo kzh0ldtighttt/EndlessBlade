@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>조준점과 상호작용 안내. 배치·글꼴은 프리팹이 정하고, 바뀐 때만 글자를 갱신한다.
-/// 합의된 문구(작업대 사용, 광석·칼날·도구 집기, 진열대·보관대에 놓기, 조수 상호 작용, 작업 마치기, 감상 종료, 숫돌 폭 편집)만 띄우고 나머지 상황은 비워 둔다.</summary>
+/// 합의된 문구(작업대 사용, 도안 바꾸기, 광석·칼날·도구 집기, 진열대·보관대에 놓기, 조수 상호 작용, 작업 마치기, 감상 종료, 숫돌 폭 편집)만 띄우고 나머지 상황은 비워 둔다.</summary>
 public class InteractionHud : MonoBehaviour
 {
     [SerializeField] GameObject crosshair;
@@ -15,6 +15,9 @@ public class InteractionHud : MonoBehaviour
     [SerializeField] string storeText = "[E] 보관대에 놓기";
     [Tooltip("보관대(여기에 놓을 땐 storeText)")]
     [SerializeField] WorkStation storage;
+    [Tooltip("도안서(지금 광석의 도안 넘기기, 첫 타격 전에만)")]
+    [SerializeField] WorkStation lectern;
+    [SerializeField] string designText = "[E] 도안 바꾸기";
     [Tooltip("2D 조수에게(볼 꼬집기)")]
     [SerializeField] string interactText = "[E] 상호 작용";
     [Tooltip("우측 하단 종료 안내(작업 모드·감상)")]
@@ -44,7 +47,7 @@ public class InteractionHud : MonoBehaviour
         _action = action;
         _station = station;
         _widthAim = widthEdit;
-        string text = action == AimAction.Use ? string.Format(useFormat, station.DisplayName)
+        string text = action == AimAction.Use ? (lectern && station == lectern ? designText : string.Format(useFormat, station.DisplayName))
                     : action == AimAction.PickTongs ? pickToolsText
                     : action == AimAction.PutDown ? (storage && station == storage ? storeText : putDownText)
                     : action == AimAction.Interact ? interactText

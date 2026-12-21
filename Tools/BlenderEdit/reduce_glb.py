@@ -3,6 +3,7 @@
 실행(프로젝트 루트):
   blender -b --factory-startup --python Tools/BlenderEdit/reduce_glb.py -- <in.glb> <out.glb> <이름> --tris N [--yaw 도] [--size 폭 높이 길이] [--keep-normals]
   --keep-normals: 감면 전 법선을 감면 결과에 옮긴다(감면 뒤 면이 얼룩지게 반사될 때, 2026-12-21 FlatWall).
+  --center: 피벗을 바닥 가운데 대신 부피 가운데로(칼날 파츠: BladeA·B와 같은 가운데 피벗, 2026-12-21).
   --yaw: 위쪽 축 회전. --size: Unity 기준 x y z(m), 축마다 맞추므로 원본 비율에서 벗어난 정도를 출력한다.
 """
 import sys, math
@@ -46,7 +47,7 @@ def bounds():
     v = [p.co for p in o.data.vertices]
     return Vector(map(min, zip(*v))), Vector(map(max, zip(*v)))
 lo, hi = bounds()
-c = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+c = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2 if "--center" in a else lo.z))
 s = Vector((1, 1, 1))
 if size:
     d = hi - lo

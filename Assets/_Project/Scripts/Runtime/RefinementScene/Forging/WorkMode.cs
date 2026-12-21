@@ -29,6 +29,8 @@ public class WorkMode : MonoBehaviour
     [SerializeField] Transform grindHammerRest;
     [Tooltip("조립대(연마를 마친 칼날에 가드·보석). 비우면 없음")]
     [SerializeField] AssemblyBench assembly;
+    [Tooltip("도안서(E = 지금 광석의 도안 넘기기, 작업 모드 없음). 비우면 없음")]
+    [SerializeField] DesignLectern lectern;
     [SerializeField] PlayerRig player;
     [Tooltip("2D 조수 볼 꼬집기(E 상호 작용)")]
     [SerializeField] AssistantPinch assistant;
@@ -42,6 +44,7 @@ public class WorkMode : MonoBehaviour
     public bool Busy => _busy || forging.Busy || (assistant && assistant.Running) || (assembly && assembly.Busy);
     public AssemblyBench Assembly => assembly;
     bool IsAssembly(WorkStation station) => assembly && station == assembly.Station;
+    bool IsLectern(WorkStation station) => lectern && station == lectern.Station;
     /// <summary>도구·재료를 두는 진열대(작업 모드 없음).</summary>
     public WorkStation Bench => bench;
     /// <summary>재료가 놓인 작업대(들고 있으면 의미 없음).</summary>
@@ -97,6 +100,7 @@ public class WorkMode : MonoBehaviour
     bool Usable(WorkStation station)
     {
         if (station == anvil) return motions.Hammer.InHand || !forging.NeedsHammer;
+        if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding;
         if (IsAssembly(station)) return ore.IsLong && (forging.CanComplete || forging.IsDone) && (motions.Tongs.Holding || hand.Holding || OreAt == station);   // 연마를 마친 칼날을 들었거나 이미 받침에 있음
         return true;
@@ -106,7 +110,7 @@ public class WorkMode : MonoBehaviour
     {
         switch (action)
         {
-            case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : IsAssembly(station) ? reach.ToPoint(assembly.Cradle.position) && assembly.Station.Beside(player.transform.position) : reach.ToBarrel;
+            case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : IsAssembly(station) ? reach.ToPoint(assembly.Cradle.position) && assembly.Station.Beside(player.transform.position) : IsLectern(station) ? reach.ToPoint(lectern.Point) : reach.ToBarrel;
             case AimAction.PickTongs: return reach.ToTongs;
             case AimAction.PickHammer: return reach.ToHammer;
             case AimAction.PutDown: return HeldItem ? PutPose(station, out var rest, out _) && reach.ToRest(motions.Rested(rest)) : station == bench && reach.ToTools;
@@ -119,6 +123,7 @@ public class WorkMode : MonoBehaviour
     public bool Enter(WorkStation station)
     {
         if (Busy || Working || !Usable(station) || !Reaches(AimAction.Use, station)) return false;
+        if (IsLectern(station)) { lectern.Next(); return true; }   // 도안만 넘김(작업 모드 없음)
         Pose? spot = null;
         if (station == anvil)
         {

@@ -106,6 +106,8 @@ public class ForgingController : MonoBehaviour
     public bool Tempering => _session.Tempering;
     /// <summary>아직 달구거나 두드리지 않은 원석(처음 자리로 되돌릴 수 있음).</summary>
     public bool Pristine => _session.Pristine;
+    /// <summary>지금 광석을 아직 한 번도 치지 않음(도안을 바꿀 수 있음).</summary>
+    public bool Unstruck => _session.Hits == 0;
     /// <summary>연마까지 마쳐 진열대에 놓으면 완료됨.</summary>
     public bool CanComplete => _session.CanComplete;
     /// <summary>other 광석이 뜨거움(맨손으로 못 집음).</summary>

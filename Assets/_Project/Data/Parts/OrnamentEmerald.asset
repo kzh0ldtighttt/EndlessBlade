@@ -25,7 +25,7 @@ MonoBehaviour:
   roughness: 0.08
   plug:
     id: plug
-    position: {x: 0, y: 0, z: -0.20870492}
+    position: {x: 0, y: 0, z: -0.13237323}
     euler: {x: 0, y: 0, z: 0}
     radius: 0.25
     accepts: 0

@@ -1,80 +1,65 @@
-"""도안서 윤곽(Outline_*.png, 칼끝 오른쪽 가로 배치)에서 칼날 부분만 채운 마스크를 만든다 — 연마도 아이콘(GrindProgressHud)용, 재사용. 기본 크기 = HUD 아이콘 안쪽 180×22의 2배(같은 비율이라 늘어나지 않음).
+"""칼날 GLB의 정투영 실루엣 하나로 연마 HUD 마스크와 양피지 윤곽선을 함께 만든다(칼끝 오른쪽 가로 배치, 탱 끝까지) — 재사용.
+완성 검 윤곽에서 자르면 가드·손잡이에 가려진 탱이 빠지므로 개별 칼날 모델(파츠 +y = 칼끝)을 두께 방향으로 눌러 그린다. 가드·손잡이는 모델에 없어 들어가지 않는다.
 
-실행(프로젝트 루트, 시스템 파이썬 + PIL):
-  python Tools/DesignSheet/blade_mask.py <Outline_X.png> <out.png> [--size 360x44] [--margin 8] [--preview preview.png]
-  양피지용 칼날 윤곽선(같은 칼날 자르기, 채움 대신 선): --outline 13 --size 1024x768 --fill 0.85 [--color 40,22,10,255]
-윤곽 안쪽을 채운 뒤, 왼쪽 55% 안에서 가장 높은 세로줄을 가드로 보고 그 오른쪽에서 높이가 가드의 75% 아래로 떨어지는 곳부터를 칼날로 자른다.
-칼끝(가장 오른쪽 점)과 이어진 덩어리만 남겨(가드의 휜 날개 끝 제외) 가로세로 비율을 유지해 캔버스 가운데에 맞춘다(흰색 + 알파).
+실행(프로젝트 루트, 시스템 파이썬 + numpy·PIL):
+  python Tools/DesignSheet/blade_mask.py <Blade.glb> --mask BladeMask_X.png --line BladeOutline_X.png
+  크기: --mask-size 360x44(HUD 아이콘 안쪽 180×22의 2배) --line-size 1024x768 --fill 0.85(윤곽선이 폭에서 차지하는 비율) --width 13(선 두께 px) --color 40,22,10,255
+마스크 = 흰색 + 알파. 가장 왼쪽 열 = 탱 끝(연마 지도 길이 0), 가장 오른쪽 열 = 칼끝(1)이라 GrindIconMap이 고르게 나눈다.
 """
-import sys
+import argparse, json, struct
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-args = sys.argv[1:]
-def opt(name, default):
-    if name in args:
-        i = args.index(name); v = args[i + 1]; del args[i:i + 2]; return v
-    return default
-W, H = map(int, opt("--size", "360x44").split("x"))
-margin = int(opt("--margin", "8"))
-outline = int(opt("--outline", "0"))   # 0 = 채운 마스크(연마도 아이콘), 그 외 = 이 두께(px)의 바깥 윤곽선만
-fill = float(opt("--fill", "1"))       # 칼날 길이가 캔버스 폭에서 차지하는 비율(윤곽선 모드)
-color = tuple(map(int, opt("--color", "40,22,10,255").split(",")))
-preview = opt("--preview", None)
-src, out = args[0], args[1]
+SS = 4   # 이 배율로 크게 그린 뒤 줄여 가장자리를 부드럽게 한다
 
-line = Image.open(src).getchannel("A").point(lambda v: 255 if v > 40 else 0)
-w, h = line.size
-outside = line.copy()
-ImageDraw.floodfill(outside, (0, 0), 128)
-filled = outside.point(lambda v: 0 if v == 128 else 255)   # 선 + 안쪽
-px = filled.load()
-x0, y0, x1, y1 = filled.getbbox()
-count = [sum(1 for y in range(y0, y1) if px[x, y]) for x in range(w)]
-span = x1 - x0
-guard = max(range(x0, x0 + int(span * 0.55)), key=lambda x: count[x])
-start = guard
-while start < x1 and count[start] >= count[guard] * 0.75:
-    start += 1
-start += margin
-cut = Image.new("L", (w, h), 0)
-cut.paste(filled.crop((start, 0, w, h)), (start, 0))
-# 칼끝과 이어진 덩어리만
-tip_x = x1 - 1
-tip_y = next(y for y in range(h) if cut.getpixel((tip_x, y)))
-blob = cut.copy()
-ImageDraw.floodfill(blob, (tip_x, tip_y), 200)
-blade = blob.point(lambda v: 255 if v == 200 else 0)
-blade = blade.crop(blade.getbbox())
-pad = outline + 2
-s = min((W * fill - 2 * pad) / blade.width, (H - 2 * pad) / blade.height)
-blade = blade.resize((max(1, round(blade.width * s)), max(1, round(blade.height * s))), Image.LANCZOS)
-canvas = Image.new("L", (W, H), 0)
-canvas.paste(blade, ((W - blade.width) // 2, (H - blade.height) // 2))
-if outline:
-    solid = canvas.point(lambda v: 255 if v > 127 else 0)
-    holes = solid.copy()
-    ImageDraw.floodfill(holes, (0, 0), 128)
-    solid = holes.point(lambda v: 0 if v == 128 else 255)   # 칼날 안쪽 장식선이 남긴 구멍을 메워 바깥 윤곽만
-    k = outline // 2 * 2 + 1
-    edge = ImageChops.subtract(solid.filter(ImageFilter.MaxFilter(k)), solid.filter(ImageFilter.MinFilter(k)))
-    canvas = edge.filter(ImageFilter.GaussianBlur(0.7))   # 원본 윤곽처럼 가장자리만 부드럽게
-    img = Image.new("RGBA", (W, H), color[:3] + (0,))
-    img.putalpha(canvas.point(lambda v: v * color[3] // 255))
-else:
-    img = Image.new("RGBA", (W, H), (255, 255, 255, 0))
-    img.putalpha(canvas)
-img.save(out)
-print("saved", out, "guard x", guard, "blade from", start, "of", x0, x1, "size", blade.size)
-if preview:
-    p = Image.open(src).convert("RGBA")
-    d = ImageDraw.Draw(p)
-    d.line([(start, 0), (start, h)], fill=(255, 0, 0, 255), width=2)
-    d.line([(guard, 0), (guard, h)], fill=(0, 0, 255, 255), width=2)
-    big = Image.new("RGBA", (W * 2, H * 2), (60, 60, 60, 255))
-    big.alpha_composite(Image.new("RGBA", (W * 2, H * 2), (200, 60, 50, 255)).resize((W * 2, H * 2)), (0, 0)) if False else None
-    m = canvas.resize((W * 2, H * 2))
-    big.paste((220, 70, 50, 255), (0, 0, W * 2, H * 2), m)
-    sheet = Image.new("RGBA", (max(w, W * 2), h + H * 2 + 10), (40, 40, 40, 255))
-    sheet.alpha_composite(Image.alpha_composite(Image.new("RGBA", (w, h), (230, 210, 170, 255)), p), (0, 0))
-    sheet.alpha_composite(big, (0, h + 10))
-    sheet.save(preview)
+def triangles(path):
+    """메시의 (칼끝 방향, 옆 방향) 삼각형들. 옆 방향 부호는 예전 도안 윤곽과 같은 쪽을 보게 맞춘 것."""
+    data = open(path, "rb").read()
+    n = struct.unpack_from("<I", data, 12)[0]
+    doc, body = json.loads(data[20:20 + n]), data[28 + n:]
+    assert len(doc["meshes"]) == 1, "메시가 1개여야 함"
+    assert not any(k in node for node in doc["nodes"] for k in ("matrix", "rotation", "scale", "translation")), "노드 변환이 있음"
+    def read(i, kind, width):
+        a = doc["accessors"][i]; v = doc["bufferViews"][a["bufferView"]]
+        size = np.dtype(kind).itemsize * width; step = v.get("byteStride", size)
+        raw = np.frombuffer(body, np.uint8, (a["count"] - 1) * step + size, v.get("byteOffset", 0) + a.get("byteOffset", 0))
+        rows = np.lib.stride_tricks.as_strided(raw, (a["count"], size), (step, 1))
+        return np.ascontiguousarray(rows).view(kind).reshape(-1, width)
+    out = []
+    for p in doc["meshes"][0]["primitives"]:
+        pos = read(p["attributes"]["POSITION"], "<f4", 3)
+        kind = {5121: "<u1", 5123: "<u2", 5125: "<u4"}[doc["accessors"][p["indices"]]["componentType"]]
+        out.append(pos[read(p["indices"], kind, 1).reshape(-1, 3)][:, :, [1, 0]])
+    return np.concatenate(out)
+
+def silhouette(tris, size, length, pad):
+    """캔버스(SS배) 가운데에 비율을 유지해 채운 실루엣. length = 폭에서 차지할 비율, pad = 가장자리 여백(px)."""
+    w, h = size
+    lo, hi = tris.min((0, 1)), tris.max((0, 1))
+    s = min((w * length - 2 * pad) / (hi - lo)[0], (h - 2 * pad) / (hi - lo)[1]) * SS
+    pts = (tris - (lo + hi) / 2) * s + (w * SS / 2, h * SS / 2)
+    img = Image.new("L", (w * SS, h * SS), 0)
+    d = ImageDraw.Draw(img)
+    for t in pts: d.polygon([tuple(p) for p in t], fill=255)
+    return img
+
+def save(alpha, size, color, path):
+    img = Image.new("RGBA", size, tuple(color[:3]) + (0,))
+    img.putalpha(alpha.resize(size, Image.BOX).point(lambda v: v * color[3] // 255))
+    img.save(path)
+    print(path, size, "알파 범위", img.getchannel("A").getbbox())
+
+pair = lambda v: tuple(map(int, v.split("x")))
+a = argparse.ArgumentParser()
+a.add_argument("glb"); a.add_argument("--mask", required=True); a.add_argument("--line", required=True)
+a.add_argument("--mask-size", type=pair, default=(360, 44)); a.add_argument("--line-size", type=pair, default=(1024, 768))
+a.add_argument("--fill", type=float, default=0.85); a.add_argument("--width", type=int, default=13)
+a.add_argument("--color", type=lambda v: tuple(map(int, v.split(","))), default=(40, 22, 10, 255))
+a = a.parse_args()
+tris = triangles(a.glb)
+save(silhouette(tris, a.mask_size, 1, 2), a.mask_size, (255, 255, 255, 255), a.mask)
+solid = silhouette(tris, a.line_size, a.fill, a.width)
+half = a.width * SS // 2
+grow, shrink = solid, solid
+for _ in range(half // 4): grow, shrink = grow.filter(ImageFilter.MaxFilter(9)), shrink.filter(ImageFilter.MinFilter(9))
+save(ImageChops.subtract(grow, shrink).filter(ImageFilter.GaussianBlur(SS)), a.line_size, a.color, a.line)

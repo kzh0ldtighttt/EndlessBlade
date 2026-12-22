@@ -28,9 +28,6 @@ public class GrindGloss : MonoBehaviour
     /// <summary>전체 연마율(0~1).</summary>
     public float Progress => _map?.Progress ?? 0f;
     public GrindMap Map => _map;
-    /// <summary>탕(손잡이에 들어가는 좁은 뿌리)이 끝나고 칼날이 시작되는 길이 비율(0~1). 진행도 아이콘이 칼날 부분만 칸에 대응할 때.</summary>
-    public float BladeStart { get; private set; }
-
     /// <summary>지도가 있거나 지금 만들 수 있으면 true(연마 전에도 진행도를 보여 줄 때).</summary>
     public bool Ready => _map != null || Build();
 
@@ -87,7 +84,6 @@ public class GrindGloss : MonoBehaviour
         for (int i = 0; i < verts.Length; i++) { p[i] = toOre.MultiplyPoint3x4(verts[i]); root = Mathf.Min(root, p[i].z); tip = Mathf.Max(tip, p[i].z); }
         float length = Mathf.Max(1e-4f, tip - root);
         var area = new float[bins * 2];
-        BladeStart = MeasureBladeStart(p, root, length);
         _cell = new int[textureSize * textureSize];
         for (int i = 0; i < _cell.Length; i++) _cell[i] = -1;
         for (int t = 0; t < tris.Length; t += 3)
@@ -111,19 +107,6 @@ public class GrindGloss : MonoBehaviour
         renderer.SetPropertyBlock(block);
         glow.SetGlossMapped(true);
         return true;
-    }
-
-    /// <summary>칸별 가로 폭(최소~최대 x, 휜 칼날도 칸 안의 폭)이 탕 폭의 1.6배 또는 최대 폭의 20%를 처음 넘는 칸.</summary>
-    float MeasureBladeStart(Vector3[] p, float root, float length)
-    {
-        var lo = new float[bins]; var hi = new float[bins];
-        for (int b = 0; b < bins; b++) { lo[b] = float.MaxValue; hi[b] = float.MinValue; }
-        foreach (var v in p) { int b = Bin(v.z, root, length); lo[b] = Mathf.Min(lo[b], v.x); hi[b] = Mathf.Max(hi[b], v.x); }
-        float tang = -1f, widest = 0f;
-        for (int b = 0; b < bins; b++) if (hi[b] >= lo[b]) { if (tang < 0f) tang = hi[b] - lo[b]; widest = Mathf.Max(widest, hi[b] - lo[b]); }
-        float limit = Mathf.Max(tang * 1.6f, widest * 0.2f);
-        for (int b = 0; b < bins; b++) if (hi[b] - lo[b] > limit) return (float)b / bins;
-        return 0f;
     }
 
     int Bin(float z, float root, float length) => Mathf.Clamp((int)((z - root) / length * bins), 0, bins - 1);

@@ -1,5 +1,5 @@
 /// <summary>화면 중앙이 가리키는 대상.</summary>
-public enum AimKind { None, Station, Display, Material, Tongs, Hammer, Assistant }
+public enum AimKind { None, Station, Display, Material, Tongs, Hammer, Assistant, Bell }
 /// <summary>두 손에 든 것(겹쳐 가짐): 왼손 집게(물고 있는 재료), 오른손 망치 또는 맨손으로 든 재료.</summary>
 [System.Flags]
 public enum HandState { Empty = 0, Tongs = 1, Hammer = 2, TongsMaterial = 4, HandMaterial = 8 }

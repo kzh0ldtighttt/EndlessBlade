@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 /// <summary>연마 작업 모드 진행도: 좌측 상단 칼날 아이콘 두 개(위 = 앞면(면 0), 아래 = 뒷면(면 1)). 칸별 연마량을 0% 빨강 ~ 100% 초록으로 칠하고
 /// 지금 숫돌에 닿는 면(GrindingStation.DownFace)에 테두리를 켠다. 연마 모드가 아니면 숨기고, 연마 상태는 GrindGloss의 지도에서 그대로 이어 읽는다.
-/// 실루엣 = 지금 광석 도안(OreView.Design)의 grindIcon(도안서 윤곽의 칼날 부분, 칼끝 오른쪽). 마스크 열마다 지도 길이 칸을 대응(Core/GrindIconMap)하고,
+/// 실루엣 = 지금 광석 도안(OreView.Design)의 grindIcon(칼날 모델 정투영, 탱 끝까지, 칼끝 오른쪽). 마스크 열마다 지도 길이 칸을 대응(Core/GrindIconMap)하고,
 /// 광석·도안·지도가 바뀔 때만 다시 만든다. 마스크가 없으면 아이콘 칸 전체를 칼날로 본다.</summary>
 public class GrindProgressHud : MonoBehaviour
 {
@@ -72,7 +72,7 @@ public class GrindProgressHud : MonoBehaviour
         }
         if (_mask) { var src = _mask.GetPixels32(); for (int i = 0; i < src.Length; i++) _alpha[i] = src[i].a; }
         else for (int i = 0; i < _alpha.Length; i++) _alpha[i] = 255;
-        _columns = GrindIconMap.Columns(_alpha, w, h, gloss.BladeStart, _map.Bins);
+        _columns = GrindIconMap.Columns(_alpha, w, h, _map.Bins);
         if (_binColors == null || _binColors.Length != _map.Level.Length) _binColors = new Color32[_map.Level.Length];
         Paint(gloss.Progress);
     }

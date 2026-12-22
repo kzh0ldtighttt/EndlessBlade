@@ -24,6 +24,8 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] DesignLectern lectern;
     [Tooltip("수주·납품 창구(조준하면 작업 모드 대신 창구 안내·E). 비우면 없음")]
     [SerializeField] TradeCounter trade;
+    [Tooltip("종에 손이 닿는지")]
+    [SerializeField] ArmReach reach;
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
     [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
 
@@ -94,6 +96,12 @@ public class DesktopControls : MonoBehaviour
         }
         var aimed = aim.Find(out var station, out var aimedOre);
         hud.ShowDesign(lectern && aimed == AimKind.Station && station == lectern.Station && lectern.Faces(aim.Ray) ? lectern.ShownIcon : null);   // 양피지 조준 중에만(바꿀 수 없어도)
+        if (aimed == AimKind.Bell)   // 종만 울림(문구 없음), 뒤의 창구 거래는 하지 않음
+        {
+            hud.ShowPrompt("");
+            if (use && reach.ToPoint(aim.Bell.transform.position)) aim.Bell.Ring();
+            return;
+        }
         if (trade && aimed == AimKind.Station && trade.Owns(station)) { trade.Aim(station, use); return; }
         bool canEdit = widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.CanBegin();
         if (canEdit && keyboard.qKey.wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }

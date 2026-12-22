@@ -8,6 +8,8 @@ public class AimSelector : MonoBehaviour
     [SerializeField] WorkStation[] stations;
     [Tooltip("2D 조수(볼 꼬집기 대상)")]
     [SerializeField] AssistantPinch assistant;
+    [Tooltip("창구 호출 종(창구 판정 상자 안에 있어도 종을 먼저 고름)")]
+    [SerializeField] ServiceBell[] bells;
     [Tooltip("조준 광선 길이(m). 실제로 쓸 수 있는 거리는 ArmReach가 정함")]
     [SerializeField, Min(0.1f)] float reach = 2f;
 
@@ -16,11 +18,16 @@ public class AimSelector : MonoBehaviour
     /// <summary>화면 중앙 조준 광선.</summary>
     public Ray Ray => new Ray(view.transform.position, view.transform.forward);
 
+    /// <summary>Find가 AimKind.Bell일 때 조준한 종.</summary>
+    public ServiceBell Bell { get; private set; }
+
     /// <summary>조준 대상 종류와 작업대, 재료를 조준했으면 그 광석.</summary>
     public AimKind Find(out WorkStation station, out OreView aimedOre)
     {
         station = null;
         aimedOre = null;
+        Bell = null;
+        float bellDistance = float.MaxValue;
         float stationDistance = float.MaxValue, oreDistance = float.MaxValue, tongsDistance = float.MaxValue, hammerDistance = float.MaxValue, assistantDistance = float.MaxValue;
         var hands = work.Hands;
         bool oreFree = !AimRules.Has(hands, HandState.TongsMaterial | HandState.HandMaterial);
@@ -35,14 +42,21 @@ public class AimSelector : MonoBehaviour
             else if (c == work.TongsTouch) { if (tongsFree) tongsDistance = d; }
             else if (c == work.HammerTouch) { if (hammerFree) hammerDistance = d; }
             else if (assistant && c == assistant.Touch) { if (!assistant.Running) assistantDistance = d; }
-            else if (d < stationDistance)
-                foreach (var s in stations)
-                    if (s.Touch == c) { station = s; stationDistance = d; break; }
+            else
+            {
+                if (d < stationDistance)
+                    foreach (var s in stations)
+                        if (s.Touch == c) { station = s; stationDistance = d; break; }
+                if (d < bellDistance)
+                    foreach (var b in bells)
+                        if (b.Touch == c) { Bell = b; bellDistance = d; break; }
+            }
         }
         float toolDistance = Mathf.Min(tongsDistance, hammerDistance);
         if (assistantDistance < Mathf.Min(Mathf.Min(oreDistance, toolDistance), stationDistance)) return AimKind.Assistant;
         bool ore = oreDistance <= toolDistance;
         float item = Mathf.Min(oreDistance, toolDistance);
+        if (Bell && bellDistance < item) { station = null; aimedOre = null; return AimKind.Bell; }   // 종은 창구가 아님: 거래로 넘어가지 않음
         if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.RestOf(aimedOre) : tongsDistance <= hammerDistance ? work.TongsAt : work.HammerAt)))
             return ore ? AimKind.Material : tongsDistance <= hammerDistance ? AimKind.Tongs : AimKind.Hammer;
         aimedOre = null;

@@ -18723,6 +18723,7 @@ GameObject:
   - component: {fileID: 938783886}
   - component: {fileID: 938783887}
   - component: {fileID: 938783888}
+  - component: {fileID: 938783889}
   m_Layer: 0
   m_Name: Forging
   m_TagString: Untagged
@@ -19054,6 +19055,7 @@ MonoBehaviour:
   ores: {fileID: 938783886}
   tongs: {fileID: 837228362}
   inspect: {fileID: 12358287}
+  jwg: {fileID: 938783889}
   grindStep: 0.5
   notice: {fileID: 474143395}
   onText: "\uD14C\uC2A4\uD2B8 \uBAA8\uB4DC ON"
@@ -19072,6 +19074,42 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::SfxVolume
   volume: 1
+--- !u!114 &938783889
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 938783878}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a6212bcec3107d94eafa7b89a9481704, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: EndlessBlade.Runtime::AssistantJwgSwitch
+  walker: {fileID: 1158519632}
+  font: {fileID: 12800000, guid: 87d9cd2ce663dc54ea183c4cb0302aa6, type: 3}
+  frames:
+  - {fileID: 2800000, guid: 2131cd1982f7f3d43af6868df7cadae0, type: 3}
+  - {fileID: 2800000, guid: a20db5eead7e8a3418740a98d8a5984e, type: 3}
+  - {fileID: 2800000, guid: cb1df7a8ebea884408d368d9ce511fe2, type: 3}
+  - {fileID: 2800000, guid: d400ba5325eb75847a88f0f04f2c9cc3, type: 3}
+  - {fileID: 2800000, guid: d117dbddbc8828845bf92f4a2a273267, type: 3}
+  - {fileID: 2800000, guid: df51bbfe873380b428d5bc90cd56b582, type: 3}
+  - {fileID: 2800000, guid: 81733b61a3433914f9e2d61d286de3c2, type: 3}
+  - {fileID: 2800000, guid: fa5d7b6aa0ff14546af08fdf4942b3e3, type: 3}
+  - {fileID: 2800000, guid: 5864447da9b1f2e439dbb556b3118f26, type: 3}
+  - {fileID: 2800000, guid: e94b2aaa073a7df4c8cd2820a786a231, type: 3}
+  masks:
+  - {fileID: 2800000, guid: e592a3b80472b8145bd4d1a2da18ec68, type: 3}
+  - {fileID: 2800000, guid: 5fd207cd604bd974cac994ff2e06adec, type: 3}
+  - {fileID: 2800000, guid: 5ccdc5f8caed2a64384c77e54639230c, type: 3}
+  - {fileID: 2800000, guid: a970f03c715a9014dbbc96d913a01e77, type: 3}
+  - {fileID: 2800000, guid: b4ba6086252f592468ac82cb5cda57c1, type: 3}
+  - {fileID: 2800000, guid: b91a419174216654ca5587f25428f324, type: 3}
+  - {fileID: 2800000, guid: b3fead9e036847d4ab9ad435152325d1, type: 3}
+  - {fileID: 2800000, guid: 3114bd92fc2d09b4cbf69e740a88eb10, type: 3}
+  - {fileID: 2800000, guid: 684b551f8c907034c98d1b0388dc80e4, type: 3}
+  - {fileID: 2800000, guid: 9e939b938330f044bb75735ed049f178, type: 3}
 --- !u!1001 &943277667
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -79,6 +79,8 @@ public class AssistantWalker : MonoBehaviour
     WalkSide _side;
     float _walked;
 
+    public bool IsJwg { get; private set; }
+
     public bool Walking => _schedule.Walking;
     public bool PlayerNear => _schedule.PlayerNear;
     /// <summary>배회 중 제자리에 서 있음(다른 행동을 시작해도 되는 때).</summary>
@@ -145,6 +147,34 @@ public class AssistantWalker : MonoBehaviour
         _facing = card.rotation;
     }
 
+    public bool UseJwg(Texture2D[] frames, Texture2D[] masks)
+    {
+        if (IsJwg) return true;
+        if (frames == null || masks == null || frames.Length != 10 || masks.Length != 10) return false;
+        for (int i = 0; i < frames.Length; i++)
+            if (!frames[i] || !masks[i]) return false;
+
+        front = new[] { frames[0], frames[1] };
+        back = new[] { frames[2], frames[3] };
+        left = new[] { frames[4], frames[5] };
+        right = new[] { frames[6], frames[7] };
+        idle = new[] { frames[8] };
+        idleBack = new[] { frames[9] };
+        frontMask = new[] { masks[0], masks[1] };
+        backMask = new[] { masks[2], masks[3] };
+        leftMask = new[] { masks[4], masks[5] };
+        rightMask = new[] { masks[6], masks[7] };
+        idleMask = new[] { masks[8] };
+        idleBackMask = new[] { masks[9] };
+        _frames = front;
+        _masks = frontMask;
+        IsJwg = true;
+        face.ClearOverride();
+        face.Show(-1);
+        face.enabled = false;
+        return true;
+    }
+
     void Update()
     {
         float dt = Time.deltaTime;
@@ -174,7 +204,7 @@ public class AssistantWalker : MonoBehaviour
             int i = (int)(Time.time / idleFrameSeconds) % idle.Length;
             if (idleBack.Length > 0) { int b = (int)(Time.time / idleFrameSeconds) % idleBack.Length; Show(idle[i], idleMask[i], idleBack[b], At(idleBackMask, b), backSeen); }
             else Show(idle[i], idleMask[i], back[0], At(backMask, 0), backSeen);
-            face.Show(i);
+            if (!IsJwg) face.Show(i);
         }
     }
 

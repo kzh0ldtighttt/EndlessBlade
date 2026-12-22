@@ -47,6 +47,14 @@ public class AssistantTease : MonoBehaviour
 
     void Update()
     {
+        if (walker.IsJwg)
+        {
+            if (_timer.Active || _startled || _fleeing) walker.Resume();
+            _timer.Cancel();
+            _startled = _fleeing = false;
+            enabled = false;
+            return;
+        }
         if (watch.Watching || pinch.Running)
         {
             if (_timer.Active || _startled) { _timer.Cancel(); _startled = false; face.ClearOverride(); }

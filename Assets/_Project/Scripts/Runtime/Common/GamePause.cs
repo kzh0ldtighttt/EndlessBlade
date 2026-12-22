@@ -23,11 +23,11 @@ public class GamePause : MonoBehaviour
     float _timeScale = 1f;
 
     /// <summary>멈춰 있거나, 재개한 누름을 아직 떼지 않은 동안 true. 게임 입력은 이때 무시한다.</summary>
-    public static bool BlocksInput => _active != null && (_active._paused || _active._waitRelease);
+    public static bool BlocksInput => AssistantJwgSwitch.BlocksInput || (_active != null && (_active._paused || _active._waitRelease));
     public static bool IsPaused => _active != null && _active._paused;
 
     /// <summary>Esc를 직접 받지 못하는 곳(브라우저의 커서 잠금 해제)에서 일시 정지를 요청한다.</summary>
-    public static void Request() { if (_active != null && !SceneTransition.Active) _active.Pause(); }
+    public static void Request() { if (_active != null && !AssistantJwgSwitch.BlocksInput && !SceneTransition.Active) _active.Pause(); }
 
     void Awake()
     {
@@ -47,6 +47,7 @@ public class GamePause : MonoBehaviour
 
     void Update()
     {
+        if (AssistantJwgSwitch.BlocksInput) return;
         if (_paused) { if (resumeButton ? EscPressed() : NewPress()) Resume(); return; }   // 멈춘 프레임의 누름은 여기 오지 않으므로 바로 풀리지 않는다
         if (_waitRelease)
         {
@@ -62,7 +63,7 @@ public class GamePause : MonoBehaviour
 
     public void Pause()
     {
-        if (_paused) return;
+        if (_paused || AssistantJwgSwitch.BlocksInput) return;
         _paused = true;
         _timeScale = Time.timeScale;
         Time.timeScale = 0f;

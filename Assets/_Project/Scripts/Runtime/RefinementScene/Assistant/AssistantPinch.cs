@@ -58,6 +58,7 @@ public class AssistantPinch : MonoBehaviour
     {
         get
         {
+            if (walker.IsJwg) return false;
             var eye = viewer.position;
             var from = eye + viewer.right * shoulder.x - Vector3.up * shoulder.y;
             return (CheekPoint - from).sqrMagnitude <= reachDistance * reachDistance;
@@ -68,7 +69,7 @@ public class AssistantPinch : MonoBehaviour
 
     void OnDestroy() { if (_point) Destroy(_point.gameObject); }
 
-    public void Begin() { if (!Running) StartCoroutine(Run()); }
+    public void Begin() { if (!Running && !walker.IsJwg) StartCoroutine(Run()); }
 
     IEnumerator Run()
     {

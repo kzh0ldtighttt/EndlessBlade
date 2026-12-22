@@ -44,7 +44,7 @@ public class PlayerRig : MonoBehaviour
 
     /// <summary>발이 from → to로 옮겨 가는 구간이 조수 몸에 막힘.</summary>
     public bool Blocked(Vector3 from, Vector3 to) =>
-        assistant && BodyBlock.Blocks(BodyBlock.Flat(from), BodyBlock.Flat(to), BodyBlock.Flat(assistant.Feet), assistant.BlockDistance);
+        assistant && assistant.isActiveAndEnabled && BodyBlock.Blocks(BodyBlock.Flat(from), BodyBlock.Flat(to), BodyBlock.Flat(assistant.Feet), assistant.BlockDistance);
     public bool Walking { get; private set; }
 
     void Awake()

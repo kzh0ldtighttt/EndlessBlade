@@ -1,8 +1,9 @@
 """VARCO 부품 GLB의 자세·군더더기 보정(감면 전, 2026-12-22 창구 전등·안내 패널).
 
 실행(프로젝트 루트):
-  blender -b --factory-startup --python Tools/BlenderEdit/fix_part.py -- <in.glb> <out.glb> [--upright] [--cut-back Y]
+  blender -b --factory-startup --python Tools/BlenderEdit/fix_part.py -- <in.glb> <out.glb> [--upright] [--face-front] [--cut-back Y]
   --upright: 가장 긴 축을 수직으로 세운다(원래 위쪽이 위로). 기울어 생성된 전등처럼 긴 회전체에만.
+  --face-front: 얇은 판을 위쪽 축으로만 돌려 넓은 면이 앞뒤(y)를 보게 한다. 비스듬히 생성된 게시판처럼.
   --cut-back Y: 블렌더 y가 Y보다 큰 뒤쪽(앞 = -y)을 잘라 내고 단면을 막는다.
 """
 import sys
@@ -22,6 +23,11 @@ if "--upright" in a:
     if axis.z < 0: axis.negate()
     print("기울기(도)", axis.angle(Vector((0, 0, 1))) * 57.2958)
     o.data.transform(axis.rotation_difference(Vector((0, 0, 1))).to_matrix().to_4x4())
+if "--face-front" in a:
+    v = np.array([p.co[:2] for p in o.data.vertices]); v -= v.mean(0)
+    d = np.linalg.eigh(v.T @ v)[1][:, 1]; d = d if d[0] > 0 else -d
+    yaw = float(np.arctan2(d[1], d[0])); print("돌아간 각도(도)", yaw * 57.2958)
+    o.data.transform(Matrix.Rotation(-yaw, 4, "Z"))
 if "--cut-back" in a:
     y = float(a[a.index("--cut-back") + 1])
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)

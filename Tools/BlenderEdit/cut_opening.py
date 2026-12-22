@@ -18,6 +18,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 wall = next(o for o in bpy.context.scene.objects if o.type == "MESH")
 wall.data.transform(wall.matrix_world); wall.parent = None; wall.matrix_world.identity()
+ref = wall.copy(); ref.data = wall.data.copy(); bpy.context.scene.collection.objects.link(ref)   # 원본 법선(불리언·병합이 지움)
 bm = bmesh.new(); bm.from_mesh(wall.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
 open_before = sum(e.is_boundary for e in bm.edges)
 
@@ -54,9 +55,17 @@ for f in new:
     for x in f.loops:
         p = x.vert.co
         x[uv].uv = base + Vector((fold(p.x, 0.04), fold(p.y if up else p.z, 0.04))) * du
-bm.faces.layers.bool.remove(old)
 bmesh.ops.triangulate(bm, faces=bm.faces)
 print("안쪽 면", len(new), "열린 엣지", open_before, "->", sum(e.is_boundary for e in bm.edges), "삼각형", len(bm.faces))
 bm.to_mesh(wall.data); bm.free()
+t = wall.modifiers.new("n", "DATA_TRANSFER"); t.object = ref
+t.use_loop_data = True; t.data_types_loops = {"CUSTOM_NORMAL"}; t.loop_mapping = "POLYINTERP_NEAREST"
+bpy.ops.object.modifier_apply(modifier="n")
+me = wall.data; n = [Vector(c.vector) for c in me.corner_normals]
+for p, o in zip(me.polygons, me.attributes["old"].data):   # 새 안쪽 면만 평평하게
+    if not o.value:
+        for i in p.loop_indices: n[i] = p.normal.copy()
+me.normals_split_custom_set(n)
+me.attributes.remove(me.attributes["old"]); bpy.data.objects.remove(ref)
 wall.name = wall.data.name = name
 bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True)

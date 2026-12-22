@@ -43,7 +43,7 @@ public class AimSelector : MonoBehaviour
         if (assistantDistance < Mathf.Min(Mathf.Min(oreDistance, toolDistance), stationDistance)) return AimKind.Assistant;
         bool ore = oreDistance <= toolDistance;
         float item = Mathf.Min(oreDistance, toolDistance);
-        if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.RestOf(aimedOre) : work.Bench)))
+        if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.RestOf(aimedOre) : tongsDistance <= hammerDistance ? work.TongsAt : work.HammerAt)))
             return ore ? AimKind.Material : tongsDistance <= hammerDistance ? AimKind.Tongs : AimKind.Hammer;
         aimedOre = null;
         if (!station) return AimKind.None;

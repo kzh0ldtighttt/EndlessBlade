@@ -38,6 +38,8 @@ public sealed class ForgingSession
     /// <summary>집게·망치가 움직이는 중(새 입력은 버림).</summary>
     public bool Busy { get; private set; }
     public bool OreOnAnvil { get; private set; }
+    /// <summary>지금 작업대에서 할 일을 방금 마침(칼날 형태 완성·담금질 준비 마지막 타격·연마 100%). 재료를 들면 꺼진다. 테스트 단축키로는 켜지지 않는다.</summary>
+    public bool StageDone { get; private set; }
     /// <summary>마지막 타격까지 끝나 칼날 형태가 됨.</summary>
     public bool IsShaped => Hits >= TargetHits;
     /// <summary>연마까지 마친 칼날을 진열대에 내려놓아 완료할 수 있음.</summary>
@@ -140,6 +142,7 @@ public sealed class ForgingSession
         if (Busy) return;
         OreOnAnvil = false;
         OnGrinder = false;
+        StageDone = false;
         if (Step == ForgeStep.Strike) Step = ForgeStep.ToAnvil;
     }
 
@@ -152,12 +155,13 @@ public sealed class ForgingSession
         if (IsShaped)
         {
             TemperHits = Math.Min(_temperHits, TemperHits + 1);
-            if (QuenchReady) Step = ForgeStep.ToQuench;
+            if (QuenchReady) { Step = ForgeStep.ToQuench; StageDone = true; }
             return true;
         }
         Hits = Math.Min(TargetHits, Hits + count);
         if (!IsShaped) return true;
         Step = ForgeStep.ToForge;   // 1차 끝 → 모루에서 다시 집어 화로로
+        StageDone = true;
         _cooling = false;
         TemperHits = 0;
         return true;
@@ -174,7 +178,7 @@ public sealed class ForgingSession
         if (Busy) return;
         Hits = hits;
         Heat = 0f; Durability = 0; TemperHits = 0; Grind = 0f; _finalTime = 0f;
-        _cooling = false;
+        _cooling = StageDone = false;
         Step = ForgeStep.ToForge;
     }
 
@@ -206,7 +210,7 @@ public sealed class ForgingSession
     {
         if (!OnGrinder || Busy || Step != ForgeStep.Grinding) return false;
         Grind = Math.Max(Grind, Math.Min(1f, progress));
-        if (Grind >= 1f) Step = ForgeStep.Ground;
+        if (Grind >= 1f) { Step = ForgeStep.Ground; StageDone = true; }
         return true;
     }
 

@@ -34,7 +34,7 @@ public class GrindSound : MonoBehaviour
         if (_level > 0f)
         {
             if (!_source.isPlaying) { _source.time = Random.Range(0f, _source.clip.length); _source.Play(); }
-            _source.volume = _level;
+            _source.volume = _level * GameSettings.Sfx;   // 볼륨을 매 프레임 직접 정하므로 SfxVolume을 붙이지 않고 여기서 한 번 곱함
             _source.pitch = Mathf.Lerp(pitch.x, pitch.y, ratio);
         }
         else if (_source.isPlaying) _source.Stop();

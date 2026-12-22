@@ -81,6 +81,8 @@ public class ForgingController : MonoBehaviour
     public bool IsHot => _session.Heat > 0f;
     public bool IsDone => _session.IsDone;
     public bool OreOnAnvil => _session.OreOnAnvil;
+    /// <summary>지금 작업대의 작업을 방금 마쳐 재료를 들고 나갈 차례.</summary>
+    public bool StageDone => _session.StageDone;
     /// <summary>담금질로 오른 내구도 단계.</summary>
     public int Durability => _session.Durability;
     /// <summary>칼날이 연마대 위에 있어 스트로크를 받음.</summary>

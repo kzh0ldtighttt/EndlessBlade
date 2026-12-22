@@ -84,13 +84,13 @@ public class AssistantVoice : MonoBehaviour
     {
         _source.Stop();
         _source.clip = clip;
-        _source.volume = volume * (sfxVolume ? sfxVolume.Volume : 1f);
         _source.Play();
         _humming = hum;
     }
 
     void Update()
     {
+        _source.volume = volume * (sfxVolume ? sfxVolume.Volume : GameSettings.Sfx);   // 말하는 중에 환경설정을 바꿔도 바로
         if (_queued && !_source.isPlaying) { var next = _queued; _queued = null; Play(next, false); }
         TrackWork();
         if (_source.isPlaying || hums.Length == 0 || !walker.Idle || pinch.Running || tease.Teasing || tease.Fleeing || watch.Watching) return;

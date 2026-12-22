@@ -39,6 +39,9 @@ public class ForgingMotions : MonoBehaviour
     /// <summary>집게·망치가 작업대에 놓였을 때 왼손·오른손이 쥐는 점.</summary>
     public Vector3 LeftRest => leftHand.RestPoint;
     public Vector3 RightRest => rightHand.RestPoint;
+    /// <summary>놓인 집게·망치를 지금 자리에서 쥐는 점(작업대 원래 자리, 세워 두었으면 그 자리).</summary>
+    public Vector3 TongsPoint => tongs.Parked ? leftHand.ToolPoint : LeftRest;
+    public Vector3 HammerPoint => hammer.Parked ? rightHand.ToolPoint : RightRest;
 
     /// <summary>작업대에 재료를 둘 자리: 짧은 원석은 원래 자리, 길어진 소재·칼날은 칼날 자리.</summary>
     public Pose BenchRest => ore.IsLong ? new Pose(benchSpot.position, benchSpot.rotation) : ore.Home;
@@ -77,8 +80,9 @@ public class ForgingMotions : MonoBehaviour
     public IEnumerator ParkTools(Pose tongsPose, Pose hammerPose) =>
         Both(tongs.InHand ? PutDown(leftHand, () => tongs.Park(tongsPose)) : Nothing(), hammer.InHand ? ParkHammer(hammerPose) : Nothing());
 
-    /// <summary>세워 둔 집게·망치(연마대에 기대 둔 망치 포함)를 다시 든다.</summary>
-    public IEnumerator UnparkTools() => Both(tongs.Parked ? TakeTongs() : Nothing(), UnparkHammer());
+    /// <summary>세워 둔 집게·망치(연마대에 기대 둔 망치 포함)를 다시 든다. withTongs·withHammer = 이 작업대에 세워 둔 것만.</summary>
+    public IEnumerator UnparkTools(bool withTongs, bool withHammer) =>
+        Both(withTongs && tongs.Parked ? TakeTongs() : Nothing(), withHammer ? UnparkHammer() : Nothing());
 
     /// <summary>들고 있는 집게·망치를 한꺼번에 각자 작업대 원래 자리에 내려놓고 손을 뗀다.</summary>
     public IEnumerator PutToolsDown() => Both(tongs.InHand ? PutDown(leftHand, () => tongs.PutDown()) : Nothing(), hammer.InHand ? PutHammerDown() : Nothing());

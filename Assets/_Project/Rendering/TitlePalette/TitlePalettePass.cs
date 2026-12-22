@@ -24,7 +24,7 @@ internal sealed class TitlePalettePass : ScriptableRenderPass
         };
         palette.SetPixelData(data.bytes, 0);
         palette.Apply(false, true);
-        material = Resources.Load<Material>("TitleRetroSettings");
+        material = GameSettings.RetroMaterial;   // TitleRetroSettings의 런타임 복사본(환경설정 값 반영)
         properties.SetTexture("_Palette", palette);
     }
 

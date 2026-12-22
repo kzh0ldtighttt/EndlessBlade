@@ -107,7 +107,7 @@ public class InteractionHud : MonoBehaviour
         design.gameObject.SetActive(icon);
     }
 
-    /// <summary>작업 모드: 조준 안내를 끄고 종료 안내만. aiming = 조준점은 켜 둠(조립대).</summary>
+    /// <summary>작업 모드: 조준 안내를 끄고 종료 안내만. aiming = 조준점은 켜 둠(연마대만 끔).</summary>
     public void ShowWork(bool canLeave, bool aiming = false)
     {
         ClearAim(aiming);

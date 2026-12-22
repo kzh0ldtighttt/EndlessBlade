@@ -281,6 +281,32 @@ public class ForgingSessionTests
     }
 
     [Test]
+    public void StageDone_OnlyOnFinishingHitOrFullGrind_UntilLifted()
+    {
+        var s = ReadyToStrike();
+        for (int i = 0; i < s.TargetHits; i++)
+        {
+            Assert.IsFalse(s.StageDone, "마지막 타격 전엔 모루에 둠");
+            s.TryBegin(ForgeTarget.Ore); s.RegisterHit(); s.Finish();
+        }
+        Assert.IsTrue(s.StageDone, "칼날 형태 완성");
+        s.Lift();
+        Assert.IsFalse(s.StageDone, "들면 꺼져 회수는 한 번");
+        Temper(s);
+        Assert.IsTrue(s.StageDone, "담금질 준비 완료");
+        s.Lift();
+        Quench(s);
+        Assert.IsFalse(s.StageDone, "담금질 통은 자동 종료 대상이 아님");
+        Do(s, ForgeTarget.Grind);
+        s.SetGrind(0.99f);
+        Assert.IsFalse(s.StageDone);
+        s.SetGrind(1f);
+        Assert.IsTrue(s.StageDone, "연마 100%");
+        s.Lift();
+        Assert.IsFalse(s.StageDone);
+    }
+
+    [Test]
     public void AfterGrindStarts_NoMoreTempering()
     {
         var s = ReadyToStrike();

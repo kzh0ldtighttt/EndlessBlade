@@ -9,7 +9,9 @@ using UnityEngine.AI;
 /// 마치면 집게에 문 채 들어 올리고 크랭크를 놓은 뒤 기대어 둔 망치를 다시 든다.
 /// 집게(왼손)·망치(오른손)는 하나씩 집고, 내려놓기는 한 번에 든 것을 모두 원래 자리에 둔다.
 /// 작업 모드 안의 클릭은 기존 탭 판정(ForgingController.Tap)을 그 작업대에만 쓴다.
-/// 종료하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.
+/// 종료(E)하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.
+/// 단조 한 단계를 마치거나 연마율이 100%가 되면(ForgingController.StageDone) 집게로 칼날을 들고 스스로 종료한다. 조립대는 E로 나올 때 칼날(집게)·검(오른손)을 들고 나오며,
+/// 손잡이가 달린 검이면 세워 둔 도구는 조립대에 남아 따로 집는다. 자동 종료와 E는 같은 Leave를 쓰므로 회수는 한 번이다.
 /// 광석은 여러 개(OreSet)이고, 작업 중인 재료는 보관대 칼날 자리에, 손대지 않은 광석은 작업대 원래 자리에, 완성 칼날은 진열대 칼날 자리(최대 3개)에 놓는다.
 /// 지금 재료를 작업대·보관대에 내려놓았을 때만 다른 광석·칼날을 집어 이어 간다(재료마다 진행 상태 따로).</summary>
 public class WorkMode : MonoBehaviour
@@ -39,6 +41,7 @@ public class WorkMode : MonoBehaviour
 
     bool _busy;
     WorkStation _at;   // 마지막으로 들어간 작업대
+    WorkStation _tongsAt, _hammerAt;   // 도구를 마지막으로 세워 둔 작업대(Parked일 때만 의미 있음)
     OreView ore => ores.Current;
 
     public bool Working { get; private set; }
@@ -46,6 +49,8 @@ public class WorkMode : MonoBehaviour
     public AssemblyBench Assembly => assembly;
     /// <summary>조립대 작업 모드(들어가는 중부터 나올 때까지).</summary>
     public bool Assembling => Working && IsAssembly(_at);
+    /// <summary>연마대 작업 모드(크랭크와 상관없이 들어가는 중부터 나올 때까지).</summary>
+    public bool Grinding => Working && grind && _at == grind;
     bool IsAssembly(WorkStation station) => assembly && station == assembly.Station;
     bool IsLectern(WorkStation station) => lectern && station == lectern.Station;
     /// <summary>도구·재료를 두는 진열대(작업 모드 없음).</summary>
@@ -74,6 +79,9 @@ public class WorkMode : MonoBehaviour
     public Transform HeldItem => motions.Tongs.Holding || hand.Holding ? ore.transform : null;
     public Collider TongsTouch => motions.Tongs.Touch;
     public Collider HammerTouch => motions.Hammer.Touch;
+    /// <summary>놓인 집게·망치가 있는 작업대(원래 자리 = 진열대, 세워 두었으면 그 작업대).</summary>
+    public WorkStation TongsAt => motions.Tongs.Parked ? _tongsAt : bench;
+    public WorkStation HammerAt => motions.Hammer.Parked ? _hammerAt : bench;
 
     bool NeedsTools => forging.Step != ForgeStep.SelectTongs && !forging.IsDone && !motions.Tongs.InHand;
     bool NeedsOre => motions.Tongs.InHand && !motions.Tongs.Holding && !forging.IsDone && !(forging.Step == ForgeStep.PickOre && OreAt == bench);
@@ -171,6 +179,11 @@ public class WorkMode : MonoBehaviour
         return reach.ToAnvilFrom(pose.position + player.EyeOffset);
     }
 
+    void Update()
+    {
+        if (Working && !Busy && forging.StageDone) Leave();   // E와 겹쳐도 먼저 시작한 쪽이 Busy라 한 번만
+    }
+
     /// <summary>작업을 마치고 자유 이동으로. 동작 중이면 false(끝난 뒤 다시 부를 것).</summary>
     public bool Leave()
     {
@@ -226,6 +239,8 @@ public class WorkMode : MonoBehaviour
             yield return hand.Put(motions.Rested(motions.AnvilRest));
             ores.At = anvil;
         }
+        if (motions.Tongs.InHand && IsAssembly(station)) _tongsAt = station;
+        if (motions.Hammer.InHand && (station == grind || IsAssembly(station))) _hammerAt = station;
         if (grind && station == grind && motions.Hammer.InHand) yield return motions.ParkHammer(new Pose(grindHammerRest.position, grindHammerRest.rotation));   // 오른손을 비워 크랭크를 쥠
         if (grind && station == grind && forging.CanGrind && motions.Tongs.Holding) yield return forging.PutOnGrind(motions.OntoGrind());   // 칼날은 계속 집게에 물림
         if (IsAssembly(station))   // 든 칼날을 받침에 눕혀 놓고(이미 있으면 그대로) 조립
@@ -236,7 +251,7 @@ public class WorkMode : MonoBehaviour
                 yield return hand.Holding ? hand.Put(motions.Rested(rest)) : motions.PlaceOn(rest);
                 ores.Place(station, null);
             }
-            yield return motions.ParkTools(PoseOf(assembly.TongsRest), PoseOf(assembly.HammerRest));   // 두 손을 비워 조립(나올 때 다시 듦)
+            yield return motions.ParkTools(PoseOf(assembly.TongsRest), PoseOf(assembly.HammerRest));   // 두 손을 비워 조립
             assembly.Begin(ore);
             yield break;
         }
@@ -247,16 +262,29 @@ public class WorkMode : MonoBehaviour
     {
         if (motions.Tongs.Holding && forging.OreOnAnvil)
         {
-            ores.At = anvil;
-            yield return motions.LetGo();
+            if (forging.StageDone)   // 이번 단조를 마침: 집게로 들고 나감
+            {
+                while (!ore.IsFinished) yield return null;   // 마지막 변형이 끝나 완성 칼날을 문 뒤
+                forging.OreLifted();
+                yield return motions.LiftFromAnvil();
+                ores.Lift();
+            }
+            else
+            {
+                ores.At = anvil;
+                yield return motions.LetGo();
+            }
         }
         if (forging.OnGrinder)   // 집게에 문 칼날을 숫돌에서 들어 올림
         {
             forging.OreLifted();
             yield return motions.Raise();
         }
-        if (assembly && assembly.Active) assembly.End();   // 칼날은 받침에 둠
-        yield return motions.UnparkTools();   // 연마대에 기대어 둔 망치(크랭크를 놓은 뒤)·조립대에 세워 둔 집게·망치
+        bool assembling = assembly && assembly.Active;
+        bool byHand = assembling && (ore.Hilted || TongsAt != _at);   // 손잡이가 달린 검, 또는 집게 없이 맨손으로 들고 온 칼날
+        if (assembling) assembly.End();
+        if (!byHand) yield return motions.UnparkTools(TongsAt == _at, HammerAt == _at);   // 연마대에 기대어 둔 망치(크랭크를 놓은 뒤)·조립대에 세워 둔 집게·망치
+        if (assembling) yield return TakeOre(!byHand);
         forging.Station = null;
         yield return framing.Exit();
         Working = false;
@@ -293,7 +321,13 @@ public class WorkMode : MonoBehaviour
     {
         if (action == AimAction.PickTongs) { yield return forging.TakeTongs(); yield break; }
         if (action == AimAction.PickHammer) { yield return motions.TakeHammer(); yield break; }
-        if (action == AimAction.PickWithTongs) yield return forging.LiftOre();
+        yield return TakeOre(action == AimAction.PickWithTongs);
+    }
+
+    /// <summary>놓인 재료를 집게(왼손) 또는 맨손(오른손)으로 집어 들고 놓인 곳 기록을 비운다.</summary>
+    IEnumerator TakeOre(bool byTongs)
+    {
+        if (byTongs) yield return forging.LiftOre();
         else
         {
             forging.OreLifted();

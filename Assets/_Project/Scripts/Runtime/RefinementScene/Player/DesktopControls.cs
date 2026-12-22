@@ -107,7 +107,8 @@ public class DesktopControls : MonoBehaviour
     {
         _leaving |= use;   // 동작 중에 누르면 끝난 뒤 종료
         if (work.Assembling) { Assemble(keyboard, mouse, relocked); return; }
-        hud.ShowWork(!work.Busy);
+        hud.ShowWork(!work.Busy, !work.Grinding);   // 조준점은 연마대에서만 숨김
+        if (work.Grinding && forging.Step == ForgeStep.Ground) _muteWS = true;   // 100%로 자동 종료될 때 누르고 있던 S가 이동으로 이어지지 않게
         // 우클릭을 누른 채 끄는 동안만 둘러보기(시점만, 크랭크·타격으로 넘기지 않음). 떼면 그 각도 유지, 작업 입력이 오면 작업 구도로 되돌린 뒤 실행
         bool looking = mouse.rightButton.isPressed;
         bool engaged = grinder && grinder.Active && (keyboard.sKey.isPressed || mouse.leftButton.isPressed);   // 연마 동작 중엔 시점 고정

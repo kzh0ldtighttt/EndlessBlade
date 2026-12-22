@@ -89,10 +89,12 @@ public class HandReach : MonoBehaviour
 
     /// <summary>도구가 작업대에 놓였을 때 손이 쥐는 점(월드).</summary>
     public Vector3 RestPoint { get; private set; }
+    /// <summary>도구가 지금 놓인 자리에서 손이 쥐는 점(월드, 임시로 세워 둔 도구용).</summary>
+    public Vector3 ToolPoint => anchor.position + anchor.rotation * handleAxis.normalized * slide;
 
     void Awake()
     {
-        RestPoint = anchor.position + anchor.rotation * handleAxis.normalized * slide;
+        RestPoint = ToolPoint;
         // PC 기본 자세는 씬에서 직접 배치한 장갑의 Transform을 따른다.
         _wideIdle = new Pose(viewer.InverseTransformPoint(transform.position),
             Quaternion.Inverse(viewer.rotation) * transform.rotation);

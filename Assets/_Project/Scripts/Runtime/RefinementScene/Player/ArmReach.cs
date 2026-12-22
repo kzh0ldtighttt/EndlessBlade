@@ -17,9 +17,11 @@ public class ArmReach : MonoBehaviour
     [Tooltip("집게를 들었을 때 더 닿는 거리(m)")]
     [SerializeField, Min(0f)] float tongs = 0.2f;
 
-    public bool ToTools => ToTongs && ToHammer;
-    public bool ToTongs => Within(motions.LeftRest, 0f);
-    public bool ToHammer => Within(motions.RightRest, 0f);
+    /// <summary>진열대의 도구 자리 둘 다(내려놓기·터치 집기).</summary>
+    public bool ToTools => Within(motions.LeftRest, 0f) && Within(motions.RightRest, 0f);
+    /// <summary>놓인 도구를 지금 자리에서(조립대에 세워 둔 것 포함).</summary>
+    public bool ToTongs => Within(motions.TongsPoint, 0f);
+    public bool ToHammer => Within(motions.HammerPoint, 0f);
     public bool ToOre => ToOreOf(ores.Current);
     /// <summary>놓인 광석 target의 쥐는 점까지 닿는지.</summary>
     public bool ToOreOf(OreView target) => Within(At(target, new Pose(target.transform.position, target.transform.rotation)), Extra(target));

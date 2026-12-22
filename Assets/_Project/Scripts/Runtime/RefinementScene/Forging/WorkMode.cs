@@ -46,6 +46,8 @@ public class WorkMode : MonoBehaviour
     public AssemblyBench Assembly => assembly;
     /// <summary>조립대 작업 모드(들어가는 중부터 나올 때까지).</summary>
     public bool Assembling => Working && IsAssembly(_at);
+    /// <summary>연마대 작업 모드(들어가는 중부터 나올 때까지).</summary>
+    public bool Grinding => Working && grind && _at == grind;
     bool IsAssembly(WorkStation station) => assembly && station == assembly.Station;
     bool IsLectern(WorkStation station) => lectern && station == lectern.Station;
     /// <summary>도구·재료를 두는 진열대(작업 모드 없음).</summary>

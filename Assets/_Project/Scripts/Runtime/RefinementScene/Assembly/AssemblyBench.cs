@@ -29,6 +29,10 @@ public class AssemblyBench : MonoBehaviour
     [SerializeField, Min(0.05f)] float flipSeconds = 0.45f;
     [SerializeField, Min(0f)] float flipLift = 0.2f;
 
+    [Tooltip("붙이거나 바꿔 끼운 순간의 이펙트·효과음(조립 씬과 같은 것). 비우면 없음")]
+    [SerializeField] AttachFx attachFx;
+    [SerializeField] AttachSound attachSound;
+
     OreView _ore;
     SwordAssembly _fit;
     int _selected = -1;
@@ -110,7 +114,13 @@ public class AssemblyBench : MonoBehaviour
         if (!Active || Busy) return;
         int picked = PickAt(ray);
         if (picked >= 0) { Select(picked == _selected ? -1 : picked); return; }
-        if (_selected >= 0 && Find(ray, out var hit)) _fit.Attach(picks[_selected].part, hit);
+        if (_selected >= 0 && Find(ray, out var hit))
+        {
+            var part = picks[_selected].part;
+            _fit.Attach(part, hit);
+            if (attachFx) attachFx.Play(part, hit.pose, ray.origin);
+            if (attachSound) attachSound.Play(part);
+        }
         Select(-1);
     }
 

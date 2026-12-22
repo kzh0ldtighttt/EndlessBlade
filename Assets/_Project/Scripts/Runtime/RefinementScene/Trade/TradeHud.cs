@@ -22,6 +22,8 @@ public class TradeHud : MonoBehaviour
     [SerializeField] GameObject result;
     [SerializeField] IconLabel verdict;
     [SerializeField] RawImage resultDesign;
+    [Tooltip("거절 때 도안 옆 X")]
+    [SerializeField] IconLabel resultMatch;
     [SerializeField] IconLabel resultPay, resultGrind, resultQuench, resultGem, resultTotal, resultFame;
     [SerializeField, Min(0.5f)] float resultSeconds = 4f;
     [Header("키 안내")]
@@ -91,7 +93,7 @@ public class TradeHud : MonoBehaviour
     public void ShowRefusal(Refusal r, PartDefinition design)
     {
         ShowResult(false);
-        if ((r & Refusal.WrongDesign) != 0) SetDesign(resultDesign, design);
+        if ((r & Refusal.WrongDesign) != 0) { SetDesign(resultDesign, design); resultMatch.Show(false); }
         if ((r & Refusal.LowGrind) != 0) resultGrind.Show(false);
         if ((r & Refusal.LowQuench) != 0) resultQuench.Show(false);
     }
@@ -113,7 +115,7 @@ public class TradeHud : MonoBehaviour
         result.SetActive(true);
         verdict.Show(ok);
         SetDesign(resultDesign, null);
-        resultPay.Hide(); resultGrind.Hide(); resultQuench.Hide(); resultGem.Hide(); resultTotal.Hide(); resultFame.Hide();
+        resultMatch.Hide(); resultPay.Hide(); resultGrind.Hide(); resultQuench.Hide(); resultGem.Hide(); resultTotal.Hide(); resultFame.Hide();
         _hideAt = Time.time + resultSeconds;
     }
 

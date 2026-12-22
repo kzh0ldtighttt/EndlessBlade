@@ -14,6 +14,8 @@ public class AssemblyBench : MonoBehaviour
     [SerializeField] Transform cradle;
     [Tooltip("작업 모드에서 바라볼 점(칼날 뿌리와 트레이 사이)")]
     [SerializeField] Transform look;
+    [Tooltip("평소 마우스로 조준할 수 있는 범위: 상판(Station Touch) 가장자리 바깥 여유(m). 우클릭 둘러보기에는 적용 안 함")]
+    [SerializeField, Min(0f)] float aimMargin = 0.06f;
     [Tooltip("트레이·상판에 놓인 고를 수 있는 파츠(무한 공급: 붙여도 그대로 남음)")]
     [SerializeField] Pick[] picks;
     [Tooltip("조립하는 동안 집게·망치를 세워 둘 자세(각 도구 루트)")]
@@ -43,6 +45,8 @@ public class AssemblyBench : MonoBehaviour
     public WorkStation Station => station;
     public Transform Cradle => cradle;
     public Vector3 LookPoint => look.position;
+    /// <summary>eye에서 평소 시점이 머무는 범위(상판 + 여유).</summary>
+    public GazeArea AimArea(Vector3 eye) => new GazeArea(eye, station.Touch.bounds, look.position.y, aimMargin);
     public Transform TongsRest => tongsRest;
     public Transform HammerRest => hammerRest;
     public bool Active => _ore;

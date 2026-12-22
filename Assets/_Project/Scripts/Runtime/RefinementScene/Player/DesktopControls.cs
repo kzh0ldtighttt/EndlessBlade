@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대는 화면 중앙 조준, 숫돌 조준 Q = 숫돌 폭 편집(휠 = 폭, E = 확정). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대는 마우스 시점(상판 범위 안) + 화면 중앙 조준, 숫돌 조준 Q = 숫돌 폭 편집(휠 = 폭, E = 확정). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다. 모바일에서는 꺼져 ForgingController의 터치 흐름이 그대로 쓰인다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -26,12 +26,16 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] TradeCounter trade;
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
     [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
+    [Tooltip("조립대에서 우클릭 둘러보기를 놓은 뒤 이만큼(픽셀) 움직여야 일반 시점 이동으로 봄(버튼을 떼거나 클릭할 때의 손떨림 무시)")]
+    [SerializeField, Min(0f)] float resumePixels = 6f;
 
     bool _leaving, _locked, _inspecting, _waitRelease;   // _waitRelease: 감상 중 누른 좌·우 버튼을 뗄 때까지 연마 입력 무시
     // 둘러본 시점에서 들어온 작업 입력: 시점을 작업 구도로 되돌린 뒤 한 번만 실행
     bool _pendingPress, _pendingUse, _pendingRoll;
     bool _muteWS;   // 감상 중 누른 W/S를 뗄 때까지 이동·연마로 넘기지 않음
     Ray _pendingRay;
+    bool _lookedFree;   // 조립대: 우클릭으로 둘러본 뒤 아직 일반 이동을 시작하지 않음(이때 좌클릭은 복귀 후 처리)
+    Vector2 _resumed;
 
     void Awake()
     {
@@ -60,7 +64,7 @@ public class DesktopControls : MonoBehaviour
             return;
         }   // 휠 = 폭, E = 확정만(이동·시점·감상 없음)
         if (_inspecting) { Inspect(keyboard, mouse); return; }
-        if (work.Working) { Work(keyboard, mouse, use); return; }
+        if (work.Working) { Work(keyboard, mouse, use, relocked); return; }
         _leaving = false;
         if (work.Busy) { hud.Clear(); return; }
         Roam(keyboard, mouse, use, relocked);
@@ -103,7 +107,7 @@ public class DesktopControls : MonoBehaviour
         else work.Handle(action, station, aimedOre);
     }
 
-    void Work(Keyboard keyboard, Mouse mouse, bool use)
+    void Work(Keyboard keyboard, Mouse mouse, bool use, bool relocked)
     {
         _leaving |= use;   // 동작 중에 누르면 끝난 뒤 종료
         hud.ShowWork(!work.Busy, !work.Grinding);
@@ -111,6 +115,7 @@ public class DesktopControls : MonoBehaviour
         bool looking = mouse.rightButton.isPressed;
         bool engaged = grinder && grinder.Active && (keyboard.sKey.isPressed || mouse.leftButton.isPressed);   // 연마 동작 중엔 시점 고정
         if (looking && !work.Busy && !engaged && !_pendingPress) player.LookAround(mouse.delta.ReadValue());
+        if (work.Assembling && work.Assembly.Active && !_leaving && !_pendingPress && !relocked) AssemblyLook(mouse.delta.ReadValue(), looking);
         if (_pendingPress && !player.LookingAround && !work.Busy && !_leaving) { _pendingPress = false; work.Press(_pendingRay); }
         if (work.Busy) return;
         if (work.Assembling && !_leaving)   // 조립대: 고스트(복귀 중엔 누른 광선 자리에 유지), W = 칼날 뒤집기, 클릭은 아래 Press로
@@ -118,7 +123,7 @@ public class DesktopControls : MonoBehaviour
             if (keyboard.wKey.wasPressedThisFrame && !_pendingPress) work.Assembly.Flip();
             work.Assembly.Hover(_pendingPress ? _pendingRay : aim.Ray);
         }
-        if (_leaving) { _pendingPress = _pendingRoll = false; work.Leave(); }
+        if (_leaving) { _pendingPress = _pendingRoll = _lookedFree = false; work.Leave(); }
         else if (grinder && grinder.Active && Notches(mouse) > 0f && work.HeldItem)   // 휠 업 = 집게에 문 칼날 감상(그동안 연마 입력은 뗀 상태)
         {
             grinder.Halt();
@@ -145,9 +150,19 @@ public class DesktopControls : MonoBehaviour
         else if (!looking && !_pendingPress && !work.Busy && mouse.leftButton.wasPressedThisFrame)
         {
             var ray = work.Assembling ? aim.Ray : forging.RayAt(mouse.position.ReadValue());   // 조립대 = 화면 중앙 조준점
-            if (player.LookingAround) { _pendingRay = ray; _pendingPress = true; player.RecenterLook(); }   // 누른 곳(월드 광선)은 그대로 두고 시점만 먼저 복귀
+            if (work.Assembling ? _lookedFree : player.LookingAround) { _pendingRay = ray; _pendingPress = true; _lookedFree = false; player.RecenterLook(); }   // 누른 곳(월드 광선)은 그대로 두고 시점만 먼저 복귀
             else work.Press(ray);
         }
+    }
+
+    /// <summary>조립대: 평소엔 마우스 이동 = 상판 범위 안에서 시점 회전(되돌리지 않음). 우클릭 드래그(free)는 Work의 둘러보기가 돌리고, 놓은 뒤 다시 움직이면 범위 안으로 돌아온다.</summary>
+    void AssemblyLook(Vector2 delta, bool free)
+    {
+        if (delta == Vector2.zero) return;
+        if (free) { _lookedFree = true; _resumed = Vector2.zero; return; }
+        if (_lookedFree && (_resumed += delta).magnitude < resumePixels) return;
+        _lookedFree = false;
+        player.LookWithin(delta * degreesPerPixel, work.Assembly.AimArea(player.transform.position + player.EyeOffset));
     }
 
     void Inspect(Keyboard keyboard, Mouse mouse)

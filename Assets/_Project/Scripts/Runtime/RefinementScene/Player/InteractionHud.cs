@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>조준점과 상호작용 안내. 배치·글꼴은 프리팹이 정하고, 바뀐 때만 글자를 갱신한다.
-/// 합의된 문구(작업대 사용, 도안 바꾸기, 광석·칼날·도구 집기, 진열대·보관대에 놓기, 조수 상호 작용, 작업 마치기, 감상 종료, 숫돌 폭 편집)만 띄우고 나머지 상황은 비워 둔다.</summary>
+/// 글자는 누를 수 있는 키와 동작만이고, 상태(진행 수치·비용·도안)는 아이콘으로 표시한다. 합의된 문구(작업대 사용, 도안 바꾸기, 광석·칼날·도구 집기, 진열대·보관대에 놓기, 조수 상호 작용, 작업 마치기, 감상 종료, 숫돌 폭 편집)만 띄우고 나머지 상황은 비워 둔다.</summary>
 public class InteractionHud : MonoBehaviour
 {
     [SerializeField] GameObject crosshair;
@@ -25,28 +25,37 @@ public class InteractionHud : MonoBehaviour
     [SerializeField] string leaveText = "[E] 작업 마치기";
     [SerializeField] string endInspectText = "[휠 클릭] 감상 종료";
     [Tooltip("감상 중 좌측 상단 진행 수치(담금질 횟수/최대, 연마율 %)")]
-    [SerializeField] Text statsPrompt;
-    [SerializeField] string statsFormat = "담금질 {0}/{1}\n연마 {2}%";
+    [SerializeField] IconLabel quenchStat, grindStat;
     [Tooltip("감상 중 종료 안내 위 줄")]
     [SerializeField] string lampText = "[W/S] 조명 조절";
     [Tooltip("자유 이동 중 숫돌을 조준해 폭 편집에 들어갈 수 있을 때 조준 안내 아래 줄")]
     [SerializeField] string widthAimText = "[Q] 숫돌 폭 편집";
     [Tooltip("숫돌 폭 편집 중(진입이 끝난 뒤, 우측 하단)")]
     [SerializeField] string widthEditText = "[휠 위] 폭 늘리기 / [휠 아래] 폭 줄이기\n[E] 확정";
-    [Tooltip("숫돌 폭 편집 중 넓힐 때 편집 안내 위 줄(확장 비용)")]
-    [SerializeField] string widthCostFormat = "확장 비용 {0}G";
-    [Tooltip("양피지 조준 중 왼쪽 위 도안 이름")]
-    [SerializeField] Text designName;
+    [Tooltip("숫돌 폭 편집 중 넓힐 때 편집 안내 위(확장 비용)")]
+    [SerializeField] IconLabel widthCost;
+    [Tooltip("양피지 조준 중 왼쪽 위 도안 아이콘")]
+    [SerializeField] RawImage design;
 
     AimAction _action;
     WorkStation _station;
     bool _widthAim;
+    GameObject _state;   // 조준 안내와 함께 켜 둔 상태 칸(창구 확인표·가격)
+
+    void Awake()
+    {
+        quenchStat.Hide();
+        grindStat.Hide();
+        widthCost.Hide();
+        design.gameObject.SetActive(false);
+    }
 
     /// <summary>자유 이동: 조준점과 E가 할 일 하나. widthEdit = 숫돌을 조준해 Q로 폭 편집에 들어갈 수 있음(아래 줄).</summary>
     public void ShowAim(AimAction action, WorkStation station, bool widthEdit = false)
     {
         crosshair.SetActive(true);
         Corner("");
+        ShowState(null);
         if (action == _action && station == _station && widthEdit == _widthAim) return;
         _action = action;
         _station = station;
@@ -59,38 +68,49 @@ public class InteractionHud : MonoBehaviour
         prompt.text = !widthEdit ? text : text.Length == 0 ? widthAimText : text + "\n" + widthAimText;
     }
 
-    /// <summary>자유 이동: 조준점과 이미 만든 안내 한 줄(수주·납품 창구). 빈 문자열이면 안내 없음.</summary>
-    public void ShowPrompt(string text)
+    /// <summary>자유 이동: 조준점과 이미 만든 안내 한 줄(수주·납품 창구). 빈 문자열이면 안내 없음. state = 함께 켜 둘 상태 칸.</summary>
+    public void ShowPrompt(string text, GameObject state = null)
     {
         crosshair.SetActive(true);
         Corner("");
+        ShowState(state);
         _action = (AimAction)(-1);   // 다음 ShowAim이 안내를 다시 쓰게
         _station = null;
         _widthAim = false;
         prompt.text = text;
     }
 
-    /// <summary>숫돌 폭 편집 중: 조준 안내를 끄고 휠·E 안내만.</summary>
+    void ShowState(GameObject state)
+    {
+        if (_state && _state != state) _state.SetActive(false);
+        _state = state;
+        if (state) state.SetActive(true);
+    }
+
+    /// <summary>숫돌 폭 편집 중: 조준 안내를 끄고 휠·E 안내와 확장 비용(0이면 숨김)만.</summary>
     public void ShowWidthEdit(int cost = 0)
     {
         ClearAim();
-        if (cost != _widthCost) { _widthCost = cost; _widthText = cost > 0 ? string.Format(widthCostFormat, cost) + "\n" + widthEditText : widthEditText; }
-        Corner(_widthText ?? widthEditText);
+        Corner(widthEditText);
+        if (cost == _widthCost) return;
+        _widthCost = cost;
+        if (cost > 0) widthCost.Show(cost.ToString()); else widthCost.Hide();
     }
 
-    int _widthCost = -1;
-    string _widthText;
+    int _widthCost;
 
-    /// <summary>양피지 조준 중 도안 이름(빈 문자열 = 숨김).</summary>
-    public void ShowDesignName(string text)
+    /// <summary>양피지 조준 중 도안 아이콘(null = 숨김).</summary>
+    public void ShowDesign(Texture icon)
     {
-        if (designName && designName.text != text) designName.text = text;
+        if (design.texture == icon) return;
+        design.texture = icon;
+        design.gameObject.SetActive(icon);
     }
 
-    /// <summary>작업 모드: 조준 안내를 끄고 종료 안내만.</summary>
-    public void ShowWork(bool canLeave)
+    /// <summary>작업 모드: 조준 안내를 끄고 종료 안내만. aiming = 조준점은 켜 둠(조립대).</summary>
+    public void ShowWork(bool canLeave, bool aiming = false)
     {
-        ClearAim();
+        ClearAim(aiming);
         Corner(canLeave ? leaveText : "");
     }
 
@@ -107,18 +127,19 @@ public class InteractionHud : MonoBehaviour
     /// <summary>감상 중 진행 수치(바뀐 때만 글자 갱신).</summary>
     public void ShowStats(int quenches, int maxQuenches, int grindPercent)
     {
-        if (!statsPrompt) return;
         int key = (quenches * 16 + maxQuenches) * 1000 + grindPercent;
         if (key == _statsKey) return;
         _statsKey = key;
-        statsPrompt.text = string.Format(statsFormat, quenches, maxQuenches, grindPercent);
+        quenchStat.Show(quenches + "/" + maxQuenches);
+        grindStat.Show(grindPercent + "%");
     }
 
     void HideStats()
     {
-        if (!statsPrompt || _statsKey < 0) return;
+        if (_statsKey < 0) return;
         _statsKey = -1;
-        statsPrompt.text = "";
+        quenchStat.Hide();
+        grindStat.Hide();
     }
 
     public void Clear()
@@ -130,16 +151,18 @@ public class InteractionHud : MonoBehaviour
     void Corner(string text)
     {
         cornerPrompt.text = text;
+        if (_widthCost > 0 && text != widthEditText) { _widthCost = 0; widthCost.Hide(); }
         if (text.Length == 0 || text != _inspectText) HideStats();   // 감상 안내가 아니면 수치도 숨김
     }   // 같은 글자면 Text가 다시 그리지 않음
 
-    void ClearAim()
+    void ClearAim(bool aiming = false)
     {
-        crosshair.SetActive(false);
+        crosshair.SetActive(aiming);
         _action = AimAction.None;
         _station = null;
         _widthAim = false;
         prompt.text = "";
-        ShowDesignName("");
+        ShowState(null);
+        ShowDesign(null);
     }
 }

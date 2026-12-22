@@ -89,12 +89,12 @@ public class AssemblyBench : MonoBehaviour
         return fit;
     }
 
-    /// <summary>매 프레임: 고른 파츠가 ray 근처의 맞는 소켓에 붙을 자리를 고스트로 보인다(show = 시점을 둘러보는 중이 아님).</summary>
-    public void Hover(bool show, Ray ray)
+    /// <summary>매 프레임: 고른 파츠가 ray 근처의 맞는 소켓에 붙을 자리를 고스트로 보인다.</summary>
+    public void Hover(Ray ray)
     {
         if (!_ghostFade) return;
         SocketHit hit = default;
-        bool near = show && !Busy && Find(ray, out hit);
+        bool near = !Busy && Find(ray, out hit);
         if (near)
         {
             var def = picks[_selected].part;

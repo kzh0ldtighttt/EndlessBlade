@@ -56,10 +56,12 @@ public class PlayerRig : MonoBehaviour
     }
 
     /// <summary>손·도구 기준(작업 시점)은 그대로 두고 카메라만 돌려 둘러본다(드래그 픽셀).</summary>
-    public void LookAround(Vector2 deltaPixels)
+    public void LookAround(Vector2 deltaPixels) => LookAroundBy(deltaPixels * (lookDegrees / Mathf.Max(1, Screen.height)));
+
+    /// <summary>둘러보기를 각도(도: x 오른쪽, y 위)만큼 바로 돌린다.</summary>
+    public void LookAroundBy(Vector2 d)
     {
         _lookReturn = false;
-        var d = deltaPixels * (lookDegrees / Mathf.Max(1, Screen.height));
         _look = new Vector2(Mathf.Clamp(_look.x + d.x, -lookLimits.x, lookLimits.x), Mathf.Clamp(_look.y - d.y, -lookLimits.y, lookLimits.y));
         Apply();
     }

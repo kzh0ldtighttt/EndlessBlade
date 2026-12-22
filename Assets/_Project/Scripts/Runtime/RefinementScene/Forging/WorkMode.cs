@@ -38,11 +38,14 @@ public class WorkMode : MonoBehaviour
     [SerializeField, Min(0.01f)] float spotTolerance = 0.1f;
 
     bool _busy;
+    WorkStation _at;   // 마지막으로 들어간 작업대
     OreView ore => ores.Current;
 
     public bool Working { get; private set; }
     public bool Busy => _busy || forging.Busy || (assistant && assistant.Running) || (assembly && assembly.Busy);
     public AssemblyBench Assembly => assembly;
+    /// <summary>조립대 작업 모드(들어가는 중부터 나올 때까지).</summary>
+    public bool Assembling => Working && IsAssembly(_at);
     bool IsAssembly(WorkStation station) => assembly && station == assembly.Station;
     bool IsLectern(WorkStation station) => lectern && station == lectern.Station;
     /// <summary>도구·재료를 두는 진열대(작업 모드 없음).</summary>
@@ -208,6 +211,7 @@ public class WorkMode : MonoBehaviour
     IEnumerator EnterRun(WorkStation station, Pose? spot)
     {
         Working = true;
+        _at = station;
         forging.Station = station.Stand;
         yield return framing.Enter(IsAssembly(station) ? assembly.LookPoint : forging.LookTarget(station.Stand), station.WorkFov, spot);
         if (framing.Cancelled)   // 옮겨 서는 도중 조수가 막음: 작업 모드 없이 원래 시선·화각으로

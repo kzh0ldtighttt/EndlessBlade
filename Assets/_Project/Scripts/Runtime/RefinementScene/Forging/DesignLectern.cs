@@ -31,13 +31,13 @@ public class DesignLectern : MonoBehaviour
     /// <summary>지금 광석의 도안을 바꿀 수 있음(아직 한 번도 치지 않음).</summary>
     public bool CanChange => designs.Length > 1 && forging.Unstruck && !ores.Current.IsFinished;
 
-    /// <summary>지금 양피지에 그린 도안의 이름(PartDefinition.displayName). 도안을 바꿀 수 없어도 같음.</summary>
-    public string ShownName
+    /// <summary>지금 양피지에 그린 도안의 칼날 아이콘(PartDefinition.grindIcon). 도안을 바꿀 수 없어도 같음.</summary>
+    public Texture ShownIcon
     {
         get
         {
             var blade = designs[IndexOf(ores.Current.Design)].blade;
-            return blade ? blade.displayName : "";
+            return blade ? blade.grindIcon : null;
         }
     }
 

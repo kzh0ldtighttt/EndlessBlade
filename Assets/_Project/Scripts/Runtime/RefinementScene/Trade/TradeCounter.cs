@@ -66,10 +66,10 @@ public class TradeCounter : MonoBehaviour
         var rest = new Pose(deliveryRest.position, deliveryRest.rotation);
         if (!_contract || !sword.IsFinished || !work.CanHandOver(rest)) { hud.ShowPrompt(""); return; }   // 손이 닿지 않으면 확인표도 없음
         var facts = Facts(sword);
-        hud.ShowPrompt(tradeHud.CheckText(facts, _contract));
+        hud.ShowPrompt(tradeHud.SellText, tradeHud.Check(facts, _contract));
         if (!use) return;
         var result = ContractJudge.Judge(_contract, facts);
-        if (result.refusal != Refusal.None) { tradeHud.ShowRefusal(result.refusal); return; }
+        if (result.refusal != Refusal.None) { tradeHud.ShowRefusal(result.refusal, facts.design); return; }
         _selling = true;   // 확정: 인도가 끝날 때까지 다른 입력 무시
         if (!work.HandOver(rest, () => Settle(result))) _selling = false;
     }
@@ -91,7 +91,8 @@ public class TradeCounter : MonoBehaviour
     {
         int i = ores.FirstSold();
         bool can = i >= 0 && i < orePrices.Length && _purse.Money >= orePrices[i];
-        hud.ShowPrompt(can ? tradeHud.BuyText(i, i < oreNames.Length ? oreNames[i] : "", orePrices[i]) : "");
+        if (can) hud.ShowPrompt(tradeHud.BuyText(i, i < oreNames.Length ? oreNames[i] : ""), tradeHud.Price(orePrices[i]));
+        else hud.ShowPrompt("");
         if (!use || !can || !_purse.Spend(orePrices[i])) return;
         ores[i].Restore();
         forging.Renew(i);

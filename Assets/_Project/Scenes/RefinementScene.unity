@@ -18935,6 +18935,7 @@ MonoBehaviour:
   bench: {fileID: 1364191512}
   reach: {fileID: 12358290}
   anvil: {fileID: 1376984580}
+  barrel: {fileID: 1780512786}
   grind: {fileID: 1647815590}
   grindHammerRest: {fileID: 1319739377}
   assembly: {fileID: 416173881}
@@ -18979,12 +18980,31 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::StrikeFeedback
   sfx: {fileID: 938783880}
-  clangs:
-  - {fileID: 8300000, guid: 62df54b6dc825994aa6c008785fcfae0, type: 3}
-  - {fileID: 8300000, guid: 7d87ec3de87c2584cb687c7a887f0a63, type: 3}
-  - {fileID: 8300000, guid: 386c4978002b9ba49b06759e59ab1582, type: 3}
-  - {fileID: 8300000, guid: 9e77782ba7fa84f41ba03d0f33d56e04, type: 3}
-  bonusClang: {fileID: 8300000, guid: 48d9735178524964a8c6edff0b7f22cc, type: 3}
+  oreSounds:
+  - hits:
+    - {fileID: 8300000, guid: a245a6b40fcf69a439e22fdddeac5ab1, type: 3}
+    - {fileID: 8300000, guid: bffb67df95c271945952a8a383892029, type: 3}
+    - {fileID: 8300000, guid: 881f89a6670790c49a59d8a654fb2be5, type: 3}
+    bonuses:
+    - {fileID: 8300000, guid: 250482cd9e8c56d4eb0ea21f5d359029, type: 3}
+    - {fileID: 8300000, guid: fc8429e53504b31458d3b6636712989d, type: 3}
+    - {fileID: 8300000, guid: 939a07019126e244db9fb4cef53b632e, type: 3}
+  - hits:
+    - {fileID: 8300000, guid: 6eb5f6cf6af888f4bb9de4ca74cea1e7, type: 3}
+    - {fileID: 8300000, guid: 072757f29162baf45af1c4527228cb2f, type: 3}
+    - {fileID: 8300000, guid: da20a3147ba22e44b88928bb93cab1a6, type: 3}
+    bonuses:
+    - {fileID: 8300000, guid: 98d8a159f7aa5f84c8553af8888d155f, type: 3}
+    - {fileID: 8300000, guid: b78c1a19ec6306d4fbe487f36ee44fee, type: 3}
+    - {fileID: 8300000, guid: c85c4262f3989ac4398e2724dc536793, type: 3}
+  - hits:
+    - {fileID: 8300000, guid: ff5b9bf56be4878499b4681cbcb6be54, type: 3}
+    - {fileID: 8300000, guid: 49626ff9f267b5e42a046ff3ede870b7, type: 3}
+    - {fileID: 8300000, guid: 5c256d1fad0a0e44487904dde067e2e4, type: 3}
+    bonuses:
+    - {fileID: 8300000, guid: fea6f08486f187243a3f5cc900fbd0ae, type: 3}
+    - {fileID: 8300000, guid: e5e3dd4ee73f99d4398c0f68f0fc07e1, type: 3}
+    - {fileID: 8300000, guid: 47717620e295f734b882e48763e79710, type: 3}
   sparks: {fileID: 2046223354}
   bonusSparks: 3
   tongsHand: {fileID: 0}
@@ -40786,9 +40806,45 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 954877718}
     m_Modifications:
+    - target: {fileID: 50956587086145003, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 138605253118082854, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919202752447483543, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1103024743011279952, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1744708852948378422, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2363584963031998544, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
       propertyPath: m_Name
       value: SettingsPanel
+      objectReference: {fileID: 0}
+    - target: {fileID: 3772402172334037279, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4264645672384958310, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7136727734442986118, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8446117451614191088, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8720219766307749289, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
       propertyPath: m_Pivot.x
@@ -40868,6 +40924,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8720219766307749289, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9149567004498171191, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+      propertyPath: m_AnchorMax.y
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []

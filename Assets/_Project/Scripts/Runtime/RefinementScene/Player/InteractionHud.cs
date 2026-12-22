@@ -107,6 +107,13 @@ public class InteractionHud : MonoBehaviour
         design.gameObject.SetActive(icon);
     }
 
+    /// <summary>조준점을 화면 점(픽셀, 화면 안으로 자름)에 둔다. null = 화면 중앙.</summary>
+    public void MoveCrosshair(Vector2? screen)
+    {
+        var at = screen ?? new Vector2(Screen.width, Screen.height) * 0.5f;
+        crosshair.transform.position = new Vector3(Mathf.Clamp(at.x, 0f, Screen.width), Mathf.Clamp(at.y, 0f, Screen.height), 0f);   // Overlay 캔버스라 월드 좌표 = 화면 픽셀(CanvasScaler 무관)
+    }
+
     /// <summary>작업 모드: 조준 안내를 끄고 종료 안내만. aiming = 조준점은 켜 둠(연마대만 끔).</summary>
     public void ShowWork(bool canLeave, bool aiming = false)
     {

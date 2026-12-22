@@ -357,6 +357,15 @@ public class ForgingController : MonoBehaviour
         _session.Finish();
     }
 
+    /// <summary>지금 담금질할 차례(다 달군 칼날).</summary>
+    public bool CanQuench => _session.Next == ForgeTarget.Quench;
+
+    /// <summary>집게로 문 칼날을 담가 식히고 꺼낸다(집게에 문 채). 담금질할 차례가 아니면 아무 일도 없다.</summary>
+    public IEnumerator Quench()
+    {
+        if (_session.TryBegin(ForgeTarget.Quench)) yield return Run(ForgeTarget.Quench);
+    }
+
     /// <summary>원석이 모루를 떠남(손이나 집게로 집음).</summary>
     public void OreLifted() => _session.Lift();
 
@@ -365,7 +374,7 @@ public class ForgingController : MonoBehaviour
         bool tempering = _session.IsShaped;
         if (!_session.RegisterHit(_bonus ? bonusHits : 1)) return;
         float clarity = tempering ? (temperHits > 1 ? (_session.TemperHits - 1f) / (temperHits - 1f) : 1f) : -1f;   // 준비 타격: 1타 일반음 → 10타 가장 맑은 음
-        feedback.Play(_strikePoint, strength, _bonus, ore.Shake, clarity);
+        feedback.Play(ores.Index, _strikePoint, strength, _bonus, ore.Shake, clarity);
         if (!tempering) ore.MorphTo(_session.Form, (float)_session.Hits / _session.TargetHits, _bonus ? bonusHits : 1);   // 표면 혼합 = 보너스 포함 누적 타수 / 목표, 담금질 회차 타격은 길이·형태 그대로
         if (!tempering && _session.IsShaped) Shaped?.Invoke();
     }

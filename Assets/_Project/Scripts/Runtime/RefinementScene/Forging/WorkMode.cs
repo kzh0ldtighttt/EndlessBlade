@@ -9,6 +9,7 @@ using UnityEngine.AI;
 /// 마치면 집게에 문 채 들어 올리고 크랭크를 놓은 뒤 기대어 둔 망치를 다시 든다.
 /// 집게(왼손)·망치(오른손)는 하나씩 집고, 내려놓기는 한 번에 든 것을 모두 원래 자리에 둔다.
 /// 작업 모드 안의 클릭은 기존 탭 판정(ForgingController.Tap)을 그 작업대에만 쓴다.
+/// 기름통은 담금질할 차례의 칼날을 집게로 물었을 때만 쓰고, E 한 번에 담금질까지 마치고 나온다.
 /// 종료(E)하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.
 /// 단조 한 단계를 마치거나 연마율이 100%가 되면(ForgingController.StageDone) 집게로 칼날을 들고 스스로 종료한다. 조립대는 E로 나올 때 칼날(집게)·검(오른손)을 들고 나오며,
 /// 손잡이가 달린 검이면 세워 둔 도구는 조립대에 남아 따로 집는다. 자동 종료와 E는 같은 Leave를 쓰므로 회수는 한 번이다.
@@ -25,6 +26,8 @@ public class WorkMode : MonoBehaviour
     [SerializeField] WorkStation bench;
     [SerializeField] ArmReach reach;
     [SerializeField] WorkStation anvil;
+    [Tooltip("담금질 기름통(E 한 번에 담금질까지 하고 스스로 종료)")]
+    [SerializeField] WorkStation barrel;
     [Tooltip("3차 작업 연마대")]
     [SerializeField] WorkStation grind;
     [Tooltip("연마 중 망치를 기대어 세워 둘 자세(망치 루트, 플레이어 기준 연마대 왼쪽). 작업대 원래 자리와 별개")]
@@ -49,6 +52,10 @@ public class WorkMode : MonoBehaviour
     public AssemblyBench Assembly => assembly;
     /// <summary>조립대 작업 모드(들어가는 중부터 나올 때까지).</summary>
     public bool Assembling => Working && IsAssembly(_at);
+    /// <summary>모루 작업 모드(들어가는 중부터 나올 때까지).</summary>
+    public bool AtAnvil => Working && _at == anvil;
+    /// <summary>담금질 자동 진행 중(진입 → 담그기 → 복귀, 입력을 받지 않음).</summary>
+    public bool Quenching => Working && _at == barrel;
     /// <summary>연마대 작업 모드(크랭크와 상관없이 들어가는 중부터 나올 때까지).</summary>
     public bool Grinding => Working && grind && _at == grind;
     bool IsAssembly(WorkStation station) => assembly && station == assembly.Station;
@@ -111,6 +118,7 @@ public class WorkMode : MonoBehaviour
     bool Usable(WorkStation station)
     {
         if (station == anvil) return motions.Hammer.InHand || !forging.NeedsHammer;
+        if (station == barrel) return motions.Tongs.Holding && forging.CanQuench;   // 담금질할 차례의 칼날을 물었을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding;
         if (IsAssembly(station)) return ore.IsLong && forging.CanAssemble && (motions.Tongs.Holding || hand.Holding || OreAt == station);   // 담금질을 마친 칼날(연마율 무관)을 들었거나 이미 받침에 있음
@@ -147,7 +155,7 @@ public class WorkMode : MonoBehaviour
             spot = pose;
         }
         if (spot is Pose p && player.Blocked(player.transform.position, p.position)) return false;   // 설 자리까지 조수가 막고 있음
-        StartCoroutine(Run(EnterRun(station, spot)));
+        StartCoroutine(Run(station == barrel ? QuenchRun() : EnterRun(station, spot)));
         return true;
     }
 
@@ -256,6 +264,15 @@ public class WorkMode : MonoBehaviour
             yield break;
         }
         if (NeedsOre && OreAt == station && station != grind) yield return forging.Resume();   // 두고 간 작업을 이어서(연마대는 칼날을 집지 않음)
+    }
+
+    /// <summary>기름통: 들어가서 담그고 식혀 꺼낸 뒤 바로 나온다. 한 동작이라 그동안 E·클릭은 Busy로 막힌다.</summary>
+    IEnumerator QuenchRun()
+    {
+        yield return EnterRun(barrel, null);
+        if (!Working) yield break;   // 들어가지 못함
+        yield return forging.Quench();
+        yield return LeaveRun();
     }
 
     IEnumerator LeaveRun()

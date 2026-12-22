@@ -14,11 +14,10 @@ public class AttachSound : MonoBehaviour
     AudioSource _src;
 
     void Awake() { _src = GetComponent<AudioSource>(); _src.playOnAwake = false; _src.spatialBlend = 0f; }
-    void OnEnable() { if (placement) placement.Placed += Play; }
-    void OnDisable() { if (placement) placement.Placed -= Play; }
+    void OnEnable() { placement.Placed += Play; }
+    void OnDisable() { placement.Placed -= Play; }
 
-    /// <summary>부착이 확정된 파츠의 소리를 한 번 재생한다(조립 씬 = Placed, 재련 씬 조립대 = 직접 호출).</summary>
-    public void Play(PartDefinition part)
+    void Play(PartDefinition part)
     {
         if (part == null || part.attachSound == PartSound.None) return;
         foreach (var s in sets)

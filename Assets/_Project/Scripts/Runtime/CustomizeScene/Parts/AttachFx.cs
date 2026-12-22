@@ -3,7 +3,6 @@ using UnityEngine;
 /// <summary>
 /// 파츠 부착 이펙트: 장착 확정 순간 결합점에서 섬광+불티(1회).
 /// 색·밝기·개수·지속 시간은 프리팹의 Particle System에서 조절한다. 코드는 부착 상태/이벤트를 재생에 연결만 한다.
-/// 조립 씬은 PartPlacementController.Placed로 재생하고, 재련 씬은 placement·assembly·view를 비우고 조립대가 Play를 부른다(크기 = 이 오브젝트 스케일).
 /// </summary>
 public class AttachFx : MonoBehaviour
 {
@@ -36,31 +35,25 @@ public class AttachFx : MonoBehaviour
         }
     }
 
-    void OnEnable() { if (placement) placement.Placed += OnPlaced; }
-    void OnDisable() { if (placement) placement.Placed -= OnPlaced; }
+    void OnEnable() { placement.Placed += OnPlaced; }
+    void OnDisable() { placement.Placed -= OnPlaced; }
 
     // 검 회전과 무관한 리그 루트 아래에 두고, 장착할 때 결합점으로 옮긴다.
     ParticleSystem Spawn(ParticleSystem prefab)
     {
         if (prefab == null) return null;
-        var ps = Instantiate(prefab, assembly ? assembly.transform.parent.parent : transform);
-        PartVisuals.SetLayer(ps.gameObject, assembly ? assembly.gameObject.layer : gameObject.layer);
+        var ps = Instantiate(prefab, assembly.transform.parent.parent);
+        PartVisuals.SetLayer(ps.gameObject, assembly.gameObject.layer);
         return ps;
     }
 
     // 카메라를 향한 시선을 따라 당긴다: 화면상 위치는 같고, 깊이만 앞으로.
-    static Vector3 Lift(Vector3 p, Vector3 eye, float d) => p + (eye - p).normalized * d;
+    Vector3 Lift(Vector3 p, float d) => p + (view.PreviewCamera.transform.position - p).normalized * d;
 
     void OnPlaced(PartDefinition part)
     {
         var hit = placement.LastPlacedHit;
         if (part == null || !assembly.TryGetSocketPose(hit.host, hit.index, out var pose)) return;
-        Play(part, pose, view.PreviewCamera.transform.position);
-    }
-
-    /// <summary>부착이 확정된 소켓(월드 포즈)에서 한 번 재생한다. eye = 보는 카메라 위치.</summary>
-    public void Play(PartDefinition part, Pose pose, Vector3 eye)
-    {
         var fx = part.sparkle ? _gem : _metal;
         if (fx == null) return;
         if (fx == _gem)
@@ -70,7 +63,7 @@ public class AttachFx : MonoBehaviour
                 c.a = _gemBase[i].a;
                 var main = _gemParts[i].main; main.startColor = c;
             }
-        fx.transform.SetPositionAndRotation(Lift(pose.position, eye, burstLift), pose.rotation);
+        fx.transform.SetPositionAndRotation(Lift(pose.position, burstLift), pose.rotation);
         fx.Clear(true);
         fx.Play(true);
     }

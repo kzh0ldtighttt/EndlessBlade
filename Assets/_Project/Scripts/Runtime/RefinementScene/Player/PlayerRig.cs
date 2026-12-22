@@ -38,7 +38,6 @@ public class PlayerRig : MonoBehaviour
     bool _focusing, _turnWhileWalking, _lookReturn;
     Vector3 _focus;
     Vector2 _look, _lookVel;   // 둘러보기: 작업 시점에서 카메라만 더 돈 각도(도: x 오른쪽, y 아래)
-    Vector2 _excess, _excessVel;   // _look 가운데 LookWithin 영역을 벗어난 몫(0으로 줄어듦)
 
     /// <summary>지금 서 있는 작업 지점(걷는 중이거나 처음엔 null).</summary>
     public Transform At { get; private set; }
@@ -57,33 +56,18 @@ public class PlayerRig : MonoBehaviour
     }
 
     /// <summary>손·도구 기준(작업 시점)은 그대로 두고 카메라만 돌려 둘러본다(드래그 픽셀).</summary>
-    public void LookAround(Vector2 deltaPixels)
+    public void LookAround(Vector2 deltaPixels) => LookAroundBy(deltaPixels * (lookDegrees / Mathf.Max(1, Screen.height)));
+
+    /// <summary>둘러보기를 각도(도: x 오른쪽, y 위)만큼 바로 돌린다.</summary>
+    public void LookAroundBy(Vector2 d)
     {
         _lookReturn = false;
-        _excess = _excessVel = Vector2.zero;
-        var d = deltaPixels * (lookDegrees / Mathf.Max(1, Screen.height));
         _look = new Vector2(Mathf.Clamp(_look.x + d.x, -lookLimits.x, lookLimits.x), Mathf.Clamp(_look.y - d.y, -lookLimits.y, lookLimits.y));
         Apply();
     }
 
-    /// <summary>카메라만 각도(도: x 오른쪽, y 위)만큼 돌리되 area 안에서만. 이미 밖이면 튀지 않게 벗어난 몫만 부드럽게 줄여 안으로 돌아온다.</summary>
-    public void LookWithin(Vector2 degrees, GazeArea area)
-    {
-        _lookReturn = false;
-        var at = Gaze + _look - _excess;
-        var inside = area.Clamp(at);
-        if ((inside - at).sqrMagnitude > 0.01f) { _excess += at - inside; at = inside; }
-        var step = Vector2.ClampMagnitude(new Vector2(degrees.x, -degrees.y), 90f);   // 프레임이 끊겨 한꺼번에 들어와도 반대쪽 끝으로 넘어가지 않게
-        _look = area.Clamp(at + step) - Gaze + _excess;
-        Apply();
-    }
-
     /// <summary>둘러본 시점을 작업 시점으로 부드럽게 되돌린다.</summary>
-    public void RecenterLook()
-    {
-        _excess = _excessVel = Vector2.zero;
-        _lookReturn = _look != Vector2.zero;
-    }
+    public void RecenterLook() => _lookReturn = _look != Vector2.zero;
 
     /// <summary>둘러보기로 카메라가 작업 시점에서 벗어나 있음.</summary>
     public bool LookingAround => _look != Vector2.zero;
@@ -159,14 +143,6 @@ public class PlayerRig : MonoBehaviour
         {
             _look = Vector2.SmoothDamp(_look, Vector2.zero, ref _lookVel, lookReturnSeconds * 0.5f);
             if (_look.sqrMagnitude < 0.01f) { _look = _lookVel = Vector2.zero; _lookReturn = false; }
-            Apply();
-        }
-        if (_excess != Vector2.zero)
-        {
-            var left = Vector2.SmoothDamp(_excess, Vector2.zero, ref _excessVel, lookReturnSeconds * 0.5f);
-            if (left.sqrMagnitude < 0.0001f) left = _excessVel = Vector2.zero;
-            _look += left - _excess;
-            _excess = left;
             Apply();
         }
         if (!_focusing) return;

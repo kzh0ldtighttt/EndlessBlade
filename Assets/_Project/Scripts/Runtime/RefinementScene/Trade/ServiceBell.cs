@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>창구 호출 종: Ring()마다 버튼이 눌렸다 돌아오고 종 위치에서 한 번 울린다. 거래와는 무관하고, 누가 눌렀는지도 모른다.
+/// <summary>창구 호출 종: Ring()마다 버튼이 눌렸다 돌아오고 종 위치에서 한 번 울린다. 손으로 누르든 거래가 울리든 같은 동작이고, 누가 눌렀는지는 모른다.
 /// 볼륨은 창구(부모)의 SfxVolume이 곱한다.</summary>
 [RequireComponent(typeof(AudioSource))]
 public class ServiceBell : MonoBehaviour
@@ -19,7 +19,7 @@ public class ServiceBell : MonoBehaviour
 
     AudioSource _source;
     Vector3 _rest;
-    bool _moving;
+    bool _moving, _again;
 
     public Collider Touch => touch;
 
@@ -29,10 +29,11 @@ public class ServiceBell : MonoBehaviour
         _rest = button.localPosition;
     }
 
-    /// <summary>종을 한 번 누른다. 버튼이 돌아오기 전에 또 누르면 무시.</summary>
-    public void Ring()
+    /// <summary>종을 한 번 누른다. 버튼이 돌아오기 전에 또 누르면 무시하되, wait면 돌아온 뒤 이어서 한 번 울린다(거래 알림이 빠지지 않게).</summary>
+    public void Ring(bool wait = false)
     {
         if (!_moving) StartCoroutine(Press());
+        else _again |= wait;
     }
 
     IEnumerator Press()
@@ -42,6 +43,9 @@ public class ServiceBell : MonoBehaviour
         _source.PlayOneShot(ding, volume);
         yield return Slide(travel, 0f, returnSeconds);
         _moving = false;
+        if (!_again) yield break;
+        _again = false;
+        Ring();
     }
 
     IEnumerator Slide(float from, float to, float seconds)

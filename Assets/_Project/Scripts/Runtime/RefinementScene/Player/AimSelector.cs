@@ -21,12 +21,17 @@ public class AimSelector : MonoBehaviour
     /// <summary>Find가 AimKind.Bell일 때 조준한 종.</summary>
     public ServiceBell Bell { get; private set; }
 
+    /// <summary>마지막 Find에서 화면 중앙에 가장 먼저 닿은 콜라이더(손에 든 것 제외, 없으면 null).</summary>
+    public Collider Nearest { get; private set; }
+
     /// <summary>조준 대상 종류와 작업대, 재료를 조준했으면 그 광석.</summary>
     public AimKind Find(out WorkStation station, out OreView aimedOre)
     {
         station = null;
         aimedOre = null;
         Bell = null;
+        Nearest = null;
+        float nearest = float.MaxValue;
         float bellDistance = float.MaxValue;
         float stationDistance = float.MaxValue, oreDistance = float.MaxValue, tongsDistance = float.MaxValue, hammerDistance = float.MaxValue, assistantDistance = float.MaxValue;
         var hands = work.Hands;
@@ -38,6 +43,8 @@ public class AimSelector : MonoBehaviour
             var c = _hits[i].collider;
             float d = _hits[i].distance;
             var hitOre = work.FindOre(c);
+            bool held = hitOre ? !oreFree && hitOre.transform == work.HeldItem : c == work.TongsTouch ? !tongsFree : c == work.HammerTouch && !hammerFree;
+            if (!held && d < nearest) { nearest = d; Nearest = c; }
             if (hitOre) { if (oreFree && d < oreDistance) { oreDistance = d; aimedOre = hitOre; } }
             else if (c == work.TongsTouch) { if (tongsFree) tongsDistance = d; }
             else if (c == work.HammerTouch) { if (hammerFree) hammerDistance = d; }

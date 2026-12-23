@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 Q = 숫돌 폭 편집(휠 = 폭, E = 확정). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 설비 조준 Q = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다. 모바일에서는 꺼져 ForgingController의 터치 흐름이 그대로 쓰인다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -18,8 +18,10 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] InteractionHud hud;
     [Tooltip("연마대(작업 모드에서 칼날이 올라가 있으면 크랭크·칼날 조작을 넘김)")]
     [SerializeField] GrindingStation grinder;
-    [Tooltip("숫돌 폭 편집(자유 이동 중 숫돌을 조준하고 Q)")]
+    [Tooltip("숫돌 폭 편집(자유 이동 중 숫돌을 조준하고 R)")]
     [SerializeField] WheelWidthEdit widthEdit;
+    [Tooltip("설비 배치(자유 이동 중 옮길 설비를 조준하고 Q)")]
+    [SerializeField] PlacementMode placement;
     [Tooltip("도안서(양피지를 조준하면 왼쪽 위에 지금 도안 아이콘)")]
     [SerializeField] DesignLectern lectern;
     [Tooltip("수주·납품 창구(조준하면 작업 모드 대신 창구 안내·E). 비우면 없음")]
@@ -85,6 +87,12 @@ public class DesktopControls : MonoBehaviour
         if (!relocked) player.Turn(delta * degreesPerPixel);   // 커서를 잠근 프레임의 튐은 버림
         player.Move(move);
         float wheel = Notches(mouse);
+        if (placement && placement.Active)
+        {
+            hud.ShowPlacing();
+            placement.Drive(aim.Ray, wheel, use, keyboard.qKey.wasPressedThisFrame);
+            return;
+        }
         var item = work.HeldItem;
         if (wheel != 0f && item)
         {
@@ -104,9 +112,11 @@ public class DesktopControls : MonoBehaviour
         }
         if (trade && aimed == AimKind.Station && trade.Owns(station)) { trade.Aim(station, use); return; }
         bool canEdit = widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.CanBegin();
-        if (canEdit && keyboard.qKey.wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
+        if (canEdit && keyboard.rKey.wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
+        var movable = placement ? placement.Candidate(aim.Nearest) : null;
+        if (movable && keyboard.qKey.wasPressedThisFrame) { placement.Begin(movable); hud.ShowPlacing(); return; }
         var action = work.Decide(aimed, station, aimedOre);
-        hud.ShowAim(action, action == AimAction.Use || action == AimAction.PutDown ? station : null, canEdit);
+        hud.ShowAim(action, action == AimAction.Use || action == AimAction.PutDown ? station : null, canEdit, movable);
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
         else work.Handle(action, station, aimedOre);
@@ -124,8 +134,9 @@ public class DesktopControls : MonoBehaviour
         if (looking && !work.Busy && !engaged && !_pendingPress) player.LookAround(mouse.delta.ReadValue());
         if (_pendingPress && !player.LookingAround && !work.Busy && !_leaving) { _pendingPress = false; work.Press(_pendingRay); }
         if (work.Busy) return;
-        if (_leaving) { _pendingPress = _pendingRoll = false; work.Leave(); }
-        else if (grinder && grinder.Active && Notches(mouse) > 0f && work.HeldItem)   // 휠 업 = 집게에 문 칼날 감상(그동안 연마 입력은 뗀 상태)
+        bool flipping = grinder && grinder.Flipping;   // 왼손이 다시 쥘 때까지 종료·감상을 미룸(크랭크는 계속)
+        if (_leaving && !flipping) { _pendingPress = _pendingRoll = false; work.Leave(); }
+        else if (!flipping && grinder && grinder.Active && Notches(mouse) > 0f && work.HeldItem)   // 휠 업 = 집게에 문 칼날 감상(그동안 연마 입력은 뗀 상태)
         {
             grinder.Halt();
             _inspecting = true;

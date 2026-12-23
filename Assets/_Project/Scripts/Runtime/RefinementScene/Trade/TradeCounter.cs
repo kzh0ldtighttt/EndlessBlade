@@ -21,6 +21,8 @@ public class TradeCounter : MonoBehaviour
     [SerializeField] AudioSource saleSource;
     [SerializeField] AudioClip saleClip;
     [SerializeField, Range(0f, 1f)] float saleVolume = 0.8f;
+    [Tooltip("수주가 성립하면 한 번 울릴 접수 창구 종, 납품이 정산되면 한 번 울릴 판매 창구 종. 거절·광석 구매엔 없음")]
+    [SerializeField] ServiceBell orderBell, saleBell;
     [SerializeField] WorkMode work;
     [SerializeField] OreSet ores;
     [SerializeField] ForgingController forging;
@@ -57,6 +59,7 @@ public class TradeCounter : MonoBehaviour
         if (!use || !can) return;
         _contract = contracts[0];
         tradeHud.ShowOrder(_contract);
+        if (orderBell) orderBell.Ring(true);
     }
 
     void AimDelivery(bool use)
@@ -80,6 +83,7 @@ public class TradeCounter : MonoBehaviour
         tradeHud.ShowOrder(null);
         _purse.Earn(result.Total, result.fame);
         if (saleSource && saleClip) saleSource.PlayOneShot(saleClip, saleVolume);
+        if (saleBell) saleBell.Ring(true);
         tradeHud.ShowSettlement(result);
         ores.Sell();
         for (int i = 0; i < ores.Count; i++)   // 다음 광석으로(작업대·보관대에 놓인 것)

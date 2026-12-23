@@ -6816,7 +6816,7 @@ MonoBehaviour:
   quenchStat: {fileID: 2085079057092762773}
   grindStat: {fileID: 1759570904731049843}
   lampText: "[W/S] \uC870\uBA85 \uC870\uC808"
-  widthAimText: "[Q] \uC22B\uB3CC \uD3ED \uD3B8\uC9D1"
+  widthAimText: "[R] \uC22B\uB3CC \uD3ED \uD3B8\uC9D1"
   widthEditText: "[\uD720 \uC704] \uD3ED \uB298\uB9AC\uAE30 / [\uD720 \uC544\uB798]
     \uD3ED \uC904\uC774\uAE30\n[E] \uD655\uC815"
   widthCost: {fileID: 319198397057558104}

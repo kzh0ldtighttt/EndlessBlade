@@ -41,8 +41,8 @@ public static class ForgeFlowProbe
     public static void EndInput()
     {
         Held.Clear();
-        if (_keyboard != null) InputSystem.RemoveDevice(_keyboard);
-        if (_mouse != null) InputSystem.RemoveDevice(_mouse);
+        for (int i = InputSystem.devices.Count - 1; i >= 0; i--)   // 이름으로 찾음: 도메인 리로드로 참조를 잃은 가상 장치도 지움
+            if (InputSystem.devices[i].name.StartsWith("Probe")) InputSystem.RemoveDevice(InputSystem.devices[i]);
         _keyboard = null; _mouse = null;
         foreach (var d in InputSystem.devices) if (!d.enabled) InputSystem.EnableDevice(d);
         InputSystem.settings.editorInputBehaviorInPlayMode = _editorBehavior;

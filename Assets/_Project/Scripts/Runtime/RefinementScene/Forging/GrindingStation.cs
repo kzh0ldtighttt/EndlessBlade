@@ -1,10 +1,11 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.Serialization;
 
 /// <summary>3차 작업 연마대(씬 연결): 크랭크·숫돌 회전, 집게에 물린 칼날의 위치·면, 접촉 불똥·소리, 오른손 크랭크 파지.
 /// 회전은 Core/CrankSpin, 위치별 연마량은 GrindGloss(Core/GrindMap), 진행은 ForgingController(세션)가 맡는다.
 /// 입력 장치를 모르고, PC는 DesktopControls가 Drive로 넘긴다: 누른 채(holding) 위아래로 흔들면(shake) 오른손이 쥔 크랭크가 돌아 숫돌이 돌고(무겁게 시작해 속도가 붙을수록 잘 돎), slide로 칼날을 좌우로 옮기고,
-/// roll로 앞·뒷면을 돌리며(닿아 있지 않을 때만), press 동안 대기 높이에서 접촉 높이로 내려 숫돌에 댄다. 닿은 면의 숫돌 폭 띠만 갈리고,
+/// roll로 앞·뒷면을 돌리며(닿아 있지 않을 때만, 순서는 BladeFlip), press 동안 대기 높이에서 접촉 높이로 내려 숫돌에 댄다. 닿은 면의 숫돌 폭 띠만 갈리고,
 /// 전체 연마율은 최고 속도로 덜 갈린 곳에 기준 폭(referenceWidth)만큼 닿는 동안 초당 ratePerSecond씩 오르고, 속도 비율·실제로 겹친 폭(숫돌 폭을 칼날 안으로 자른 것)에 비례한다(Core/GrindBand).
 /// 숫돌 폭은 작업을 시작할 때 숫돌 돌 부분의 축 방향 크기를 재므로(축봉·크랭크 제외) 숫돌을 축 방향으로 스케일하면 반영된다. 연마 완료(Ground) 뒤에는 대지 않는다.
 /// 칼날 길이 방향 = contact.forward(칼끝 쪽, 플레이어 오른쪽). 칼날이 오른쪽으로 가면 닿는 곳은 밑동 쪽으로 옮겨 간다.</summary>
@@ -37,7 +38,11 @@ public class GrindingStation : MonoBehaviour
     [SerializeField] HandReach leftHand;
     [Tooltip("손이 쥐는 손잡이 점(크랭크 피벗 자식, 축 = 로컬 z = 숫돌 축 방향). 크랭크와 함께 돌지만 방향은 그대로라 손이 손잡이 위에서 돌지 않음")]
     [SerializeField] Transform crankHandle;
+    [Tooltip("오른손이 실제로 쥐는 점(crankHandle 자식). 손 위치만 옮길 때 이 점의 로컬 위치를 조절(-z = 플레이어 오른쪽)")]
+    [SerializeField] Transform crankGrip;
     [SerializeField, Min(0.005f)] float handleRadius = 0.018f;
+    [Tooltip("왼손이 쥔 집게(뒤집을 때 칼날과 함께 돎)")]
+    [SerializeField] TongsRig tongs;
 
     [Header("크랭크")]
     [Tooltip("잡고 흔든 양(화면 높이 비율)당 오르는 속도(초당 회전)")]
@@ -60,8 +65,10 @@ public class GrindingStation : MonoBehaviour
     [Header("칼날")]
     [Tooltip("좌우 이동 속도(m/초)")]
     [SerializeField, Min(0.01f)] float slideSpeed = 0.35f;
-    [Tooltip("앞·뒷면을 돌리는 시간(초)")]
-    [SerializeField, Min(0.05f)] float rollSeconds = 0.35f;
+    [Tooltip("앞·뒷면을 돌리는 시간(초). 왼손이 놓은 사이에 휙 돎")]
+    [SerializeField, Min(0.05f)] float rollSeconds = 0.18f;
+    [Tooltip("뒤집기 전후로 왼손이 놓는 시간·다시 쥐는 시간(초, 각각)")]
+    [SerializeField, Min(0.03f)] float looseSeconds = 0.12f;
     [Tooltip("숫돌에 대지 않을 때 띄우는 대기 높이(m)")]
     [SerializeField, Min(0f)] float hoverGap = 0.04f;
     [Tooltip("대기 높이 ↔ 접촉 높이를 오가는 속도(m/초)")]
@@ -78,7 +85,8 @@ public class GrindingStation : MonoBehaviour
 
     CrankSpin _spin;
     Quaternion _wheelRest, _crankRest, _handleRotation;
-    float _u, _face, _faceTarget, _gap, _root, _tip, _midY, _half, _width;
+    BladeFlip _flip;
+    float _u, _gap, _root, _tip, _midY, _half, _width;
     float _slide, _shake, _shakePixels, _sparkTimer, _logUntil;
     int _roll;
     bool _press, _active, _touching, _holding;
@@ -86,6 +94,9 @@ public class GrindingStation : MonoBehaviour
     /// <summary>연마대 작업 모드이고 칼날이 숫돌 위에 있음(입력을 받음).</summary>
     public bool Active => forging.Station == station.Stand && forging.OnGrinder;
     public float WheelRatio => _spin.Ratio;
+    public WorkStation Station => station;
+    /// <summary>칼날을 뒤집는 중(왼손이 놓았다 다시 쥘 때까지). 끝날 때까지 작업 종료·감상을 미룬다.</summary>
+    public bool Flipping => _flip.Running;
     /// <summary>숫돌 회전축(월드, 단위).</summary>
     public Vector3 AxleWorld => wheel.TransformDirection(axle).normalized;
     /// <summary>숫돌 회전축 위의 점(월드).</summary>
@@ -111,8 +122,15 @@ public class GrindingStation : MonoBehaviour
     void Awake()
     {
         _spin = NewSpin(true);
+        _flip = new BladeFlip(leftHand, tongs, rollSeconds, looseSeconds);
         _wheelRest = wheel.localRotation;
         _crankRest = crank.localRotation;
+        AlignHandle();
+    }
+
+    /// <summary>크랭크 손잡이 방향을 연마대가 지금 놓인 방향에 맞춘다(시작할 때, 연마대를 옮긴 뒤).</summary>
+    public void AlignHandle()
+    {
         // 손잡이 축 = 숫돌 쪽(안쪽), 위 = 하늘: 오른손이 엄지를 안쪽에 두고 손등을 위로 쥐면 손목은 늘 플레이어 쪽(손잡이 너머로 뒤집히지 않음).
         // 손잡이는 크랭크와 같이 돌지 않고 이 회전을 유지하므로 한 바퀴 내내 손 자세가 같다.
         var axleWorld = crank.parent.TransformDirection(axle).normalized;
@@ -162,32 +180,42 @@ public class GrindingStation : MonoBehaviour
         MeasureWheel();
         if (logCrank) { _logUntil = Time.time + 3f; Debug.Log($"[크랭크] 진입: 남은 속도 {_spin.Speed:F3}회전/초"); }
         _u = Mathf.InverseLerp(_root, _tip, Vector3.Dot(contact.position - ore.transform.position, contact.forward));
-        _face = _faceTarget = DownFace == 1 ? 180f : 0f;
+        _flip.Reset(DownFace == 1 ? 180f : 0f);
         _gap = hoverGap;
         Halt();
         rightHand.KeepBackUp = leftHand.KeepBackUp = true;
         var eye = view.transform;
         var body = Quaternion.Inverse(Quaternion.Euler(0f, eye.eulerAngles.y, 0f));
-        StartCoroutine(rightHand.Grab(crankHandle, handleRadius, new Pose(body * (crankHandle.position - eye.position), body * crankHandle.rotation)));
+        StartCoroutine(rightHand.Grab(crankGrip, handleRadius, new Pose(body * (crankGrip.position - eye.position), body * crankGrip.rotation)));
     }
 
     void End()
     {
         Halt();
-        rightHand.KeepBackUp = leftHand.KeepBackUp = false;
+        _flip.Reset(_flip.Face);
+        rightHand.KeepBackUp = false;
         StartCoroutine(rightHand.Release());
+        StartCoroutine(SettleLeft());
+    }
+
+    /// <summary>뒤집힌 채로 마쳐도 왼손이 따라 구르지 않게, 집게가 드는 자세로 돌아온 뒤에 손등 맞춤을 푼다.</summary>
+    IEnumerator SettleLeft()
+    {
+        yield return null;
+        while (!tongs.Settled) yield return null;
+        if (!_active) leftHand.KeepBackUp = false;
     }
 
     void Work(float dt)
     {
         float length = Mathf.Max(0.05f, _tip - _root);
         bool done = forging.Step == ForgeStep.Ground;   // 연마 완료 뒤엔 대지 않음
-        bool rolling = !Mathf.Approximately(_face, _faceTarget);
-        if (_roll != 0 && !rolling && !_touching && !done) _faceTarget += 180f * _roll;   // 닿아 있는 동안은 뒤집지 않음
+        if (_roll != 0 && !_flip.Running && !_touching && !done) StartCoroutine(_flip.Run());   // 닿아 있거나 이미 뒤집는 중이면 무시
         _roll = 0;
-        _face = Mathf.MoveTowards(_face, _faceTarget, 180f / rollSeconds * dt);
-        rolling = !Mathf.Approximately(_face, _faceTarget);
-        if (!done) _u = Mathf.Clamp(_u - _slide * slideSpeed / length * dt, -0.15f, 1.15f);   // 칼날이 오른쪽(칼끝 쪽)으로 가면 닿는 곳은 밑동 쪽
+        bool rolling = _flip.Running;
+        var rolled = Quaternion.AngleAxis(_flip.Face, Vector3.forward);
+        _flip.Tick(dt);
+        if (!done && !rolling) _u = Mathf.Clamp(_u - _slide * slideSpeed / length * dt, -0.15f, 1.15f);   // 칼날이 오른쪽(칼끝 쪽)으로 가면 닿는 곳은 밑동 쪽
         float overlap = GrindBand.Contact(_u, _width, length, out float from, out float to);
         bool lower = _press && !rolling && !done && overlap > 0f;
         _gap = Mathf.MoveTowards(_gap, lower ? 0f : hoverGap, lowerSpeed * dt);
@@ -204,12 +232,14 @@ public class GrindingStation : MonoBehaviour
             }
         }
 
-        var rot = Quaternion.LookRotation(contact.forward, Vector3.up) * Quaternion.AngleAxis(_face, Vector3.forward);
-        var center = new Vector3(0f, _midY, _root + _u * length);
-        var target = contact.position + Vector3.up * (_half + _gap) - rot * center;
         float k = 1f - Mathf.Exp(-follow * dt);
         var t = ore.transform;
-        t.SetPositionAndRotation(Vector3.Lerp(t.position, target, k), Quaternion.Slerp(t.rotation, rot, k));
+        // 길이 방향은 부드럽게 따라가고, 뒤집는 각도는 집게와 어긋나지 않게 그대로 적용
+        var level = Quaternion.Slerp(t.rotation * Quaternion.Inverse(rolled), Quaternion.LookRotation(contact.forward, Vector3.up), k);
+        var rot = level * Quaternion.AngleAxis(_flip.Face, Vector3.forward);
+        var center = new Vector3(0f, _midY, _root + _u * length);
+        var target = contact.position + Vector3.up * (_half + _gap) - rot * center;
+        t.SetPositionAndRotation(Vector3.Lerp(t.position, target, k), rot);
     }
 
     /// <summary>칼날(지금 보이는 형태)의 밑동·칼끝 z, 두께 가운데 y와 반두께(칼날 로컬).</summary>

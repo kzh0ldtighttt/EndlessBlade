@@ -80,6 +80,13 @@ public class GloveFingers : MonoBehaviour
 
     public void Open() => _readyTarget = _graspTarget = 0f;
 
+    /// <summary>쥔 손가락만 연다(엄지는 벌린 준비 자세 그대로).</summary>
+    public void Loosen() => _graspTarget = 0f;
+
+    /// <summary>손가락이 움직이는 빠르기 배율(1 = closeSeconds).</summary>
+    public float Haste { get; set; } = 1f;
+    public float CloseSeconds => closeSeconds;
+
     /// <summary>쥐기 전: 손가락을 모으고 살짝 굽히며 엄지를 벌린다.</summary>
     public void Ready() => _readyTarget = 1f;
 
@@ -112,7 +119,7 @@ public class GloveFingers : MonoBehaviour
     void Update()
     {
         if (!Moving) return;
-        float step = Time.deltaTime / closeSeconds;
+        float step = Time.deltaTime * Haste / closeSeconds;
         _ready = Mathf.MoveTowards(_ready, _readyTarget, step);
         _grasp = Mathf.MoveTowards(_grasp, _graspTarget, step);
         Apply();

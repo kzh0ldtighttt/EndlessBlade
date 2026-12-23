@@ -32,6 +32,8 @@ public class AssemblyBench : MonoBehaviour
     [Tooltip("붙이거나 바꿔 끼운 순간의 이펙트·효과음(조립 씬과 같은 것). 비우면 없음")]
     [SerializeField] AttachFx attachFx;
     [SerializeField] AttachSound attachSound;
+    [Tooltip("파츠를 집어 소켓까지 옮기는 손")]
+    [SerializeField] PartHand partHand;
 
     OreView _ore;
     SwordAssembly _fit;
@@ -108,20 +110,32 @@ public class AssemblyBench : MonoBehaviour
         _ghostFade.Visible = near;
     }
 
-    /// <summary>누름: 트레이 파츠면 고르기(다시 누르면 해제), 고른 파츠가 맞는 소켓 근처면 부착, 그 밖은 해제.</summary>
+    /// <summary>누름: 트레이 파츠면 고르기(다시 누르면 해제), 고른 파츠가 맞는 소켓 근처면 손으로 옮겨 부착, 그 밖은 해제.</summary>
     public void Click(Ray ray)
     {
         if (!Active || Busy) return;
         int picked = PickAt(ray);
         if (picked >= 0) { Select(picked == _selected ? -1 : picked); return; }
-        if (_selected >= 0 && Find(ray, out var hit))
+        if (_selected >= 0 && Find(ray, out var hit)) StartCoroutine(AttachRun(hit, ray.origin));
+        else Select(-1);
+    }
+
+    /// <summary>손이 트레이 파츠를 소켓까지 옮겨 닿는 순간 붙인다. 손을 거둘 때까지 Busy라 중복 부착·뒤집기·종료를 받지 않는다.</summary>
+    IEnumerator AttachRun(SocketHit hit, Vector3 eye)
+    {
+        Busy = true;
+        if (_ghostFade) _ghostFade.Visible = false;
+        var pick = picks[_selected];
+        var part = pick.part;
+        var size = _fit.PlugScale(part);
+        yield return partHand.Place(pick.touch, AttachMath.Place(hit.pose, part.plug, size), size, () =>
         {
-            var part = picks[_selected].part;
             _fit.Attach(part, hit);
-            if (attachFx) attachFx.Play(part, hit.pose, ray.origin);
+            if (attachFx) attachFx.Play(part, hit.pose, eye);
             if (attachSound) attachSound.Play(part);
-        }
+        });
         Select(-1);
+        Busy = false;
     }
 
     /// <summary>칼날을 길이 축으로 180도 뒤집는다(가드 반대 면의 보석 소켓을 위로).</summary>

@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>조준점과 상호작용 안내. 배치·글꼴은 프리팹이 정하고, 바뀐 때만 글자를 갱신한다.
-/// 글자는 누를 수 있는 키와 동작만이고, 상태(진행 수치·비용·도안)는 아이콘으로 표시한다. 합의된 문구(작업대 사용, 도안 바꾸기, 광석·칼날·도구 집기, 진열대·보관대에 놓기, 조수 상호 작용, 작업 마치기, 감상 종료, 숫돌 폭 편집)만 띄우고 나머지 상황은 비워 둔다.</summary>
+/// 글자는 누를 수 있는 키와 동작만이고, 상태(진행 수치·비용·도안)는 아이콘으로 표시한다. 합의된 문구(작업대 사용, 도안 바꾸기, 광석·칼날·도구 집기, 진열대·보관대에 놓기, 조수 상호 작용, 작업 마치기, 감상 종료, 숫돌 폭 편집, 배치)만 띄우고 나머지 상황은 비워 둔다.</summary>
 public class InteractionHud : MonoBehaviour
 {
     [SerializeField] GameObject crosshair;
@@ -29,17 +29,23 @@ public class InteractionHud : MonoBehaviour
     [Tooltip("감상 중 종료 안내 위 줄")]
     [SerializeField] string lampText = "[W/S] 조명 조절";
     [Tooltip("자유 이동 중 숫돌을 조준해 폭 편집에 들어갈 수 있을 때 조준 안내 아래 줄")]
-    [SerializeField] string widthAimText = "[Q] 숫돌 폭 편집";
+    [SerializeField] string widthAimText = "[R] 숫돌 폭 편집";
+    [Tooltip("자유 이동 중 옮길 수 있는 설비를 조준했을 때 조준 안내 아래 줄")]
+    [SerializeField] string placeAimText = "[Q] 배치";
+    [Tooltip("배치 중(우측 하단)")]
+    [SerializeField] string placingText = "[휠] 회전 / [E] 확정 / [Q] 취소";
     [Tooltip("숫돌 폭 편집 중(진입이 끝난 뒤, 우측 하단)")]
     [SerializeField] string widthEditText = "[휠 위] 폭 늘리기 / [휠 아래] 폭 줄이기\n[E] 확정";
     [Tooltip("숫돌 폭 편집 중 넓힐 때 편집 안내 위(확장 비용)")]
     [SerializeField] IconLabel widthCost;
     [Tooltip("양피지 조준 중 왼쪽 위 도안 아이콘")]
     [SerializeField] RawImage design;
+    [Tooltip("도안 아이콘에서 칼날 그림의 길이(기준 해상도 단위). 여백이 다른 그림도 이 길이로 맞추고 높이는 비율대로")]
+    [SerializeField, Min(1f)] float designLength = 180f;
 
     AimAction _action;
     WorkStation _station;
-    bool _widthAim;
+    bool _widthAim, _placeAim;
     GameObject _state;   // 조준 안내와 함께 켜 둔 상태 칸(창구 확인표·가격)
 
     void Awake()
@@ -50,22 +56,33 @@ public class InteractionHud : MonoBehaviour
         design.gameObject.SetActive(false);
     }
 
-    /// <summary>자유 이동: 조준점과 E가 할 일 하나. widthEdit = 숫돌을 조준해 Q로 폭 편집에 들어갈 수 있음(아래 줄).</summary>
-    public void ShowAim(AimAction action, WorkStation station, bool widthEdit = false)
+    /// <summary>자유 이동: 조준점과 E가 할 일 하나. widthEdit = 숫돌을 조준해 R로 폭 편집에 들어갈 수 있음, place = 조준한 설비를 Q로 옮길 수 있음(아래 줄).</summary>
+    public void ShowAim(AimAction action, WorkStation station, bool widthEdit = false, bool place = false)
     {
         crosshair.SetActive(true);
         Corner("");
         ShowState(null);
-        if (action == _action && station == _station && widthEdit == _widthAim) return;
+        if (action == _action && station == _station && widthEdit == _widthAim && place == _placeAim) return;
         _action = action;
         _station = station;
         _widthAim = widthEdit;
+        _placeAim = place;
         string text = action == AimAction.Use ? (lectern && station == lectern ? designText : string.Format(useFormat, station.DisplayName))
                     : action == AimAction.PickTongs ? pickToolsText
                     : action == AimAction.PutDown ? (storage && station == storage ? storeText : putDownText)
                     : action == AimAction.Interact ? interactText
                     : action == AimAction.None ? "" : pickText;
-        prompt.text = !widthEdit ? text : text.Length == 0 ? widthAimText : text + "\n" + widthAimText;
+        if (widthEdit) text = Below(text, widthAimText);
+        prompt.text = place ? Below(text, placeAimText) : text;
+    }
+
+    static string Below(string text, string line) => text.Length == 0 ? line : text + "\n" + line;
+
+    /// <summary>설비 배치 중: 조준점은 켜 두고 회전·확정·취소 안내만.</summary>
+    public void ShowPlacing()
+    {
+        ClearAim(true);
+        Corner(placingText);
     }
 
     /// <summary>자유 이동: 조준점과 이미 만든 안내 한 줄(수주·납품 창구). 빈 문자열이면 안내 없음. state = 함께 켜 둘 상태 칸.</summary>
@@ -76,7 +93,7 @@ public class InteractionHud : MonoBehaviour
         ShowState(state);
         _action = (AimAction)(-1);   // 다음 ShowAim이 안내를 다시 쓰게
         _station = null;
-        _widthAim = false;
+        _widthAim = _placeAim = false;
         prompt.text = text;
     }
 
@@ -105,6 +122,15 @@ public class InteractionHud : MonoBehaviour
         if (design.texture == icon) return;
         design.texture = icon;
         design.gameObject.SetActive(icon);
+        if (icon is Texture2D t) FitDesign(t);
+    }
+
+    /// <summary>여백을 뺀 칼날 그림만 designLength 길이로 보인다(왼쪽 위 고정, 원본 비율).</summary>
+    void FitDesign(Texture2D icon)
+    {
+        var area = SilhouetteRect.Of(icon.GetPixels32(), icon.width, icon.height);
+        design.uvRect = area;
+        design.rectTransform.sizeDelta = new Vector2(designLength, designLength * (area.height * icon.height) / (area.width * icon.width));
     }
 
     /// <summary>조준점을 화면 점(픽셀, 화면 안으로 자름)에 둔다. null = 화면 중앙.</summary>
@@ -167,7 +193,7 @@ public class InteractionHud : MonoBehaviour
         crosshair.SetActive(aiming);
         _action = AimAction.None;
         _station = null;
-        _widthAim = false;
+        _widthAim = _placeAim = false;
         prompt.text = "";
         ShowState(null);
         ShowDesign(null);

@@ -84,6 +84,11 @@ public class HammerRig : MonoBehaviour
 
     public Vector3 RestPosition => _rest.position;
 
+    /// <summary>진열대를 옮김: 돌아갈 원래 자리도 함께.</summary>
+    public void MoveRest(RigidMove move) => _rest = move.Of(_rest);
+    /// <summary>기대어 둔 작업대를 옮김.</summary>
+    public void MovePark(RigidMove move) => _park = move.Of(_park);
+
     /// <summary>작업대 원래 자리와 별개인 임시 자리(pose = 망치 루트)에 기대어 둔다. 다시 들 때는 Carry.</summary>
     public IEnumerator Park(Pose pose)
     {

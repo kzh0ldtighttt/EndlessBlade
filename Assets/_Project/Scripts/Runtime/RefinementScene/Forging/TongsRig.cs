@@ -52,6 +52,7 @@ public class TongsRig : MonoBehaviour
     Mode _mode;
     OreView _ore;
     Quaternion _grasp, _graspFrom;   // 집게 기준 재료 각도(문 동안 고정), Carry 시작 때의 값
+    Quaternion _turnFrom;            // 뒤집기 시작 때의 _grasp
     Quaternion _heading;             // 몸 방향 기준 집게 각도
     Vector3 _bite, _biteFrom;        // 무는 점(재료 로컬)
     float _thickness;                // 무는 점의 두께
@@ -124,6 +125,24 @@ public class TongsRig : MonoBehaviour
         _mode = Mode.Follow;
         _blend = 1f;
     }
+
+    /// <summary>자세를 옮기는 중이 아님.</summary>
+    public bool Settled => _blend >= 1f;
+
+    /// <summary>문 재료(Keep 중)가 길이 축으로 반 바퀴 도는 동안 집게도 제 길이 축으로 함께 돌게 한다: BeginTurn 뒤 매 프레임 Turn(0~1).
+    /// 재료에 그대로 매달려 돌면 집게가 기운 만큼 손잡이가 반대쪽으로 넘어가므로, 무는 각도를 맞은편으로 옮겨 손잡이 자리를 지킨다.</summary>
+    public void BeginTurn() => _turnFrom = _grasp;
+
+    public void Turn(float s)
+    {
+        var half = Quaternion.AngleAxis(180f, Vector3.forward);
+        _grasp = Quaternion.Slerp(_turnFrom, Quaternion.Inverse(half) * _turnFrom * half, s);
+    }
+
+    /// <summary>진열대를 옮김: 돌아갈 원래 자리도 함께.</summary>
+    public void MoveRest(RigidMove move) => _rest = move.Of(_rest);
+    /// <summary>세워 둔 작업대를 옮김.</summary>
+    public void MovePark(RigidMove move) => _park = move.Of(_park);
 
     IEnumerator Attach(OreView ore, bool press)
     {

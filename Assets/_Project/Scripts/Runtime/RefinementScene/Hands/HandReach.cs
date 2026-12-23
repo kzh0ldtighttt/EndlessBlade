@@ -49,6 +49,8 @@ public class HandReach : MonoBehaviour
     [SerializeField, Min(0.01f)] float joltDecay = 0.03f;
     [Tooltip("뻗을 때 위로 볼록한 높이(m)")]
     [SerializeField, Min(0f)] float reachArc = 0.06f;
+    [Tooltip("쥔 도구를 잠깐 놓을 때(Loosen) 손등 쪽으로 물러나는 거리(m)")]
+    [SerializeField, Min(0f)] float looseLift = 0.03f;
 
     Mode _mode;
     Transform _anchor;   // 지금 쥔 손잡이(도구 또는 재료)
@@ -63,6 +65,8 @@ public class HandReach : MonoBehaviour
     float _blend = 1f, _bend, _bendFrom;   // 손목 꺾임 정도(0 = 편 손목)
     float _jolt = -1f;   // 일반 타격 떨림 경과(초, 음수 = 없음)
     float _backUp;   // 손등 하늘 맞춤 정도(0~1)
+    Pose _loosePose;   // 잠깐 놓은 손이 머무는 자세(월드)
+    float _loose, _looseTo, _looseSeconds = 0.1f;   // 0 = 쥠, 1 = 놓고 물러남
 
     /// <summary>쥔 채 손등을 하늘 쪽으로 유지: 손잡이 축을 중심으로만 돌려 맞춰, 도구가 굴러도 손은 구르지 않는다(연마 중 집게·크랭크).</summary>
     public bool KeepBackUp { get; set; }
@@ -89,6 +93,8 @@ public class HandReach : MonoBehaviour
 
     /// <summary>도구가 작업대에 놓였을 때 손이 쥐는 점(월드).</summary>
     public Vector3 RestPoint { get; private set; }
+    /// <summary>진열대를 옮김: 놓인 도구를 쥐는 점도 함께.</summary>
+    public void MoveRest(RigidMove move) => RestPoint = move.Point(RestPoint);
     /// <summary>도구가 지금 놓인 자리에서 손이 쥐는 점(월드, 임시로 세워 둔 도구용).</summary>
     public Vector3 ToolPoint => anchor.position + anchor.rotation * handleAxis.normalized * slide;
 
@@ -140,6 +146,35 @@ public class HandReach : MonoBehaviour
         yield return Blend(Mode.Held);
         if (_approach) _toolGrip = Quaternion.Inverse(_anchor.rotation) * transform.rotation;
         _approach = false;
+        CloseFingers();
+        while (fingers.Moving) yield return null;
+    }
+
+    /// <summary>쥔 도구를 잠깐 놓는다: 손목 방향은 그대로 두고 손가락을 열며 손등 쪽으로 살짝 물러난다. Regrip까지 도구가 움직여도 손은 제자리.</summary>
+    public IEnumerator Loosen(float seconds)
+    {
+        _loosePose = new Pose(transform.position + transform.rotation * fingers.BackLocal * looseLift, transform.rotation);
+        _looseSeconds = seconds;
+        _looseTo = 1f;
+        fingers.Haste = fingers.CloseSeconds / seconds;
+        fingers.Loosen();
+        while (_loose < 1f) yield return null;
+    }
+
+    /// <summary>놓았던 도구를 지금 자리에서 다시 쥔다.</summary>
+    public IEnumerator Regrip(float seconds)
+    {
+        _looseSeconds = seconds;
+        _looseTo = 0f;
+        while (_loose > 0f) yield return null;
+        CloseFingers();
+        while (fingers.Moving) yield return null;
+        fingers.Haste = 1f;
+    }
+
+    /// <summary>지금 손 자세에서 손가락을 손잡이 굵기에 맞춰 오므린다.</summary>
+    void CloseFingers()
+    {
         var gripAxis = _holdingOre ? transform.rotation * fingers.ThumbLocal : _anchor.rotation * _axis;
         if (_jaw)
         {
@@ -147,7 +182,6 @@ public class HandReach : MonoBehaviour
             fingers.Grip(GripPoint() - side * (_jaw.ClosedHandleGap * 0.5f), gripAxis, _radius, side, _jaw.HandleGap);
         }
         else fingers.Grip(_anchor.position, gripAxis, _radius);
-        while (fingers.Moving) yield return null;
     }
 
     /// <summary>망치를 들고 있을 때 이 손(장갑 루트)이 있을 자세(월드, 지금 시선 기준). 망치를 쥐지 않아도 같은 값을 계산한다(집게만 든 왼손의 반전 기준).</summary>
@@ -210,6 +244,12 @@ public class HandReach : MonoBehaviour
             var position = Vector3.Lerp(_from.position, to.position, s);
             if (!_holdingOre) position += Vector3.up * (reachArc * 4f * s * (1f - s));
             to = new Pose(position, Quaternion.Slerp(_from.rotation, to.rotation, s));
+        }
+        if (_loose != _looseTo) _loose = Mathf.MoveTowards(_loose, _looseTo, Time.deltaTime / _looseSeconds);
+        if (_loose > 0f)
+        {
+            float s = Mathf.SmoothStep(0f, 1f, _loose);
+            to = new Pose(Vector3.Lerp(to.position, _loosePose.position, s), Quaternion.Slerp(to.rotation, _loosePose.rotation, s));
         }
         if (_jolt >= 0f) to.position += Vector3.up * JoltOffset();
         transform.SetPositionAndRotation(to.position, to.rotation);

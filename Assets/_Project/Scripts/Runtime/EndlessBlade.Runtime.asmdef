@@ -3,6 +3,7 @@
   "rootNamespace": "",
   "references": [
     "Unity.InputSystem",
+    "Unity.AI.Navigation",
     "UnityEngine.UI",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime"

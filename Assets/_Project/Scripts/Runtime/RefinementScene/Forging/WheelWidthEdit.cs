@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-/// <summary>PC 숫돌 폭 편집(씬 연결): 자유 이동 중 숫돌을 조준하고 Q를 누르면 연마 진입과 같은 자리(GrindStand)·시선·화각·이동 연출로 들어간다(옮겨 서다 막히면 진입 취소 그대로).
+/// <summary>PC 숫돌 폭 편집(씬 연결): 자유 이동 중 숫돌을 조준하고 R을 누르면 연마 진입과 같은 자리(GrindStand)·시선·화각·이동 연출로 들어간다(옮겨 서다 막히면 진입 취소 그대로).
 /// 들어가도 작업 모드·연마·감상은 시작하지 않고 손과 도구도 그대로다. 휠 한 칸마다 step씩 반투명 미리보기(돌 원판 모양 관, 축봉·허브 자리 비움)만 바꾸고 홈은 지금 모습 그대로 두며
 /// 눈금 소리를 내고(최소 = 처음 씬 숫돌 폭, 최대 = maxWidth), E를 누르면 미리보기 폭으로 실제 숫돌 메시와 홈(GrindSlot)을 함께 바꾸고 '쿵' 소리와
 /// 숫돌·홈 접점(상판 높이의 숫돌 양옆 선) 전체에서 돌먼지를 한 번 낸 뒤 나간다(폭이 그대로면 연출 없이 나감).
@@ -114,7 +114,7 @@ public class WheelWidthEdit : MonoBehaviour
         if (_applied) Destroy(_applied);
     }
 
-    /// <summary>화면 중앙이 숫돌을 가리킴(Q를 누른 때만 부름).</summary>
+    /// <summary>화면 중앙이 숫돌을 가리킴(조준 안내 표시와 R 진입 조건).</summary>
     public bool Aimed() => _wheelRenderer.bounds.IntersectRay(new Ray(view.transform.position, view.transform.forward), out float d) && d <= reach;
 
     /// <summary>편집에 들어간다. 이미 편집·작업 중이거나 동작 중, 연마대 앞에 설 수 없거나 조수가 막으면 false.</summary>
@@ -126,7 +126,7 @@ public class WheelWidthEdit : MonoBehaviour
         return true;
     }
 
-    /// <summary>지금 편집에 들어갈 수 있음(편집·작업·동작 중이 아니고 연마대 앞에 설 수 있음). Q 안내 표시 조건.</summary>
+    /// <summary>지금 편집에 들어갈 수 있음(편집·작업·동작 중이 아니고 연마대 앞에 설 수 있음). R 안내 표시 조건.</summary>
     public bool CanBegin() => CanBegin(out _);
 
     bool CanBegin(out Pose spot)

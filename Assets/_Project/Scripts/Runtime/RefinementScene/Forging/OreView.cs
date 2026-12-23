@@ -66,6 +66,8 @@ public class OreView : MonoBehaviour
     public bool IsFinished { get; private set; }
     /// <summary>작업대 위 처음 자리(월드).</summary>
     public Pose Home { get; private set; }
+    /// <summary>진열대를 옮김: 원래 자리도 함께.</summary>
+    public void MoveHome(RigidMove move) => Home = move.Of(Home);
     /// <summary>이 광석의 연마 광택 지도·타격 진동(같은 오브젝트).</summary>
     public GrindGloss Gloss { get; private set; }
     public OreShake Shake { get; private set; }

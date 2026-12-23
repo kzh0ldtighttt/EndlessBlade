@@ -197,6 +197,7 @@ public class DesktopControls : MonoBehaviour
         // 창 전환·브라우저 Esc 등으로 잠금만 풀린 경우(Esc가 게임에 오지 않을 수 있음) 일시 정지로 본다
         if (_locked && _wasLocked && Cursor.lockState != CursorLockMode.Locked && !GamePause.BlocksInput) GamePause.Request();
         _wasLocked = Cursor.lockState == CursorLockMode.Locked;
+        if (!GamePause.IsPaused) Cursor.visible = trade && trade.BoardOpen;   // 일시 정지 중에는 GamePause가 정함
         bool locked = !GamePause.IsPaused && (!work.Working || work.Assembling) && !(trade && trade.BoardOpen);
         if (locked == _locked) return false;
         _locked = locked;

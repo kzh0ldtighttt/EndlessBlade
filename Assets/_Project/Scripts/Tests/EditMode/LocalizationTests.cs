@@ -1,7 +1,9 @@
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class LocalizationTests
 {
@@ -38,6 +40,69 @@ public class LocalizationTests
         var used = string.Concat(table.Keys.Select(k => { table.TryGet(k, language, out var t); return t; }))
                    + SettingOptions.Label(Setting.Language, language) + "0123456789%+=/*↑.";
         Assert.IsEmpty(new string(used.Distinct().Where(c => c != '\n' && !font.HasCharacter(c)).ToArray()));
+    }
+
+    /// <summary>화면 글자가 칸보다 넓거나(줄이 바뀌거나 삐져나옴) 높지 않은지 네 언어로 잰다. 글자가 줄어드는 칸(Best Fit)도 원래 크기로 들어가야 통과.</summary>
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public void ScreenTexts_FitTheirBoxes(int language)
+    {
+        var table = Table();
+        System.Func<string, string> get = key => { Assert.IsTrue(table.TryGet(key, language, out var t), key); return t; };
+        var font = Resources.Load<Font>("Localization/" + table.Codes[language]);
+        var bad = new System.Text.StringBuilder();
+
+        foreach (var prefab in new[] { "PauseOverlay", "InteractionHud" })
+            foreach (var label in Load(prefab).GetComponentsInChildren<LocalizedText>(true))
+            {
+                var key = new SerializedObject(label).FindProperty("key").stringValue;
+                if (key.Length > 0) Measure(label.GetComponent<Text>(), get(key), font, bad);
+            }
+
+        var panel = Load("PauseOverlay").GetComponentInChildren<SettingsPanel>(true);
+        var rows = new SerializedObject(panel).FindProperty("rows");
+        for (int r = 0; r < rows.arraySize; r++)
+        {
+            var row = rows.GetArrayElementAtIndex(r);
+            var setting = (Setting)row.FindPropertyRelative("setting").intValue;
+            for (int i = 0; i < SettingOptions.Count(setting); i++)
+            {
+                var value = SettingOptions.Label(setting, i);
+                Measure((Text)row.FindPropertyRelative("value").objectReferenceValue, setting == Setting.Dither ? get(value) : value, font, bad);
+            }
+        }
+        foreach (var toggle in panel.GetComponentsInChildren<Toggle>(true)) { var t = toggle.GetComponentInChildren<Text>(true); Measure(t, t.text, t.font, bad); }
+
+        var hud = new SerializedObject(Load("InteractionHud").GetComponentInChildren<InteractionHud>(true));
+        var prompt = (Text)hud.FindProperty("prompt").objectReferenceValue;
+        var corner = (Text)hud.FindProperty("cornerPrompt").objectReferenceValue;
+        var names = table.Keys.Where(k => k.StartsWith("station.") || k.StartsWith("ore.")).Select(get).ToArray();
+        foreach (var key in table.Keys.Where(k => k.StartsWith("prompt.")))
+            foreach (var text in names.Select(n => string.Format(get(key), "E", n)).Distinct()) Measure(prompt, text, font, bad);
+        Measure(corner, string.Format(get("corner.leave"), "E"), font, bad);
+        Measure(corner, string.Format(get("corner.inspect"), "W/S", get("key.wheelClick")), font, bad);
+        Measure(corner, string.Format(get("corner.placing"), get("key.wheel"), "E", "Q"), font, bad);
+        Measure(corner, string.Format(get("corner.widthEdit"), get("key.wheelUp"), get("key.wheelDown"), "E"), font, bad);
+        Assert.IsEmpty(bad.ToString());
+    }
+
+    static GameObject Load(string prefab) => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/UI/" + prefab + ".prefab");
+
+    static void Measure(Text box, string text, Font font, System.Text.StringBuilder bad)
+    {
+        var settings = box.GetGenerationSettings(Vector2.zero);
+        settings.font = font ? font : box.font;
+        settings.fontSize = box.fontSize;
+        settings.resizeTextForBestFit = false;
+        settings.scaleFactor = 1f;
+        settings.horizontalOverflow = HorizontalWrapMode.Overflow;
+        settings.verticalOverflow = VerticalWrapMode.Overflow;
+        var size = new Vector2(new TextGenerator().GetPreferredWidth(text, settings), new TextGenerator().GetPreferredHeight(text, settings));
+        var room = box.rectTransform.rect.size;
+        if (room.x <= 0f) room.x += 1080f;   // 화면 폭에 맞춘 칸(프리팹에는 캔버스 폭이 없음): 기준 해상도 폭
+        if (size.x > room.x || size.y > room.y) bad.AppendLine(box.transform.parent.name + "/" + box.name + " \"" + text.Replace("\n", " | ") + "\" " + size + " > " + room);
     }
 
     [Test]

@@ -19790,7 +19790,7 @@ MonoBehaviour:
   barrel: {fileID: 1509227711}
   placeSeconds: 0.5
   anvilClearance: 0.17
-  hammerAside: {x: 0, y: 0.05, z: 0.45}
+  hammerAside: {x: 0, y: 0.05, z: 0.36}
 --- !u!114 &938783885
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -22464,6 +22464,10 @@ MonoBehaviour:
   thumbRadius: 0.021
   spreadClose: 0.8
   preCurl: 0.2
+  idleCurl: {x: 0.24, y: 0.42}
+  idleThumb: {x: 28, y: -14}
+  idleThumbCurl: 0.25
+  relaxSeconds: 0.4
   closeSeconds: 0.3
   thumbDelay: 0.2
   pinchOffset: {x: 0.075, y: 0.03}
@@ -36777,6 +36781,10 @@ MonoBehaviour:
   thumbRadius: 0.017
   spreadClose: 0.8
   preCurl: 0.2
+  idleCurl: {x: 0.24, y: 0.42}
+  idleThumb: {x: 28, y: -14}
+  idleThumbCurl: 0.25
+  relaxSeconds: 0.4
   closeSeconds: 0.3
   thumbDelay: 0.2
   pinchOffset: {x: 0.075, y: 0.03}
@@ -37151,34 +37159,6 @@ PrefabInstance:
     - target: {fileID: 7711683634092383354, guid: 1ecb3344c15e79a409244d600d07031d, type: 3}
       propertyPath: m_Name
       value: PauseOverlay
-      objectReference: {fileID: 0}
-    - target: {fileID: 0}
-      propertyPath: m_AnchorMax.y
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 0}
-      propertyPath: m_AnchorMin.y
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 0}
-      propertyPath: m_SizeDelta.y
-      value: 64
-      objectReference: {fileID: 0}
-    - target: {fileID: 0}
-      propertyPath: m_AnchoredPosition.y
-      value: 190
-      objectReference: {fileID: 0}
-    - target: {fileID: 0}
-      propertyPath: m_FontData.m_MaxSize
-      value: 70
-      objectReference: {fileID: 0}
-    - target: {fileID: 0}
-      propertyPath: m_FontData.m_MinSize
-      value: 20
-      objectReference: {fileID: 0}
-    - target: {fileID: 0}
-      propertyPath: m_FontData.m_FontSize
-      value: 70
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

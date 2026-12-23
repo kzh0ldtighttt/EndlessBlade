@@ -10,7 +10,7 @@ public class AimSelector : MonoBehaviour
     [SerializeField] AssistantPinch assistant;
     [Tooltip("창구 호출 종(창구 판정 상자 안에 있어도 종을 먼저 고름)")]
     [SerializeField] ServiceBell[] bells;
-    [Tooltip("조준 광선 길이(m). 실제로 쓸 수 있는 거리는 ArmReach가 정함")]
+    [Tooltip("조준 광선 길이(m). 실제로 쓸 수 있는 거리는 ArmReach가 정함(도안서는 조준되면 바로 씀)")]
     [SerializeField, Min(0.1f)] float reach = 2f;
 
     readonly RaycastHit[] _hits = new RaycastHit[16];

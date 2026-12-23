@@ -26,7 +26,7 @@ public class ForgingMotions : MonoBehaviour
     [SerializeField, Min(0.02f)] float anvilClearance = 0.17f;
 
     [Tooltip("망치 대기 지점(모루에 놓은 소재 기준 m, +z = 칼끝 방향, +y = 위)")]
-    [SerializeField] Vector3 hammerAside = new Vector3(0f, 0.05f, 0.45f);
+    [SerializeField] Vector3 hammerAside = new Vector3(0f, 0.05f, 0.36f);
 
     OreView ore => ores.Current;
 

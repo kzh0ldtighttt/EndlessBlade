@@ -1,9 +1,9 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>한 손(장갑 루트). 빈손 = 카메라 기준 아래쪽 자세(편 손).
-/// Grab: 도구 손잡이 점(anchor = 기존 PH_HandL·PH_HandR)의 파지 자세로 편 손을 뻗고, 닿으면 손가락을 손잡이 굵기에 맞춰 오므린 뒤 도구를 따라간다.
-/// Release: 손가락을 펴고 빈손 자세로 돌아온다. 도구 리그(실행 순서 100)가 움직인 뒤 자세를 정한다.
+/// <summary>한 손(장갑 루트). 빈손 = 카메라 기준 아래쪽 자세(손가락을 가볍게 굽힘, GloveFingers.Relax).
+/// Grab: 도구 손잡이 점(anchor = 기존 PH_HandL·PH_HandR)의 파지 자세로 손을 뻗고, 닿으면 손가락을 손잡이 굵기에 맞춰 오므린 뒤 도구를 따라간다.
+/// Release: 손가락을 풀고 빈손 자세로 돌아온다. 도구 리그(실행 순서 100)가 움직인 뒤 자세를 정한다.
 /// 집게·망치는 쥐는 각도를 도구 기준으로 정해 두어 쥔 뒤 손이 손잡이 위에서 돌지 않고, 팔뚝(소매)만 팔꿈치 쪽으로 꺾인다.</summary>
 [DefaultExecutionOrder(200)]
 public class HandReach : MonoBehaviour
@@ -110,7 +110,7 @@ public class HandReach : MonoBehaviour
     public Vector3 WristToGrip(Quaternion rot) =>
         rot * Vector3.Scale(fingers.PalmLocal + fingers.FingerLocal * fingerShift, transform.lossyScale) - rot * fingers.BackLocal * (_radius + palmGap);
 
-    /// <summary>편 손으로 손잡이까지 뻗은 뒤 손가락을 오므려 쥔다. 이후 도구를 따라간다.</summary>
+    /// <summary>빈손으로 손잡이까지 뻗은 뒤 손가락을 오므려 쥔다. 이후 도구를 따라간다.</summary>
     public IEnumerator Grab() => Grab(anchor, handleAxis, handleRadius);
 
     /// <summary>손으로 재료의 grip 점(축 = 로컬 z, 반지름 radius)을 쥔다. held = 들고 다닐 쥔 점의 자세(몸 기준), 덩어리는 null(손이 OreRotation 그대로 감싸 쥠).</summary>
@@ -202,11 +202,12 @@ public class HandReach : MonoBehaviour
         _restGrip = Quaternion.Inverse(_anchor.rotation) * GripRotation(resting, Vector3.ProjectOnPlane(Vector3.up, resting));
     }
 
-    /// <summary>손가락을 펴서 놓고 빈손 자세로 돌아온다.</summary>
+    /// <summary>손가락을 풀어 놓고, 손목이 돌아오는 동안 빈손 자세로 바뀐다.</summary>
     public IEnumerator Release()
     {
-        fingers.Open();
+        fingers.Loosen();
         while (fingers.Moving) yield return null;
+        fingers.Relax();
         yield return Blend(Mode.Idle);
         _holdingOre = false;
         _pinch = null;

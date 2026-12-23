@@ -62,6 +62,14 @@ public class HandCarry : MonoBehaviour
         _ore = null;
     }
 
+    /// <summary>든 재료를 그 자리에 둔 채 손만 뗀다(집게가 이미 문 뒤 넘겨줄 때).</summary>
+    public IEnumerator LetGo()
+    {
+        _lifted = false;
+        _ore = null;
+        yield return hand.Release();
+    }
+
     void LateUpdate()
     {
         if (!_lifted) return;

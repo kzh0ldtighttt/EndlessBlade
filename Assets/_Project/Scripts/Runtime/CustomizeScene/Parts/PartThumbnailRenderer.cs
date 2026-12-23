@@ -50,14 +50,8 @@ public class PartThumbnailRenderer : MonoBehaviour
         if (rs.Length == 0) { Debug.LogWarning($"[PartThumbnailRenderer] {def.partId}: 렌더러 없음 — 빈 칸으로 표시", def); return null; }
         var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
 
-        var camGo = new GameObject("ThumbCam") { layer = layer };
-        camGo.transform.SetParent(rig.transform, false);
-        var cam = camGo.AddComponent<Camera>();
-        cam.enabled = false;
+        var cam = AddCamera(rig.transform, layer);
         cam.fieldOfView = fov;
-        cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0, 0, 0, 0);
-        cam.cullingMask = 1 << layer;
         float radius = Mathf.Max(b.extents.x, b.extents.y, b.extents.z) * padding;
         float dist = radius / Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
         cam.transform.position = b.center + Quaternion.Euler(elevation, 0, 0) * new Vector3(0, 0, -dist);
@@ -73,6 +67,19 @@ public class PartThumbnailRenderer : MonoBehaviour
         cam.Render();
         cam.targetTexture = null;
         return rt;
+    }
+
+    /// <summary>layer만 투명 배경으로 찍는 꺼진 카메라(Render()로 한 장씩). 완제품 미리보기(SwordPortrait)도 같이 쓴다.</summary>
+    public static Camera AddCamera(Transform rig, int layer)
+    {
+        var go = new GameObject("ThumbCam") { layer = layer };
+        go.transform.SetParent(rig, false);
+        var cam = go.AddComponent<Camera>();
+        cam.enabled = false;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0, 0, 0, 0);
+        cam.cullingMask = 1 << layer;
+        return cam;
     }
 
     static void AddSprite(Transform parent, Sprite s, Vector3 pos, Quaternion rot, float worldSize, int order, int layer)

@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>게시판 양피지 화면: 의뢰 세 장을 보이고, 한 장을 고른 뒤 수락 버튼을 누르면 Picked를 부른다. 고르기만 해서는 아무 일도 없다. 배치·그림은 프리팹이 정한다.</summary>
+/// <summary>게시판 양피지 화면(완제품 미리보기, 난이도는 봉랍 수로만): 의뢰 세 장을 보이고, 한 장을 고른 뒤 수락 버튼을 누르면 Picked를 부른다. 고르기만 해서는 아무 일도 없다. 배치·그림은 프리팹이 정한다.</summary>
 public class RepairBoardView : MonoBehaviour
 {
     [Serializable]
@@ -12,7 +12,7 @@ public class RepairBoardView : MonoBehaviour
         public GameObject frame;
         public RawImage design;
         public GameObject[] seals;
-        public Text grade, request, needs, pay;
+        public Text request, needs, pay;
     }
 
     [SerializeField] GameObject root;
@@ -21,6 +21,7 @@ public class RepairBoardView : MonoBehaviour
 
     RepairOffer[] _offers;
     int _picked = -1;
+    RenderTexture[] _portraits;
 
     public bool Open => root.activeSelf;
     /// <summary>수락 버튼을 누름(고른 의뢰 번호).</summary>
@@ -36,13 +37,20 @@ public class RepairBoardView : MonoBehaviour
     void OnEnable() => GameSettings.LanguageChanged += Write;
     void OnDisable() => GameSettings.LanguageChanged -= Write;
 
+    void OnDestroy()
+    {
+        if (_portraits != null) foreach (var p in _portraits) if (p) { p.Release(); Destroy(p); }
+    }
+
     public void Show(RepairOffer[] offers)
     {
         _offers = offers;
         root.SetActive(true);
+        _portraits ??= new RenderTexture[slips.Length];
         for (int i = 0; i < slips.Length; i++)
         {
-            TradeHud.SetDesign(slips[i].design, offers[i].blade);
+            if (!_portraits[i]) slips[i].design.texture = _portraits[i] = SwordPortrait.NewTarget(slips[i].design.rectTransform.rect.size);
+            SwordPortrait.Render(offers[i].sword, _portraits[i]);
             for (int s = 0; s < slips[i].seals.Length; s++) slips[i].seals[s].SetActive(s < offers[i].job.seals);
         }
         Write();
@@ -64,7 +72,6 @@ public class RepairBoardView : MonoBehaviour
         for (int i = 0; i < slips.Length; i++)
         {
             var job = _offers[i].job;
-            slips[i].grade.text = Loc.Get(job.gradeKey);
             slips[i].request.text = Loc.Get(job.requestKey);
             slips[i].needs.text = Needs(job);
             slips[i].pay.text = job.pay.ToString();

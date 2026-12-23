@@ -18,10 +18,24 @@ public class SwordLoadout
         return loadout;
     }
 
-    /// <summary>같은 소켓에 다시 조립한다: 칼날에 붙는 가드·손잡이 먼저, 그 위에 붙는 보석 나중.</summary>
+    /// <summary>host에서 def를 받는 소켓마다 하나씩 더한다(보석은 가드 앞뒤 모두).</summary>
+    public void Add(PartDefinition def, PartDefinition host)
+    {
+        var sockets = host.fit ? host.fit.SocketsOf(host) : host.sockets;
+        for (int i = 0; i < sockets.Length; i++)
+            if (sockets[i].accepts == def.slot) parts.Add(new Part { def = def, host = host.slot, socket = i });
+    }
+
+    /// <summary>칼날까지 새로 만들어 조립한다.</summary>
     public void BuildInto(SwordAssembly assembly)
     {
         assembly.AttachRoot(blade);
+        AttachParts(assembly);
+    }
+
+    /// <summary>칼날이 이미 있는 assembly의 같은 소켓에 파츠를 붙인다: 칼날에 붙는 가드·손잡이 먼저, 그 위에 붙는 보석 나중.</summary>
+    public void AttachParts(SwordAssembly assembly)
+    {
         for (int pass = 0; pass < 2; pass++)
             foreach (var p in parts)
                 if ((p.host == PartSlot.Blade) == (pass == 0) && assembly.TryGetSocketPose(p.host, p.socket, out var pose))

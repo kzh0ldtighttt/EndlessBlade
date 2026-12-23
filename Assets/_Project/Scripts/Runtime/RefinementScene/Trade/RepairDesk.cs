@@ -31,7 +31,7 @@ public class RepairDesk : MonoBehaviour
     public void OpenBoard()
     {
         if (Order != null || BoardOpen) return;
-        _offers ??= Array.ConvertAll(terms.jobs, j => { var blades = lectern.Blades; return new RepairOffer(j, blades[_rng.Next(blades.Length)]); });
+        _offers ??= Array.ConvertAll(terms.jobs, j => terms.Draw(j, lectern.Blades, _rng));
         view.Show(_offers);
     }
 
@@ -43,7 +43,7 @@ public class RepairDesk : MonoBehaviour
         Order = _offers[index];
         _offers = null;
         view.Close();
-        int slot = ores.Lend(Order.blade, Order.job.startGrind / 100f, new Pose(rest.position, rest.rotation));
+        int slot = ores.Lend(Order.sword, Order.job.startGrind / 100f, new Pose(rest.position, rest.rotation));
         forging.BeginRepair(slot, Order.job);
         bell.Ring(true);
         Accepted?.Invoke();

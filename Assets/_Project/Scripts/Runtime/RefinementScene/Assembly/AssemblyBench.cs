@@ -78,8 +78,7 @@ public class AssemblyBench : MonoBehaviour
     public void Begin(OreView ore)
     {
         _ore = ore;
-        _fit = FittingsOf(ore);
-        _fit.ScalePlug = true;   // 핸들처럼 플러그가 0이 아닌 파츠도 줄인 칼날 비율대로
+        _fit = ore.Fittings();
     }
 
     public void End()
@@ -87,24 +86,6 @@ public class AssemblyBench : MonoBehaviour
         Select(-1);
         _ore = null;
         _fit = null;
-    }
-
-    /// <summary>칼날(광석)에 붙은 파츠 묶음. 처음이면 완성 칼날 메시를 루트로 삼아 만든다(조립 씬의 칼날과 같은 비율이 되게 크기를 맞춤).</summary>
-    static SwordAssembly FittingsOf(OreView ore)
-    {
-        var fit = ore.GetComponentInChildren<SwordAssembly>(true);
-        if (fit) return fit;
-        var blade = ore.FinishedBlade;
-        var def = ore.FinishedPart;
-        var go = new GameObject("Fittings") { layer = ore.gameObject.layer };
-        var t = go.transform;
-        t.SetParent(blade.parent, false);
-        t.localPosition = blade.localPosition;
-        t.localRotation = blade.localRotation;
-        t.localScale = Vector3.one * (blade.localScale.y / def.scale.y);
-        fit = go.AddComponent<SwordAssembly>();
-        fit.AdoptRoot(def, blade.gameObject);
-        return fit;
     }
 
     /// <summary>매 프레임: 고른 파츠가 ray 근처의 맞는 소켓에 붙을 자리를 고스트로 보인다.</summary>

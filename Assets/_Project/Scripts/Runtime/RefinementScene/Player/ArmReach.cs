@@ -39,7 +39,7 @@ public class ArmReach : MonoBehaviour
     Vector3 At(OreView ore, Pose pose) => pose.position + pose.rotation * (ByTongs(ore) ? ore.HoldInner : hand.GripLocal(ore));
 
     /// <summary>집게로 다루는 재료(손잡이가 달린 검은 집게를 들었어도 오른손 맨손으로 손잡이를 쥠).</summary>
-    bool ByTongs(OreView ore) => motions.Tongs.InHand && !ore.Hilted;
+    bool ByTongs(OreView ore) => motions.Tongs.InHand && !ore.HandOnly;
 
     float Extra(OreView ore) => ByTongs(ore) ? tongs : 0f;
 

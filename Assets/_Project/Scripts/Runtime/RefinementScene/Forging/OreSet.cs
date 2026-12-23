@@ -57,8 +57,8 @@ public class OreSet : MonoBehaviour
     /// <summary>지금 재료가 손님이 맡긴 검.</summary>
     public bool OnLoan => loan && Current == loan;
 
-    /// <summary>손님 검을 blade 완성 칼날(연마율 grind)로 접수 창구 rest에 내놓는다. 칸 번호를 돌려준다.</summary>
-    public int Lend(PartDefinition blade, float grind, Pose rest)
+    /// <summary>손님 검을 sword 구성의 완제품(칼날 연마율 grind)으로 접수 창구 rest에 내놓는다. 칸 번호를 돌려준다.</summary>
+    public int Lend(SwordLoadout sword, float grind, Pose rest)
     {
         int i = IndexOf(loan);
         _sold[i] = false;
@@ -66,8 +66,9 @@ public class OreSet : MonoBehaviour
         _slot[i] = null;
         loan.gameObject.SetActive(true);
         loan.Restore();
-        loan.SetDesign(blade);
+        loan.SetDesign(sword.blade);
         loan.ResetShape(true);
+        loan.Dress(sword);
         loan.transform.SetPositionAndRotation(rest.position, rest.rotation);
         loan.Gloss.SetLevel(grind);
         if (i == _current) Changed?.Invoke();

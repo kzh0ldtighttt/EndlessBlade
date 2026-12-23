@@ -91,7 +91,6 @@ public class LocalizationTests
         System.Func<string, Text> field = name => (Text)slip.FindPropertyRelative(name).objectReferenceValue;
         foreach (var job in AssetDatabase.LoadAssetAtPath<RepairTerms>("Assets/_Project/Data/Contracts/Repairs.asset").jobs)
         {
-            Measure(field("grade"), get(job.gradeKey), font, bad);
             Measure(field("request"), get(job.requestKey), font, bad, wrap: true);
             Measure(field("needs"), string.Join("\n", string.Format(get("repair.hits"), 10), string.Format(get("repair.quenches"), 3), string.Format(get("repair.grind"), 100)), font, bad);
         }

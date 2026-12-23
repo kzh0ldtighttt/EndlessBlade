@@ -73,10 +73,28 @@ public class RepairTests
     public void Check_ReportsMissingConditions()
     {
         var a = ScriptableObject.CreateInstance<PartDefinition>();
-        var need = new RepairOffer(new RepairJob { quenches = 1, minGrind = 75, pay = 45 }, a).Need;
+        var need = new RepairOffer(new RepairJob { quenches = 1, minGrind = 75, pay = 45 }, new SwordLoadout { blade = a }).Need;
         Assert.AreEqual(Refusal.LowGrind | Refusal.LowQuench, ContractJudge.Check(need, new SwordFacts { design = a, grindPercent = 74 }));
         Assert.AreEqual(Refusal.None, ContractJudge.Check(need, new SwordFacts { design = a, grindPercent = 75, quenches = 1 }));
         Object.DestroyImmediate(a);
+    }
+
+    [Test]
+    public void EveryOffer_IsACompleteSword_AndGemsOnlyWhereAsked()
+    {
+        var terms = UnityEditor.AssetDatabase.LoadAssetAtPath<RepairTerms>("Assets/_Project/Data/Contracts/Repairs.asset");
+        var blade = UnityEditor.AssetDatabase.LoadAssetAtPath<PartDefinition>("Assets/_Project/Data/Parts/BladeA.asset");
+        var rng = new System.Random(1);
+        for (int n = 0; n < 30; n++)
+            foreach (var job in terms.jobs)
+            {
+                var offer = terms.Draw(job, new[] { blade }, rng);
+                Assert.AreSame(blade, offer.Need.design);
+                Assert.AreEqual(1, offer.sword.parts.FindAll(p => p.def.slot == PartSlot.Guard).Count);
+                Assert.AreEqual(1, offer.sword.parts.FindAll(p => p.def.slot == PartSlot.Handle).Count);
+                Assert.AreEqual(job.gem, offer.sword.parts.Exists(p => p.def.slot == PartSlot.Ornament));
+            }
+        Assert.IsTrue(System.Array.Exists(terms.jobs, j => j.gem));
     }
 
     [Test]

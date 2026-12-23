@@ -14,6 +14,7 @@ using UnityEngine.AI;
 /// 단조 한 단계를 마치거나 연마율이 100%가 되면(ForgingController.StageDone) 집게로 칼날을 들고 스스로 종료한다. 조립대는 E로 나올 때 칼날(집게)·검(오른손)을 들고 나오며,
 /// 손잡이가 달린 검이면 세워 둔 도구는 조립대에 남아 따로 집는다. 자동 종료와 E는 같은 Leave를 쓰므로 회수는 한 번이다.
 /// 광석은 여러 개(OreSet)이고, 작업 중인 재료는 보관대 칼날 자리에, 손대지 않은 광석은 작업대 원래 자리에, 완성 칼날은 진열대 칼날 자리(최대 3개)에 놓는다.
+/// 손님이 맡긴 완제품은 맨손으로도 집게로도 손잡이를 쥐고(제작 검은 손잡이가 달리면 맨손만), 맨손으로 든 채 집게를 집으면 집게로 넘긴다.
 /// 지금 재료를 작업대·보관대에 내려놓았을 때만 다른 광석·칼날을 집어 이어 간다(재료마다 진행 상태 따로).</summary>
 public class WorkMode : MonoBehaviour
 {
@@ -104,7 +105,7 @@ public class WorkMode : MonoBehaviour
     {
         if (!target) target = ore;
         if (aimed == AimKind.Material && !ores.CanSelect(target)) return AimAction.None;   // 지금 재료를 모루·연마대에 둔 채로는 다른 광석을 집지 않음
-        var action = AimRules.Decide(aimed, Hands, target == ore ? OreHot : forging.IsHotOre(target), aimed == AimKind.Material && target.Hilted);
+        var action = AimRules.Decide(aimed, Hands, target == ore ? OreHot : forging.IsHotOre(target), aimed == AimKind.Material && target.HandOnly);
         if (action == AimAction.Use && !Usable(station)) return AimAction.None;   // 도구·칼날이 갖춰지지 않으면 안내도 없음
         return Reaches(action, station, target) ? action : AimAction.None;
     }
@@ -305,7 +306,7 @@ public class WorkMode : MonoBehaviour
             yield return motions.Raise();
         }
         bool assembling = assembly && assembly.Active;
-        bool byHand = assembling && (ore.Hilted || TongsAt != _at);   // 손잡이가 달린 검, 또는 집게 없이 맨손으로 들고 온 칼날
+        bool byHand = assembling && (ore.HandOnly || TongsAt != _at);   // 손잡이가 달린 검, 또는 집게 없이 맨손으로 들고 온 칼날
         if (assembling) assembly.End();
         if (!byHand) yield return motions.UnparkTools(TongsAt == _at, HammerAt == _at);   // 연마대에 기대어 둔 망치(크랭크를 놓은 뒤)·조립대에 세워 둔 집게·망치
         if (assembling) yield return TakeOre(!byHand);
@@ -343,9 +344,22 @@ public class WorkMode : MonoBehaviour
 
     IEnumerator PickRun(AimAction action)
     {
-        if (action == AimAction.PickTongs) { yield return forging.TakeTongs(); yield break; }
+        if (action == AimAction.PickTongs)
+        {
+            yield return forging.TakeTongs();
+            if (hand.Holding && ores.OnLoan) yield return HandToTongs();   // 손님 검은 집게로 물어야 공정을 할 수 있음
+            yield break;
+        }
         if (action == AimAction.PickHammer) { yield return motions.TakeHammer(); yield break; }
         yield return TakeOre(action == AimAction.PickWithTongs);
+    }
+
+    /// <summary>오른손에 든 검의 손잡이를 집게로 문 뒤 오른손을 뗀다.</summary>
+    IEnumerator HandToTongs()
+    {
+        yield return motions.Grip(true);
+        yield return hand.LetGo();
+        yield return motions.Raise();
     }
 
     /// <summary>놓인 재료를 집게(왼손) 또는 맨손(오른손)으로 집어 들고 놓인 곳 기록을 비운다.</summary>

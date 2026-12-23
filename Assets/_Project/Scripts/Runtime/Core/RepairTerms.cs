@@ -5,9 +5,9 @@ using UnityEngine;
 [Serializable]
 public struct RepairJob
 {
-    [Tooltip("난이도 이름과 의뢰 글(번역 표 key)")]
-    public string gradeKey, requestKey;
-    [Tooltip("난이도 봉랍 수")]
+    [Tooltip("의뢰 글(번역 표 key)")]
+    public string requestKey;
+    [Tooltip("난이도 봉랍 수(난이도는 이것으로만 보임)")]
     [Range(1, 3)] public int seals;
     [Tooltip("재가열 뒤 모루에서 칠 타수(0 = 단조 없음). 담금질이 있을 때만 쓰임")]
     [Min(0)] public int hits;
@@ -18,6 +18,8 @@ public struct RepairJob
     [Range(1, 100)] public int minGrind;
     [Tooltip("보수(G). 명성은 없음")]
     [Min(0)] public int pay;
+    [Tooltip("맡길 검의 가드에 보석이 달려 있음")]
+    public bool gem;
 }
 
 /// <summary>게시판에 붙는 수리 의뢰들(난이도 순서).</summary>
@@ -25,15 +27,30 @@ public struct RepairJob
 public class RepairTerms : ScriptableObject
 {
     public RepairJob[] jobs;
+    [Header("맡길 완제품의 파츠(하나씩 뽑음, 조립대 재고와 무관)")]
+    public PartDefinition[] guards;
+    public PartDefinition[] handles, gems;
+
+    /// <summary>job 의뢰 한 장을 만든다. 맡길 완제품의 파츠는 여기서 한 번만 정한다.</summary>
+    public RepairOffer Draw(in RepairJob job, PartDefinition[] blades, System.Random rng)
+    {
+        PartDefinition Pick(PartDefinition[] from) => from[rng.Next(from.Length)];
+        var sword = new SwordLoadout { blade = Pick(blades) };
+        var guard = Pick(guards);
+        sword.Add(guard, sword.blade);
+        sword.Add(Pick(handles), sword.blade);
+        if (job.gem) sword.Add(Pick(gems), guard);
+        return new RepairOffer(job, sword);
+    }
 }
 
-/// <summary>게시판의 의뢰 한 장: 조건과 맡길 칼날.</summary>
+/// <summary>게시판의 의뢰 한 장: 조건과 맡길 완제품(양피지 미리보기와 받침에 놓이는 검이 같은 구성을 씀).</summary>
 public sealed class RepairOffer
 {
     public readonly RepairJob job;
-    public readonly PartDefinition blade;
+    public readonly SwordLoadout sword;
 
-    public RepairOffer(RepairJob job, PartDefinition blade) { this.job = job; this.blade = blade; }
+    public RepairOffer(RepairJob job, SwordLoadout sword) { this.job = job; this.sword = sword; }
 
-    public TradeNeed Need => new TradeNeed { design = blade, minGrind = job.minGrind, minQuench = job.quenches, pay = job.pay };
+    public TradeNeed Need => new TradeNeed { design = sword.blade, minGrind = job.minGrind, minQuench = job.quenches, pay = job.pay };
 }

@@ -48,9 +48,6 @@ prompt.repairs	[{0}] 수리 의뢰 보기	[{0}] 修理依頼を見る	[{0}] 查�
 prompt.return	[{0}] 검 돌려주기	[{0}] 剣を返す	[{0}] 归还剑	[{0}] Return Sword
 corner.close	[{0}] 닫기	[{0}] 閉じる	[{0}] 关闭	[{0}] Close
 repair.accept	의뢰 수락	依頼を受ける	接受委托	Accept Request
-repair.easy	쉬움	易しい	简单	Easy
-repair.normal	보통	普通	普通	Normal
-repair.hard	어려움	難しい	困难	Hard
 repair.request.grind	무뎌진 날을 갈아 주세요.	鈍った刃を研いでください。	请把钝了的刀刃磨利。	Please sharpen this dull blade.
 repair.request.quench	물러진 날을 다시 담금질하고 갈아 주세요.	軟らかくなった刃を焼き入れし直して、研いでください。	刀刃变软了，请重新淬火并打磨。	The blade has gone soft. Please quench it again and sharpen it.
 repair.request.forge	상한 날을 두드려 바로잡고, 담금질해서 갈아 주세요.	傷んだ刃を打ち直し、焼き入れして研いでください。	请锻打修复受损的刀刃，再淬火并打磨。	Please hammer out the damaged blade, then quench and sharpen it.

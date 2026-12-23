@@ -45,9 +45,9 @@ public class WheelWidthEdit : MonoBehaviour
     [Tooltip("소지금(비우면 무료)")]
     [SerializeField] TradeCounter trade;
     [Tooltip("최소 폭에서 최대 폭까지 넓히는 총비용(G)")]
-    [SerializeField, Min(0f)] float totalCost = 1000f;
+    [SerializeField, Min(0f)] float totalCost = 5000f;
     [Tooltip("이만큼(m) 더 넓힐 때마다 1cm당 비용이 두 배(작을수록 끝으로 갈수록 가파름)")]
-    [SerializeField, Min(0.01f)] float doublingWidth = 0.15f;
+    [SerializeField, Min(0.01f)] float doublingWidth = 0.12f;
 
     [Header("연출")]
     [SerializeField] AudioSource sfx;

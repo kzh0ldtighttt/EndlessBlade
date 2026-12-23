@@ -38,7 +38,7 @@ public class TradeHud : MonoBehaviour
     }
 
     /// <summary>납품 창구 확인표(같은 값이면 그대로). 켜고 끄기는 InteractionHud.</summary>
-    public GameObject Check(in SwordFacts f, SwordOrder o)
+    public GameObject Check(in SwordFacts f, in TradeNeed o)
     {
         bool match = f.design == o.design;
         int key = (match ? 2 : 0) + (f.gem ? 1 : 0) + f.grindPercent * 4 + f.quenches * 4000;
@@ -47,8 +47,8 @@ public class TradeHud : MonoBehaviour
             _checkKey = key;
             checkMatch.Show(match);
             checkGrind.Show(f.grindPercent + "% / " + string.Format(GrindNeed, o.minGrind));
-            checkQuench.Show(f.quenches + " / " + string.Format(QuenchNeed, o.minQuench));
-            checkGem.Show(f.gem);
+            if (o.minQuench > 0) checkQuench.Show(f.quenches + " / " + string.Format(QuenchNeed, o.minQuench)); else checkQuench.Hide();
+            if (o.gemPays) checkGem.Show(f.gem); else checkGem.Hide();
         }
         SetDesign(checkDesign, o.design);
         return check;
@@ -63,15 +63,16 @@ public class TradeHud : MonoBehaviour
 
     public void ShowPurse(Purse purse) => money.Count(purse.Money);
 
-    public void ShowOrder(SwordOrder o)
+    public void HideOrder() => order.SetActive(false);
+
+    public void ShowOrder(in TradeNeed o)
     {
         _checkKey = -1;   // 다음 주문의 확인표는 새 최소치로
-        order.SetActive(o != null);
-        if (o == null) return;
+        order.SetActive(true);
         SetDesign(orderDesign, o.design);
         orderGrind.Show(string.Format(GrindNeed, o.minGrind));
-        orderQuench.Show(string.Format(QuenchNeed, o.minQuench));
-        orderPay.Show(o.terms.basePrice.ToString());
+        if (o.minQuench > 0) orderQuench.Show(string.Format(QuenchNeed, o.minQuench)); else orderQuench.Hide();
+        orderPay.Show(o.pay.ToString());
     }
 
     /// <summary>거절: X와 걸린 항목 아이콘만.</summary>
@@ -95,6 +96,13 @@ public class TradeHud : MonoBehaviour
         resultFame.Count(s.fame, "+{0}", 0);
     }
 
+    /// <summary>수리 보수만(보너스·명성 없음).</summary>
+    public void ShowRepairPay(int pay)
+    {
+        ShowResult(true);
+        resultPay.Count(pay, "{0}", 0);
+    }
+
     /// <summary>결과 칸을 켜고 항목은 모두 비운다.</summary>
     void ShowResult(bool ok)
     {
@@ -105,7 +113,8 @@ public class TradeHud : MonoBehaviour
         _hideAt = Time.time + resultSeconds;
     }
 
-    static void SetDesign(RawImage image, PartDefinition design)
+    /// <summary>도안 아이콘을 칸(LayoutElement 크기)에 맞춰 보인다. 아이콘이 없으면 숨김.</summary>
+    public static void SetDesign(RawImage image, PartDefinition design)
     {
         var icon = design ? design.grindIcon : null;
         image.gameObject.SetActive(icon);

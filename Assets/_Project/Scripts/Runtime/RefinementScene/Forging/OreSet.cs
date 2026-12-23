@@ -12,6 +12,10 @@ public class OreSet : MonoBehaviour
     [SerializeField] WorkStation home;
     [Tooltip("작업 중인 칼날을 두는 보관대")]
     [SerializeField] WorkStation storage;
+    [Tooltip("손님이 맡긴 검 칸(ores의 하나). 제작 재고가 아니라 판매·구매하지 않고, 수리 의뢰를 받은 동안만 있음")]
+    [SerializeField] OreView loan;
+    [Tooltip("맡긴 검이 놓이는 접수 창구")]
+    [SerializeField] WorkStation loanDesk;
     [Tooltip("보관대 위 칼날 자리(칼날 피벗 위치·자세)")]
     [SerializeField] Transform[] storeSlots;
     [Tooltip("진열대 위 완성 칼날 자리(칼날 피벗 위치·자세)")]
@@ -43,6 +47,31 @@ public class OreSet : MonoBehaviour
         _slot = new Transform[ores.Length];
         _sold = new bool[ores.Length];
         for (int i = 0; i < ores.Length; i++) _at[i] = home;
+        if (!loan) return;
+        _sold[IndexOf(loan)] = true;
+        _at[IndexOf(loan)] = null;
+    }
+
+    void Start() { if (loan) loan.gameObject.SetActive(false); }   // OreView.Awake가 끝난 뒤
+
+    /// <summary>지금 재료가 손님이 맡긴 검.</summary>
+    public bool OnLoan => loan && Current == loan;
+
+    /// <summary>손님 검을 blade 완성 칼날(연마율 grind)로 접수 창구 rest에 내놓는다. 칸 번호를 돌려준다.</summary>
+    public int Lend(PartDefinition blade, float grind, Pose rest)
+    {
+        int i = IndexOf(loan);
+        _sold[i] = false;
+        _at[i] = loanDesk;
+        _slot[i] = null;
+        loan.gameObject.SetActive(true);
+        loan.Restore();
+        loan.SetDesign(blade);
+        loan.ResetShape(true);
+        loan.transform.SetPositionAndRotation(rest.position, rest.rotation);
+        loan.Gloss.SetLevel(grind);
+        if (i == _current) Changed?.Invoke();
+        return i;
     }
 
     /// <summary>터치 콜라이더의 광석(없으면 null).</summary>
@@ -64,7 +93,7 @@ public class OreSet : MonoBehaviour
         return !_sold[IndexOf(ore)] && (_sold[_current] || Parked(_at[_current])) && Parked(AtOf(ore));
     }
 
-    bool Parked(WorkStation at) => at && (at == home || at == storage);
+    bool Parked(WorkStation at) => at && (at == home || at == storage || at == loanDesk);
 
     /// <summary>ore를 지금 광석으로(CanSelect일 때만). 바뀌면 true.</summary>
     public bool Select(OreView ore)
@@ -85,9 +114,13 @@ public class OreSet : MonoBehaviour
     public bool IsSold(int i) => _sold[i];
 
     /// <summary>판매해 빈 첫 광석 자리(없으면 -1).</summary>
-    public int FirstSold() => Array.IndexOf(_sold, true);
+    public int FirstSold()
+    {
+        for (int i = 0; i < ores.Length; i++) if (_sold[i] && ores[i] != loan) return i;
+        return -1;
+    }
 
-    /// <summary>지금 광석을 판매함: 숨기고 놓인 곳·칼날 자리 기록을 비운다.</summary>
+    /// <summary>지금 광석을 판매함(손님 검은 돌려줌): 숨기고 놓인 곳·칼날 자리 기록을 비운다.</summary>
     public void Sell()
     {
         _sold[_current] = true;

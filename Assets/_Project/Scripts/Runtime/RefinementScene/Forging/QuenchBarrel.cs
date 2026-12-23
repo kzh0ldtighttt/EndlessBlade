@@ -4,18 +4,17 @@ using UnityEngine;
 
 /// <summary>기름 담금질 통(CoalBarrel). 집게로 든 칼날을 통 입구 위에 칼끝을 아래로 정렬한 뒤(옆 이동은 여기서만) 수직으로 담그고,
 /// 다 식으면 날 전체가 입구를 빠져나올 때까지 수직으로 꺼낸다(PoseTween 재사용, 일시 정지 땐 멈춤).
-/// 칼끝이 기름 수면(별도 오브젝트)에 처음 닿는 순간 잔물결·연기·치익 소리를 한 번 내고, 수면 물결·지속 연기·기포는 QuenchFx에 맡긴다(닿음·빠짐 시점만 알림).</summary>
+/// 칼끝이 기름 수면(별도 오브젝트)에 처음 닿는 순간 연기·치익 소리를 한 번 내고, 수면 물결·지속 연기·기포는 QuenchFx에 맡긴다(닿음·빠짐 시점만 알림).</summary>
 public class QuenchBarrel : MonoBehaviour
 {
     [Tooltip("통 터치 콜라이더")]
     [SerializeField] Collider touch;
     [Tooltip("기름 수면(별도 오브젝트). 원점 = 수면 가운데")]
     [SerializeField] Transform oil;
-    [SerializeField] ParticleSystem ripple;
     [SerializeField] ParticleSystem smoke;
     [SerializeField] AudioSource sfx;
     [SerializeField] AudioClip sizzle;
-    [Tooltip("담금질 연출(수면 물결·지속 연기·기포). 비우면 위 잔물결·연기·소리만")]
+    [Tooltip("담금질 연출(수면 물결·지속 연기·기포). 비우면 위 연기·소리만")]
     [SerializeField] QuenchFx fx;
     [Tooltip("칼날이 수직에서 기운 각도(도). 손잡이 쪽이 플레이어 쪽")]
     [SerializeField, Range(0f, 80f)] float tilt = 15f;
@@ -89,7 +88,6 @@ public class QuenchBarrel : MonoBehaviour
 
     void Splash(Vector3 point)
     {
-        if (ripple) { ripple.transform.position = point + Vector3.up * 0.02f; /* 수면 윗면 + 물결 마루(QuenchFx 최대 7mm) 위 */ ripple.Play(true); }
         if (smoke) { smoke.transform.position = point; smoke.Play(true); }
         if (sfx && sizzle) sfx.PlayOneShot(sizzle, sizzleVolume);
     }

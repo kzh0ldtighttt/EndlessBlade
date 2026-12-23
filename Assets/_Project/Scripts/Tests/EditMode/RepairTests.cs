@@ -1,0 +1,109 @@
+using NUnit.Framework;
+using UnityEngine;
+
+/// <summary>수리 의뢰의 공정 순서·판정과 조립대 파츠 재고.</summary>
+public class RepairTests
+{
+    static ForgingSession Repair(int hits, int quenches, float grind)
+    {
+        var s = new ForgingSession(10, 30, 5, 10, 60f, 0.25f, 1.5f, 3f, new System.Random(1), hits, Mathf.Max(1, quenches));
+        s.BeginRepair(quenches > 0, grind);
+        return s;
+    }
+
+    static void Do(ForgingSession s, ForgeTarget t) { Assert.IsTrue(s.TryBegin(t), t + " 시작"); s.Finish(); }
+
+    static void Heat(ForgingSession s) { for (int i = 0; i < 30; i++) s.Tick(0.1f, inFire: true); }
+
+    static void Quench(ForgingSession s)
+    {
+        Assert.IsTrue(s.TryBegin(ForgeTarget.Quench));
+        s.BeginQuench();
+        for (int i = 0; i < 40; i++) s.Tick(0.1f);
+        s.Finish();
+    }
+
+    [Test]
+    public void GrindOnly_StartsAtGrinder_AndCannotBeReheated()
+    {
+        var s = Repair(0, 0, 0.55f);
+        Assert.AreEqual(55, GrindMap.Percent(s.Grind));
+        Heat(s);
+        Assert.AreEqual(0f, s.Heat);
+        Do(s, ForgeTarget.Grind);
+        s.SetGrind(0.75f);
+        Assert.AreEqual(75, GrindMap.Percent(s.Grind));
+    }
+
+    [Test]
+    public void Requench_WithoutHits_GoesFromFireToOil_ThenGrinder()
+    {
+        var s = Repair(0, 1, 0.5f);
+        Assert.AreEqual(ForgeTarget.None, s.Next, "달구기 전");
+        Heat(s);
+        Assert.AreEqual(ForgeTarget.Quench, s.Next, "단조 없이 바로 담금질");
+        Quench(s);
+        Assert.AreEqual(1, s.Durability);
+        Assert.AreEqual(ForgeTarget.Grind, s.Next);
+        Assert.AreEqual(0.5f, s.Grind, "맡을 때 연마율 유지");
+    }
+
+    [Test]
+    public void Forge_NeedsEveryHit_AndEveryQuench_BeforeGrinding()
+    {
+        var s = Repair(5, 2, 0.4f);
+        for (int q = 1; q <= 2; q++)
+        {
+            Heat(s);
+            Do(s, ForgeTarget.Anvil);
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.AreNotEqual(ForgeTarget.Quench, s.Next);
+                Assert.IsTrue(s.TryBegin(ForgeTarget.Ore));
+                Assert.IsTrue(s.RegisterHit());
+                s.Finish();
+            }
+            s.Lift();
+            Quench(s);
+            Assert.AreEqual(q == 2 ? ForgeTarget.Grind : ForgeTarget.None, s.Next, "담금질이 남으면 연마를 시작하지 못함");
+        }
+    }
+
+    [Test]
+    public void Check_ReportsMissingConditions()
+    {
+        var a = ScriptableObject.CreateInstance<PartDefinition>();
+        var need = new RepairOffer(new RepairJob { quenches = 1, minGrind = 75, pay = 45 }, a).Need;
+        Assert.AreEqual(Refusal.LowGrind | Refusal.LowQuench, ContractJudge.Check(need, new SwordFacts { design = a, grindPercent = 74 }));
+        Assert.AreEqual(Refusal.None, ContractJudge.Check(need, new SwordFacts { design = a, grindPercent = 75, quenches = 1 }));
+        Object.DestroyImmediate(a);
+    }
+
+    [Test]
+    public void Shelf_SpendsStockOnTake_AndMoneyOnRefill_Once()
+    {
+        PartDefinition guard = ScriptableObject.CreateInstance<PartDefinition>(), gem = ScriptableObject.CreateInstance<PartDefinition>(), handle = ScriptableObject.CreateInstance<PartDefinition>();
+        var table = ScriptableObject.CreateInstance<SupplyTable>();
+        table.items = new[] { new SupplyTable.Item { part = guard, price = 10, start = 1, max = 1 }, new SupplyTable.Item { part = gem, price = 15, start = 1, max = 1 } };
+        var shelf = new PartShelf(table);
+        var purse = new Purse();
+        purse.Earn(12, 0);
+        Assert.IsFalse(shelf.CanRefill(1000), "가득 참");
+        Assert.IsTrue(shelf.Take(handle), "목록에 없는 파츠는 무한");
+        Assert.IsTrue(shelf.Take(guard));
+        Assert.IsFalse(shelf.Take(guard), "재고 0");
+        Assert.IsTrue(shelf.Take(gem));
+        Assert.AreEqual(12, purse.Money, "쓰는 것만으로는 돈이 줄지 않음");
+        Assert.IsTrue(shelf.CanRefill(purse.Money));
+        Assert.AreEqual(1, shelf.Refill(purse), "살 수 있는 것만");
+        Assert.AreEqual(2, purse.Money);
+        Assert.IsTrue(shelf.Has(guard));
+        Assert.IsFalse(shelf.Has(gem));
+        Assert.IsFalse(shelf.CanRefill(purse.Money));
+        purse.Earn(20, 0);
+        Assert.AreEqual(1, shelf.Refill(purse));
+        Assert.AreEqual(0, shelf.Refill(purse), "겹쳐 불러도 한 번만");
+        Assert.AreEqual(7, purse.Money);
+        foreach (var o in new Object[] { guard, gem, handle, table }) Object.DestroyImmediate(o);
+    }
+}

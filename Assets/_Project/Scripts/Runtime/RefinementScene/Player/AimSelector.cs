@@ -68,6 +68,6 @@ public class AimSelector : MonoBehaviour
             return ore ? AimKind.Material : tongsDistance <= hammerDistance ? AimKind.Tongs : AimKind.Hammer;
         aimedOre = null;
         if (!station) return AimKind.None;
-        return station == work.Bench || station == work.Storage ? AimKind.Display : AimKind.Station;   // 작업대·보관대는 내려놓기만
+        return station == work.Bench || station == work.Storage || station == work.ToolRack ? AimKind.Display : AimKind.Station;   // 작업대·보관대는 내려놓기만
     }
 }

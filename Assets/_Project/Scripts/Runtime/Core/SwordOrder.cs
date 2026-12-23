@@ -11,6 +11,8 @@ public sealed class SwordOrder
     /// <summary>만족 목표. 화면에 보이지 않는다.</summary>
     public readonly int goalGrind, goalQuench;
 
+    public TradeNeed Need => new TradeNeed { design = design, minGrind = minGrind, minQuench = minQuench, pay = terms.basePrice, gemPays = true };
+
     public SwordOrder(SwordContract terms, PartDefinition design, int minGrind, int goalGrind, int minQuench, int goalQuench)
     {
         this.terms = terms; this.design = design;

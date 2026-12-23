@@ -22,7 +22,7 @@ public class PropCargo : MonoBehaviour
             if (ores.AtOf(ores[i]) == station) move.Apply(ores[i].transform);
             if (bench) ores[i].MoveHome(move);
         }
-        if (bench)
+        if (station == work.ToolRack)
         {
             tongs.MoveRest(move);
             hammer.MoveRest(move);

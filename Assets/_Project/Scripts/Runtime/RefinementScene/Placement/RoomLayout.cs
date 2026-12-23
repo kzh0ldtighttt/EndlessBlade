@@ -44,10 +44,20 @@ public class RoomLayout : MonoBehaviour
         foreach (var p in props)
         {
             if (!PropLayoutStore.TryLoad(p.Id, out var at, out float yaw)) continue;
-            Move(p, new Pose(new Vector3(at.x, p.Pose.position.y, at.y), Quaternion.Euler(0f, yaw, 0f)));
+            var pose = new Pose(new Vector3(at.x, p.Pose.position.y, at.y), Quaternion.Euler(0f, yaw, 0f));
+            if (OnUnmoved(p, pose)) continue;   // 저장한 뒤 업데이트로 새 설비가 생긴 자리: 이 설비는 기본 자리에 둠
+            Move(p, pose);
             moved = true;
         }
         if (moved) surface.BuildNavMesh();
+    }
+
+    /// <summary>prop을 pose에 두면 옮긴 적 없는(기본 자리) 다른 설비와 겹침.</summary>
+    bool OnUnmoved(PlaceableProp prop, Pose pose)
+    {
+        var body = prop.FootprintAt(pose);
+        foreach (var p in props) if (p != prop && !PropLayoutStore.TryLoad(p.Id, out _, out _) && body.Overlaps(p.FootprintAt(p.Pose))) return true;
+        return false;
     }
 
     /// <summary>판정 콜라이더의 설비(없으면 null).</summary>

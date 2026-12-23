@@ -3,7 +3,7 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>조립대 손동작: 두 손 중 파츠에 가까운 손이 트레이의 파츠를 엄지·검지로 집어 소켓까지 옮기고, 닿는 순간 onTouch를 한 번 부른 뒤 손을 거둔다(그동안 손은 바뀌지 않음).
-/// 옮기는 것은 트레이 파츠 자신이고, 닿으면 트레이 제자리로 돌려놓는다(무한 공급). 무엇을 어디에 붙일지는 AssemblyBench가 정한다.</summary>
+/// 옮기는 것은 트레이 파츠 자신이고, 닿으면 트레이 제자리로 돌려놓는다(재고가 떨어지면 AssemblyBench가 감춤). 무엇을 어디에 붙일지는 AssemblyBench가 정한다.</summary>
 public class PartHand : MonoBehaviour
 {
     [SerializeField] HandReach left, right;

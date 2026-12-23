@@ -13,6 +13,7 @@ public sealed class ForgingSession
 {
     readonly float _coolSeconds, _minHeat, _heatSeconds, _finalSeconds;
     readonly int _temperHits, _maxQuenches;
+    int _grindFrom = 1;   // 이만큼 담금질해야 연마할 수 있음(수리 의뢰는 맡은 횟수를 다 해야 함: 연마를 시작하면 다시 달굴 수 없음)
     bool _cooling;
     float _finalFrom, _finalTime;   // 기름 속 냉각: 시작 열량, 지난 시간
     ForgeTarget _pending;
@@ -29,6 +30,9 @@ public sealed class ForgingSession
     public int Durability { get; private set; }
     /// <summary>이번 담금질 회차의 모루 추가 타격 수(0~temperHits). 담금질하면 0으로.</summary>
     public int TemperHits { get; private set; }
+    /// <summary>회차마다 채울 추가 타격 수(0 = 달구면 바로 담금질)와 담금질 최대 횟수.</summary>
+    public int TemperGoal => _temperHits;
+    public int MaxQuenches => _maxQuenches;
     /// <summary>추가 타격을 다 채워 담금질할 수 있음(식으면 재가열만 하면 됨).</summary>
     public bool QuenchReady => TemperHits >= _temperHits;
     /// <summary>형태 완성 뒤 담금질 회차 진행 중(재가열을 마치고 모루 추가 타격 ~ 담금질 전).</summary>
@@ -77,7 +81,7 @@ public sealed class ForgingSession
         _heatSeconds = Math.Max(0.01f, heatSeconds);
         _finalSeconds = Math.Max(0.01f, finalCoolSeconds);
         _minHeat = minHeat;
-        _temperHits = Math.Max(1, temperHits);
+        _temperHits = Math.Max(0, temperHits);
         _maxQuenches = Math.Max(1, maxQuenches);
     }
 
@@ -103,7 +107,7 @@ public sealed class ForgingSession
                 case ForgeStep.ToAnvil: return ForgeTarget.Anvil;
                 case ForgeStep.Strike: return IsShaped && QuenchReady ? ForgeTarget.None : ForgeTarget.Ore;   // 준비 타격은 회차당 temperHits까지
                 case ForgeStep.ToQuench: return ForgeTarget.Quench;
-                case ForgeStep.ToGrind: return ForgeTarget.Grind;
+                case ForgeStep.ToGrind: return Durability >= _grindFrom ? ForgeTarget.Grind : ForgeTarget.None;
                 case ForgeStep.Grinding: return OnGrinder ? ForgeTarget.None : ForgeTarget.Grind;   // 떠났다가 다시 연마대로
                 default: return ForgeTarget.None;
             }
@@ -165,6 +169,17 @@ public sealed class ForgingSession
         _cooling = false;
         TemperHits = 0;
         return true;
+    }
+
+    /// <summary>수리 의뢰로 맡은 완성 칼날에서 시작한다. quench = 담금질부터(최대 횟수까지), 아니면 바로 연마. grind = 맡을 때 연마율(0~1).</summary>
+    public void BeginRepair(bool quench, float grind)
+    {
+        Hits = TargetHits;
+        Durability = quench ? 0 : _maxQuenches;
+        _grindFrom = _maxQuenches;
+        _finalTime = quench ? 0f : _finalSeconds;
+        Grind = grind;
+        Step = quench ? ForgeStep.ToForge : ForgeStep.ToGrind;
     }
 
     /// <summary>테스트 단축키 1: 같은 광석의 처음 상태(가열·형태·담금질·연마 모두 0, 화로로 갈 차례).</summary>
@@ -244,6 +259,6 @@ public sealed class ForgingSession
         else if (_cooling) Heat = Math.Max(0f, Heat - dt / _coolSeconds);
         if (Busy) return;
         if (Step == ForgeStep.ToForge && !IsShaped) { if (Heat > _minHeat) Step = ForgeStep.ToAnvil; }
-        else if ((Step == ForgeStep.ToForge || nextCycle) && heating && Heat >= 1f) { Step = ForgeStep.ToAnvil; _cooling = true; }   // 완성 칼날은 끝까지 달궈야 회차 시작(모루 추가 타격)
+        else if ((Step == ForgeStep.ToForge || nextCycle) && heating && Heat >= 1f) { Step = QuenchReady ? ForgeStep.ToQuench : ForgeStep.ToAnvil; _cooling = true; }   // 완성 칼날은 끝까지 달궈야 회차 시작(모루 추가 타격)
     }
 }

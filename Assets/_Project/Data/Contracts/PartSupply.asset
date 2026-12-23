@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26a97768e7d32e547bdf6eccad278ac0, type: 3}
+  m_Name: PartSupply
+  m_EditorClassIdentifier: EndlessBlade.Runtime::SupplyTable
+  items:
+  - part: {fileID: 11400000, guid: 5f79c170260139049ab065796408c0df, type: 2}
+    price: 10
+    start: 1
+    max: 1
+  - part: {fileID: 11400000, guid: b88fd0c42e5291d45a17c2142698b22e, type: 2}
+    price: 10
+    start: 1
+    max: 1
+  - part: {fileID: 11400000, guid: e032be1c78d79464bbbd33ad6376f73f, type: 2}
+    price: 10
+    start: 1
+    max: 1
+  - part: {fileID: 11400000, guid: 6b2e08de4e01a3c4ca5e3260a1e8ce16, type: 2}
+    price: 10
+    start: 1
+    max: 1
+  - part: {fileID: 11400000, guid: 62bd3834469d4c4439b32d82cd9e764f, type: 2}
+    price: 15
+    start: 1
+    max: 1
+  - part: {fileID: 11400000, guid: 2c8ccbbcd5e94d19a3aa2e8de24274e9, type: 2}
+    price: 15
+    start: 1
+    max: 1
+  - part: {fileID: 11400000, guid: 048c389c4d1f5774fb25093c875eeddb, type: 2}
+    price: 15
+    start: 1
+    max: 1
+  - part: {fileID: 11400000, guid: 5af3752740d8e3642966bbf82e442037, type: 2}
+    price: 15
+    start: 1
+    max: 1
+  - part: {fileID: 11400000, guid: bdbfaee42e05cce4095d517d9e920fa1, type: 2}
+    price: 15
+    start: 1
+    max: 1

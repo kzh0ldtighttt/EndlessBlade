@@ -2,13 +2,13 @@ using NUnit.Framework;
 
 public class WheelCostTests
 {
-    const float Min = 0.0842f, Max = 1.0442f, Total = 1000f, Doubling = 0.15f;
+    const float Min = 0.0842f, Max = 1.0442f, Total = 5000f, Doubling = 0.12f;
     static int Cost(float from, float to) => WheelCost.Of(new WheelWidthChange(from, to), Min, Max, Total, Doubling);
 
     [Test]
     public void FullExpansion_CostsTotal_ShrinkAndSameAreFree()
     {
-        Assert.AreEqual(1000, Cost(Min, Max));
+        Assert.AreEqual(5000, Cost(Min, Max));
         Assert.AreEqual(0, Cost(Max, Min));
         Assert.AreEqual(0, Cost(0.5f, 0.5f));
     }

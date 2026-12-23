@@ -12,6 +12,15 @@ public struct SwordFacts
     public bool gem;
 }
 
+/// <summary>받은 일(제작 주문·수리 의뢰)에서 화면에 보이고 판정에 쓰는 최소 조건.</summary>
+public struct TradeNeed
+{
+    public PartDefinition design;
+    public int minGrind, minQuench, pay;
+    /// <summary>보석이 대금에 영향을 줌(제작 주문만).</summary>
+    public bool gemPays;
+}
+
 /// <summary>판정 결과. refusal이 None이 아니면 거절(나머지 0).</summary>
 public struct Settlement
 {
@@ -25,10 +34,7 @@ public static class ContractJudge
 {
     public static Settlement Judge(SwordOrder o, SwordFacts f)
     {
-        var r = new Settlement();
-        if (f.design != o.design) r.refusal |= Refusal.WrongDesign;
-        if (f.grindPercent < o.minGrind) r.refusal |= Refusal.LowGrind;
-        if (f.quenches < o.minQuench) r.refusal |= Refusal.LowQuench;
+        var r = new Settlement { refusal = Check(o.Need, f) };
         if (r.refusal != Refusal.None) return r;
         var c = o.terms;
         bool grind = f.grindPercent >= o.goalGrind, quench = f.quenches >= o.goalQuench;
@@ -39,6 +45,10 @@ public static class ContractJudge
         r.fame = (grind && quench ? c.satisfiedFame : c.unsatisfiedFame) + (f.gem ? c.gemFame : 0);
         return r;
     }
+
+    /// <summary>최소 조건에 못 미친 항목 모두.</summary>
+    public static Refusal Check(in TradeNeed need, in SwordFacts f) =>
+        (f.design != need.design ? Refusal.WrongDesign : 0) | (f.grindPercent < need.minGrind ? Refusal.LowGrind : 0) | (f.quenches < need.minQuench ? Refusal.LowQuench : 0);
 
     static int Bonus(int price, float rate) => (int)Math.Round((double)price * rate, MidpointRounding.AwayFromZero);
 }

@@ -14,8 +14,10 @@ public class AssemblyBench : MonoBehaviour
     [SerializeField] Transform cradle;
     [Tooltip("작업 모드에서 바라볼 점(칼날 뿌리와 트레이 사이)")]
     [SerializeField] Transform look;
-    [Tooltip("트레이·상판에 놓인 고를 수 있는 파츠(무한 공급: 붙여도 그대로 남음)")]
+    [Tooltip("트레이·상판에 놓인 고를 수 있는 파츠")]
     [SerializeField] Pick[] picks;
+    [Tooltip("붙이면 하나씩 줄어드는 파츠(여기 없는 파츠는 무한 공급)")]
+    [SerializeField] SupplyTable supply;
     [Tooltip("조립하는 동안 집게·망치를 세워 둘 자세(각 도구 루트)")]
     [SerializeField] Transform tongsRest;
     [SerializeField] Transform hammerRest;
@@ -47,6 +49,8 @@ public class AssemblyBench : MonoBehaviour
     public Vector3 LookPoint => look.position;
     public Transform TongsRest => tongsRest;
     public Transform HammerRest => hammerRest;
+    /// <summary>트레이 재고. 붙인 순간 줄고, 채우는 것은 조수(AssistantRestock)가 한다.</summary>
+    public PartShelf Shelf { get; private set; }
     public bool Active => _ore;
     public bool Busy { get; private set; }
 
@@ -54,12 +58,20 @@ public class AssemblyBench : MonoBehaviour
 
     void Awake()
     {
+        Shelf = new PartShelf(supply);
+        Shelf.Changed += ShowStock;
         _homes = new Vector3[picks.Length];
         for (int i = 0; i < picks.Length; i++)
         {
             _homes[i] = picks[i].touch.transform.localPosition;
             PartVisuals.ApplyGloss(picks[i].touch.gameObject, picks[i].part);   // 붙였을 때와 같은 색·광택
         }
+    }
+
+    /// <summary>재고가 없는 파츠는 트레이에서 감춘다(집을 수도 없음).</summary>
+    void ShowStock()
+    {
+        foreach (var p in picks) p.touch.gameObject.SetActive(Shelf.Has(p.part));
     }
 
     /// <summary>받침에 놓인 칼날로 조립을 시작한다.</summary>
@@ -130,6 +142,7 @@ public class AssemblyBench : MonoBehaviour
         var size = _fit.PlugScale(part);
         yield return partHand.Place(pick.touch, AttachMath.Place(hit.pose, part.plug, size), size, () =>
         {
+            if (!Shelf.Take(part)) return;   // 실제로 붙는 순간에만 재고를 씀
             _fit.Attach(part, hit);
             if (attachFx) attachFx.Play(part, hit.pose, eye);
             if (attachSound) attachSound.Play(part);
@@ -161,6 +174,7 @@ public class AssemblyBench : MonoBehaviour
 
     void Select(int index)
     {
+        if (index >= 0 && !Shelf.Has(picks[index].part)) return;
         if (index >= 0 && picks[index].part.slot == PartSlot.Blade) return;   // 칼날 루트(단조 칼날)는 교체하지 않음
         if (index >= 0 && picks[index].part.slot == PartSlot.Ornament && !_fit.IsAttached(PartSlot.Guard)) return;   // 보석은 가드를 붙인 뒤에만
         if (_selected >= 0) picks[_selected].touch.transform.localPosition = _homes[_selected];

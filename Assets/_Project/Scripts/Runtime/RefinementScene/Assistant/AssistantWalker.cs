@@ -96,6 +96,9 @@ public class AssistantWalker : MonoBehaviour
     public Transform Viewer => viewer;
     public float BlockDistance => blockDistance;
 
+    /// <summary>TravelTo·Hold·Resume이 불릴 때마다 바뀌는 번호(부린 쪽이 자기 이동이 아직 이어지는지 확인).</summary>
+    public int Trip { get; private set; }
+
     /// <summary>NavMesh 경로로 world까지 speedScale배 속도로 걸어가 멈춘다(도착하면 Hold, lookAt이 있으면 앞면이 그 점을 봄). 끝까지 가는 경로가 없으면 false(지금 행동 그대로).</summary>
     public bool TravelTo(Vector3 world, float speedScale, Vector3? lookAt) => TravelTo(world, speedScale, lookAt, false);
 
@@ -107,6 +110,7 @@ public class AssistantWalker : MonoBehaviour
         _cornerCount = _path.GetCornersNonAlloc(_corners);
         if (_cornerCount < 1) return false;
         _corner = 0;
+        Trip++;
         _speedScale = speedScale;
         _hasLook = lookAt.HasValue;
         if (_hasLook) _look = lookAt.Value;
@@ -121,6 +125,7 @@ public class AssistantWalker : MonoBehaviour
     /// <summary>그 자리에 서서 기다린다(faceTo가 있으면 앞면이 그쪽을 봄). Resume 전까지 배회하지 않는다.</summary>
     public void Hold(Vector3? faceTo)
     {
+        Trip++;
         _mode = Mode.Hold;
         _to = _at;
         _faceViewer = false;
@@ -130,6 +135,7 @@ public class AssistantWalker : MonoBehaviour
     /// <summary>배회로 돌아간다. 구역 밖이면 구역 가운데까지 먼저 걸어온다.</summary>
     public void Resume()
     {
+        Trip++;
         _speedScale = 1f;
         _faceViewer = false;
         if (Inside(_at) || !TravelTo(transform.position, 1f, null)) { _mode = Mode.Wander; _to = _at; _schedule.Rest(); return; }

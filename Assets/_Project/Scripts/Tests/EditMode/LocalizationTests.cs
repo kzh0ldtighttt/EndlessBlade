@@ -85,12 +85,22 @@ public class LocalizationTests
         Measure(corner, string.Format(get("corner.inspect"), "W/S", get("key.wheelClick")), font, bad);
         Measure(corner, string.Format(get("corner.placing"), get("key.wheel"), "E", "Q"), font, bad);
         Measure(corner, string.Format(get("corner.widthEdit"), get("key.wheelUp"), get("key.wheelDown"), "E"), font, bad);
+        var board = Load("RepairBoard");
+        Measure(board.GetComponentsInChildren<LocalizedText>(true).Last().GetComponent<Text>(), get("repair.accept"), font, bad);
+        var slip = new SerializedObject(board.GetComponent<RepairBoardView>()).FindProperty("slips").GetArrayElementAtIndex(0);
+        System.Func<string, Text> field = name => (Text)slip.FindPropertyRelative(name).objectReferenceValue;
+        foreach (var job in AssetDatabase.LoadAssetAtPath<RepairTerms>("Assets/_Project/Data/Contracts/Repairs.asset").jobs)
+        {
+            Measure(field("grade"), get(job.gradeKey), font, bad);
+            Measure(field("request"), get(job.requestKey), font, bad, wrap: true);
+            Measure(field("needs"), string.Join("\n", string.Format(get("repair.hits"), 10), string.Format(get("repair.quenches"), 3), string.Format(get("repair.grind"), 100)), font, bad);
+        }
         Assert.IsEmpty(bad.ToString());
     }
 
     static GameObject Load(string prefab) => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/UI/" + prefab + ".prefab");
 
-    static void Measure(Text box, string text, Font font, System.Text.StringBuilder bad)
+    static void Measure(Text box, string text, Font font, System.Text.StringBuilder bad, bool wrap = false)
     {
         var settings = box.GetGenerationSettings(Vector2.zero);
         settings.font = font ? font : box.font;
@@ -99,7 +109,12 @@ public class LocalizationTests
         settings.scaleFactor = 1f;
         settings.horizontalOverflow = HorizontalWrapMode.Overflow;
         settings.verticalOverflow = VerticalWrapMode.Overflow;
-        var size = new Vector2(new TextGenerator().GetPreferredWidth(text, settings), new TextGenerator().GetPreferredHeight(text, settings));
+        if (wrap)   // 칸 폭에서 줄을 바꿔도 되는 글: 높이만 봄
+        {
+            settings.horizontalOverflow = HorizontalWrapMode.Wrap;
+            settings.generationExtents = new Vector2(box.rectTransform.rect.width, 0f);
+        }
+        var size = new Vector2(wrap ? 0f : new TextGenerator().GetPreferredWidth(text, settings), new TextGenerator().GetPreferredHeight(text, settings));
         var room = box.rectTransform.rect.size;
         if (room.x <= 0f) room.x += 1080f;   // 화면 폭에 맞춘 칸(프리팹에는 캔버스 폭이 없음): 기준 해상도 폭
         if (size.x > room.x || size.y > room.y) bad.AppendLine(box.transform.parent.name + "/" + box.name + " \"" + text.Replace("\n", " | ") + "\" " + size + " > " + room);

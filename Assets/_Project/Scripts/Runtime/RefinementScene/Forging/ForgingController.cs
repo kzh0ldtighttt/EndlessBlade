@@ -100,7 +100,21 @@ public class ForgingController : MonoBehaviour
     public bool CanAssemble => _session.CanAssemble;
 
     readonly System.Random _rng = new System.Random();
-    ForgingSession NewSession() => new ForgingSession(minLengthHits, maxLengthHits, minShapeHits, maxShapeHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, _rng, temperHits, maxQuenches);
+    ForgingSession NewSession() => NewSession(temperHits, maxQuenches);
+    ForgingSession NewSession(int hits, int quenches) => new ForgingSession(minLengthHits, maxLengthHits, minShapeHits, maxShapeHits, coolSeconds, minHeat, heatSeconds, finalCoolSeconds, _rng, hits, quenches);
+
+    /// <summary>i번 칸의 손님 검을 job대로 손볼 상태로 둔다.</summary>
+    public void BeginRepair(int i, in RepairJob job)
+    {
+        _sessions[i] = NewSession(job.hits, Mathf.Max(1, job.quenches));
+        _sessions[i].BeginRepair(job.quenches > 0, job.startGrind / 100f);
+    }
+
+    /// <summary>지금 재료가 팔리거나 돌려줘 없어졌으면 놓여 있는 다른 재료로.</summary>
+    public void SelectNext()
+    {
+        for (int i = 0; i < ores.Count; i++) if (!ores.IsSold(i) && Select(ores[i])) return;
+    }
 
     /// <summary>i번 광석의 진행을 처음(원석)으로(판매 뒤 새로 구매).</summary>
     public void Renew(int i)
@@ -281,7 +295,8 @@ public class ForgingController : MonoBehaviour
     {
         bool tempering = _session.IsShaped;
         if (!_session.RegisterHit(_bonus ? bonusHits : 1)) return;
-        float clarity = tempering ? (temperHits > 1 ? (_session.TemperHits - 1f) / (temperHits - 1f) : 1f) : -1f;   // 준비 타격: 1타 일반음 → 10타 가장 맑은 음
+        int goal = _session.TemperGoal;
+        float clarity = tempering ? (goal > 1 ? (_session.TemperHits - 1f) / (goal - 1f) : 1f) : -1f;   // 준비 타격: 1타 일반음 → 10타 가장 맑은 음
         feedback.Play(ores.Index, _strikePoint, strength, _bonus, ore.Shake, clarity);
         if (!tempering) ore.MorphTo(_session.Form, (float)_session.Hits / _session.TargetHits, _bonus ? bonusHits : 1);   // 표면 혼합 = 보너스 포함 누적 타수 / 목표, 담금질 회차 타격은 길이·형태 그대로
         if (!tempering && _session.IsShaped) Shaped?.Invoke();

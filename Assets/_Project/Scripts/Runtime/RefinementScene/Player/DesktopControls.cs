@@ -52,6 +52,11 @@ public class DesktopControls : MonoBehaviour
             widthEdit.Drive(Notches(mouse), use);
             return;
         }   // 휠 = 폭, E = 확정만(이동·시점·감상 없음)
+        if (trade && trade.BoardOpen)   // 게시판 화면: 마우스로 고르고 E로 닫음(이동·시점 없음)
+        {
+            if (use) trade.CloseBoard(); else hud.ShowBoard();
+            return;
+        }
         if (_inspecting) { Inspect(keyboard, mouse); return; }
         if (work.Working) { Work(keyboard, mouse, use, relocked); return; }
         _leaving = false;
@@ -183,16 +188,16 @@ public class DesktopControls : MonoBehaviour
             if (mouse.rightButton.isPressed) inspect.Pan(delta);
         }
         hud.ShowInspect(!inspect.Closing);
-        if (!inspect.Closing) hud.ShowStats(work.CurrentOre, forging.Durability, forging.MaxQuenches, GrindMap.Percent(forging.Grind));
+        if (!inspect.Closing) hud.ShowStats(work.CurrentOre, forging.Durability, forging.Session.MaxQuenches, GrindMap.Percent(forging.Grind));
     }
 
-    /// <summary>작업 모드(조립대 제외)·일시 정지에서는 커서를 풀고, 그 밖에는 화면 중앙에 잠근다. 이번 프레임에 잠갔으면 true.</summary>
+    /// <summary>작업 모드(조립대 제외)·게시판·일시 정지에서는 커서를 풀고, 그 밖에는 화면 중앙에 잠근다. 이번 프레임에 잠갔으면 true.</summary>
     bool UpdateCursor()
     {
         // 창 전환·브라우저 Esc 등으로 잠금만 풀린 경우(Esc가 게임에 오지 않을 수 있음) 일시 정지로 본다
         if (_locked && _wasLocked && Cursor.lockState != CursorLockMode.Locked && !GamePause.BlocksInput) GamePause.Request();
         _wasLocked = Cursor.lockState == CursorLockMode.Locked;
-        bool locked = !GamePause.IsPaused && (!work.Working || work.Assembling);
+        bool locked = !GamePause.IsPaused && (!work.Working || work.Assembling) && !(trade && trade.BoardOpen);
         if (locked == _locked) return false;
         _locked = locked;
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;

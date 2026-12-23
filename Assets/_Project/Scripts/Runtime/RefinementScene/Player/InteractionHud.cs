@@ -182,6 +182,13 @@ public class InteractionHud : MonoBehaviour
         grindStat.Hide();
     }
 
+    /// <summary>게시판 화면: 조준점을 끄고 닫기 안내만.</summary>
+    public void ShowBoard()
+    {
+        ClearAim();
+        Corner("corner.close");
+    }
+
     public void Clear()
     {
         ClearAim();
@@ -201,6 +208,7 @@ public class InteractionHud : MonoBehaviour
     {
         switch (_cornerKey)
         {
+            case "corner.close":
             case "corner.leave": return Loc.Get(_cornerKey, PlayKeys.Use);
             case "corner.inspect": return Loc.Get(_cornerKey, PlayKeys.LampUp + "/" + PlayKeys.LampDown, Loc.Get("key.wheelClick"));
             case "corner.placing": return Loc.Get(_cornerKey, Loc.Get("key.wheel"), PlayKeys.Use, PlayKeys.Place);

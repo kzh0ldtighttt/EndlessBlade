@@ -44,6 +44,7 @@ public class TongsTestKeys : MonoBehaviour
         var ore = ores.Current;
         if (key <= 2)
         {
+            if (ores.OnLoan) return;   // 손님 검은 처음부터 다시 만들지 않음
             if (s.OnGrinder && (key == 1 || !ore.IsFinished)) return;   // 연마 자세는 칼날 형상을 전제
             if (key == 1) s.TestRestart(); else s.TestShaped();
             ore.ResetShape(key == 2);

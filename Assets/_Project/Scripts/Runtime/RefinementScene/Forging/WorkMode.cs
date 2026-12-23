@@ -24,6 +24,8 @@ public class WorkMode : MonoBehaviour
     [SerializeField] OreSet ores;
     [SerializeField] HandCarry hand;
     [SerializeField] WorkStation bench;
+    [Tooltip("집게·망치의 원래 자리(도구 진열대)")]
+    [SerializeField] WorkStation toolRack;
     [SerializeField] ArmReach reach;
     [SerializeField] WorkStation anvil;
     [Tooltip("담금질 기름통(E 한 번에 담금질까지 하고 스스로 종료)")]
@@ -60,8 +62,10 @@ public class WorkMode : MonoBehaviour
     public bool Grinding => Working && grind && _at == grind;
     bool IsAssembly(WorkStation station) => assembly && station == assembly.Station;
     bool IsLectern(WorkStation station) => lectern && station == lectern.Station;
-    /// <summary>도구·재료를 두는 진열대(작업 모드 없음).</summary>
+    /// <summary>재료를 두는 진열대(작업 모드 없음).</summary>
     public WorkStation Bench => bench;
+    /// <summary>집게·망치의 원래 자리(작업 모드 없음).</summary>
+    public WorkStation ToolRack => toolRack;
     /// <summary>지금 다루는 광석.</summary>
     public OreView CurrentOre => ore;
     /// <summary>재료가 놓인 작업대(들고 있으면 의미 없음).</summary>
@@ -88,9 +92,9 @@ public class WorkMode : MonoBehaviour
     public Transform HeldItem => motions.Tongs.Holding || hand.Holding ? ore.transform : null;
     public Collider TongsTouch => motions.Tongs.Touch;
     public Collider HammerTouch => motions.Hammer.Touch;
-    /// <summary>놓인 집게·망치가 있는 작업대(원래 자리 = 진열대, 세워 두었으면 그 작업대).</summary>
-    public WorkStation TongsAt => motions.Tongs.Parked ? _tongsAt : bench;
-    public WorkStation HammerAt => motions.Hammer.Parked ? _hammerAt : bench;
+    /// <summary>놓인 집게·망치가 있는 작업대(원래 자리 = 도구 진열대, 세워 두었으면 그 작업대).</summary>
+    public WorkStation TongsAt => motions.Tongs.Parked ? _tongsAt : toolRack;
+    public WorkStation HammerAt => motions.Hammer.Parked ? _hammerAt : toolRack;
 
     bool NeedsTools => forging.Step != ForgeStep.SelectTongs && !forging.IsDone && !motions.Tongs.InHand;
     bool NeedsOre => motions.Tongs.InHand && !motions.Tongs.Holding && !forging.IsDone && !(forging.Step == ForgeStep.PickOre && OreAt == bench);
@@ -111,7 +115,7 @@ public class WorkMode : MonoBehaviour
         pose = default;
         slot = true;
         if (station == Storage) return !forging.IsDone && ores.FreeSlot(Storage, out pose);
-        if (station != bench) return false;
+        if (station != bench || ores.OnLoan) return false;   // 손님 검은 진열하지 않음
         if (forging.Pristine && !ore.IsLong) { pose = ore.Home; slot = false; return true; }
         return (forging.CanComplete || forging.IsDone) && ores.FreeSlot(bench, out pose);
     }
@@ -123,7 +127,7 @@ public class WorkMode : MonoBehaviour
         if (station == barrel) return motions.Tongs.Holding && forging.CanQuench;   // 담금질할 차례의 칼날을 물었을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding;
-        if (IsAssembly(station)) return ore.IsLong && forging.CanAssemble && (motions.Tongs.Holding || hand.Holding || OreAt == station);   // 담금질을 마친 칼날(연마율 무관)을 들었거나 이미 받침에 있음
+        if (IsAssembly(station)) return ore.IsLong && !ores.OnLoan && forging.CanAssemble && (motions.Tongs.Holding || hand.Holding || OreAt == station);   // 담금질을 마친 칼날(연마율 무관)을 들었거나 이미 받침에 있음
         return true;
     }
 
@@ -135,7 +139,7 @@ public class WorkMode : MonoBehaviour
             case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : IsAssembly(station) ? reach.ToPoint(assembly.Cradle.position) && assembly.Station.Beside(player.transform.position) : IsLectern(station) ? true : reach.ToBarrel;
             case AimAction.PickTongs: return reach.ToTongs;
             case AimAction.PickHammer: return reach.ToHammer;
-            case AimAction.PutDown: return HeldItem ? PutPose(station, out var rest, out _) && reach.ToRest(motions.Rested(rest)) : station == bench && reach.ToTools;
+            case AimAction.PutDown: return HeldItem ? PutPose(station, out var rest, out _) && reach.ToRest(motions.Rested(rest)) : station == toolRack && reach.ToTools;
             case AimAction.Interact: return assistant && assistant.InReach;
             default: return reach.ToOreOf(target ? target : ore);
         }

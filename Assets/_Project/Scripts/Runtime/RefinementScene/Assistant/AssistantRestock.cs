@@ -1,0 +1,80 @@
+using UnityEngine;
+
+/// <summary>조수의 파츠 보충: 조립대 재고가 비고 소지금으로 채울 수 있으면, 배회 중 서 있을 때 조립대 옆으로 걸어가 도착한 뒤 값을 치르고 채운다.
+/// 가는 길에 다른 행동(구경·볼 꼬집기)이 끼어들거나 막히면 아무것도 치르지 않고 그만두고, retrySeconds 뒤 다시 살핀다.</summary>
+public class AssistantRestock : MonoBehaviour
+{
+    [SerializeField] AssistantWalker walker;
+    [SerializeField] AssemblyBench bench;
+    [Tooltip("소지금")]
+    [SerializeField] TradeCounter trade;
+    [Tooltip("조립대 옆 설 자리(앞에서부터 갈 수 있는 곳)")]
+    [SerializeField] Transform[] spots;
+    [Tooltip("도착해서 채울 때까지, 채우고 돌아설 때까지(초)")]
+    [SerializeField, Min(0f)] float placeSeconds = 0.6f;
+    [Tooltip("그만둔 뒤 다시 살피는 간격(초)")]
+    [SerializeField, Min(0.1f)] float retrySeconds = 3f;
+    [Tooltip("이만큼(초) 제자리면 막힌 것으로 보고 그만둠")]
+    [SerializeField, Min(0.5f)] float stuckSeconds = 5f;
+
+    enum State { Watch, Go, Place, Leave }
+
+    State _state;
+    int _trip;
+    float _wait, _stuck;
+    Vector3 _last;
+
+    /// <summary>보충하러 가는 중이거나 채우는 중.</summary>
+    public bool Running => _state != State.Watch;
+
+    void Update()
+    {
+        if (Running && walker.Trip != _trip) { Stop(); return; }   // 다른 행동이 조수를 데려감: 이동은 그쪽이 맡음
+        switch (_state)
+        {
+            case State.Watch:
+                if ((_wait -= Time.deltaTime) > 0f || !walker.Idle || !bench.Shelf.CanRefill(trade.Purse.Money)) return;
+                if (!Go()) _wait = retrySeconds;
+                return;
+            case State.Go:
+                if (walker.Holding) { _state = State.Place; _wait = placeSeconds; return; }
+                _stuck = (walker.Feet - _last).sqrMagnitude > 1e-6f ? 0f : _stuck + Time.deltaTime;
+                _last = walker.Feet;
+                if (_stuck < stuckSeconds) return;
+                Stop();
+                walker.Resume();
+                return;
+            case State.Place:
+                if ((_wait -= Time.deltaTime) > 0f) return;
+                bench.Shelf.Refill(trade.Purse);
+                _state = State.Leave;
+                _wait = placeSeconds;
+                return;
+            case State.Leave:
+                if ((_wait -= Time.deltaTime) > 0f) return;
+                Stop();
+                walker.Resume();
+                return;
+        }
+    }
+
+    bool Go()
+    {
+        foreach (var s in spots)
+        {
+            if (!walker.TravelTo(s.position, 1f, bench.Cradle.position)) continue;
+            _trip = walker.Trip;
+            _state = State.Go;
+            _stuck = 0f;
+            _last = walker.Feet;
+            return true;
+        }
+        return false;
+    }
+
+    void Stop()
+    {
+        _state = State.Watch;
+        _wait = retrySeconds;
+    }
+}

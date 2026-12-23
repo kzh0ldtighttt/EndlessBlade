@@ -15,7 +15,6 @@ MonoBehaviour:
   partId: HandleC
   displayName: HandleC
   slot: 2
-  concept: 3
   prefab: {fileID: -6659925394691685492, guid: 921f7965ba3513d4194a08a3ea38e73d, type: 3}
   scale: {x: 0.35, y: 0.35, z: 0.35}
   attachSound: 2

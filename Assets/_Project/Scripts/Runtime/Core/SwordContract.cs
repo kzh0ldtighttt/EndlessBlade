@@ -28,8 +28,6 @@ public class SwordContract : ScriptableObject
     [Tooltip("두 만족 목표에 모두 도달했을 때")]
     [Min(0)] public int satisfiedFame = 2;
     [Min(0)] public int unsatisfiedFame = 0;
-    [Tooltip("가드·손잡이 콘셉트 일치 명성")]
-    [Min(0)] public int setFame = 1;
     [Tooltip("보석이 붙어 있을 때 추가 대금(G)과 명성")]
     [Min(0)] public int gemPrice = 40;
     [Min(0)] public int gemFame = 1;

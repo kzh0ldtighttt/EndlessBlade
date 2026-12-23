@@ -1,9 +1,10 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>Esc나 오른쪽 위 일시 정지 버튼(씬에서 비우면 Esc만)으로 게임을 멈추고, 그 뒤의 새 키·클릭으로 다시 움직이게 한다.
-/// resumeButton이 있으면(재련 씬의 환경설정) Esc나 그 버튼으로만 재개해, 설정을 만지는 동안 정지가 풀리지 않는다.
+/// 메뉴를 누를 수 있으면(resumeButtons와 EventSystem이 있는 씬) Esc나 그 버튼으로만 재개해, 설정을 만지는 동안 정지가 풀리지 않는다.
 /// cursorOnlyWhenPaused면 하드웨어 커서를 일시 정지 화면이 열린 동안에만 보인다(씬 시작·재개·씬 종료 때 숨김, 입력 위치는 그대로 받음).
 /// 씬마다 하나(PauseOverlay 프리팹)이며 씬과 함께 사라진다. 멈춘 채 사라지면 시간·소리를 되돌린다.
 /// 다른 입력 스크립트보다 먼저 돌아 BlocksInput을 세우므로, 멈추거나 재개한 누름이 게임 조작으로 이어지지 않는다.</summary>
@@ -13,8 +14,8 @@ public class GamePause : MonoBehaviour
     [Tooltip("누르면 일시 정지하는 버튼 영역(Overlay Canvas)")]
     [SerializeField] RectTransform pauseButton;
     [SerializeField] PauseScreen screen;
-    [Tooltip("계속하기 버튼. 있으면 Esc나 이 버튼으로만 재개, 비우면 아무 누름으로 재개")]
-    [SerializeField] Button resumeButton;
+    [Tooltip("계속하기 버튼들(메뉴·환경설정). 있으면 Esc나 이 버튼으로만 재개, 비우거나 EventSystem이 없는 씬이면 아무 누름으로 재개")]
+    [SerializeField] Button[] resumeButtons;
     [Tooltip("하드웨어 커서를 일시 정지 화면이 열린 동안에만 표시(재련 씬). 끄면 커서는 항상 보임")]
     [SerializeField] bool cursorOnlyWhenPaused;
 
@@ -34,7 +35,7 @@ public class GamePause : MonoBehaviour
         if (_active != null && _active != this) { Destroy(gameObject); return; }
         _active = this;
         Cursor.visible = !cursorOnlyWhenPaused;
-        if (resumeButton) resumeButton.onClick.AddListener(Resume);
+        foreach (var b in resumeButtons) b.onClick.AddListener(Resume);
     }
 
     void OnDestroy()
@@ -48,7 +49,7 @@ public class GamePause : MonoBehaviour
     void Update()
     {
         if (AssistantJwgSwitch.BlocksInput) return;
-        if (_paused) { if (resumeButton ? EscPressed() : NewPress()) Resume(); return; }   // 멈춘 프레임의 누름은 여기 오지 않으므로 바로 풀리지 않는다
+        if (_paused) { if (resumeButtons.Length > 0 && EventSystem.current ? EscPressed() : NewPress()) Resume(); return; }   // 멈춘 프레임의 누름은 여기 오지 않으므로 바로 풀리지 않는다
         if (_waitRelease)
         {
             _waitRelease = PointerActive();   // 뗀 프레임까지 막아야 게임이 '뗌'을 탭으로 읽지 않는다

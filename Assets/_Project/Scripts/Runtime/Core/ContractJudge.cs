@@ -4,14 +4,12 @@ using System;
 [Flags]
 public enum Refusal { None = 0, WrongDesign = 1, LowGrind = 2, LowQuench = 4 }
 
-/// <summary>제출한 실제 검: 도안, 재련 세션의 연마율(%, 화면 표시와 같은 GrindMap.Percent)·담금질 횟수, 조립된 가드·손잡이 콘셉트(없으면 None)·보석 유무.</summary>
+/// <summary>제출한 실제 검: 도안, 재련 세션의 연마율(%, 화면 표시와 같은 GrindMap.Percent)·담금질 횟수, 보석 유무.</summary>
 public struct SwordFacts
 {
     public PartDefinition design;
     public int grindPercent, quenches;
-    public PartConcept guard, handle;
     public bool gem;
-    public bool Set => guard != PartConcept.None && guard == handle;
 }
 
 /// <summary>판정 결과. refusal이 None이 아니면 거절(나머지 0).</summary>
@@ -38,7 +36,7 @@ public static class ContractJudge
         r.grindBonus = Bonus(c.basePrice, grind ? c.grindBonus.y : c.grindBonus.x);
         r.quenchBonus = Bonus(c.basePrice, quench ? c.quenchBonus.y : c.quenchBonus.x);
         r.gemPay = f.gem ? c.gemPrice : 0;
-        r.fame = (grind && quench ? c.satisfiedFame : c.unsatisfiedFame) + (f.Set ? c.setFame : 0) + (f.gem ? c.gemFame : 0);
+        r.fame = (grind && quench ? c.satisfiedFame : c.unsatisfiedFame) + (f.gem ? c.gemFame : 0);
         return r;
     }
 

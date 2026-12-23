@@ -15,7 +15,6 @@ MonoBehaviour:
   partId: GuardD
   displayName: GuardD
   slot: 1
-  concept: 4
   prefab: {fileID: -5084142139223664414, guid: e0a148043eb091d46a2c5f3f8302fc89, type: 3}
   scale: {x: 0.45, y: 0.45, z: 0.7}
   attachSound: 0

@@ -25,6 +25,9 @@ public class ForgingMotions : MonoBehaviour
     [Tooltip("모루 위에서 회전하기 전에 소재를 띄울 간격(m)")]
     [SerializeField, Min(0.02f)] float anvilClearance = 0.17f;
 
+    [Tooltip("망치 대기 지점(모루에 놓은 소재 기준 m, +z = 칼끝 방향, +y = 위)")]
+    [SerializeField] Vector3 hammerAside = new Vector3(0f, 0.05f, 0.45f);
+
     OreView ore => ores.Current;
 
     public TongsRig Tongs => tongs;
@@ -110,7 +113,12 @@ public class ForgingMotions : MonoBehaviour
         yield return Place(rest.position, rest.rotation, 0f);
     }
 
-    public IEnumerator ReadyHammer() => hammer.InHand ? hammer.Ready(ore.TopCenter) : Nothing();
+    /// <summary>망치를 모루의 칼끝 쪽(플레이어 오른쪽) 바깥에서 대기시킨다(소재 길이와 상관없이 같은 자리라 다음 보너스 표시를 가리지 않음).</summary>
+    public IEnumerator ReadyHammer()
+    {
+        var rest = AnvilRest;
+        return hammer.InHand ? hammer.Ready(rest.position + rest.rotation * hammerAside) : Nothing();
+    }
 
     /// <summary>통 입구 위로 옮겨 칼끝부터 수직으로 담그고, 다 식으면 입구 위까지 수직으로 꺼낸 뒤 든다.</summary>
     public IEnumerator Quench(Action onSurface, Func<bool> cooled)

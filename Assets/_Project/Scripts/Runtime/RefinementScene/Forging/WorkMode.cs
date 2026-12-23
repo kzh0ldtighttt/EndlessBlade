@@ -127,11 +127,12 @@ public class WorkMode : MonoBehaviour
         return true;
     }
 
+    // 도안서는 집는 것이 없어 팔 길이를 보지 않는다: 조준 거리(AimSelector.reach) 안이면 도안 아이콘과 E가 함께 된다
     bool Reaches(AimAction action, WorkStation station, OreView target = null)
     {
         switch (action)
         {
-            case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : IsAssembly(station) ? reach.ToPoint(assembly.Cradle.position) && assembly.Station.Beside(player.transform.position) : IsLectern(station) ? reach.ToPoint(lectern.Point) : reach.ToBarrel;
+            case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : IsAssembly(station) ? reach.ToPoint(assembly.Cradle.position) && assembly.Station.Beside(player.transform.position) : IsLectern(station) ? true : reach.ToBarrel;
             case AimAction.PickTongs: return reach.ToTongs;
             case AimAction.PickHammer: return reach.ToHammer;
             case AimAction.PutDown: return HeldItem ? PutPose(station, out var rest, out _) && reach.ToRest(motions.Rested(rest)) : station == bench && reach.ToTools;

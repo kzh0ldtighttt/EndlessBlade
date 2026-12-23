@@ -26,7 +26,9 @@ public static class GameSettings
         PlayerPrefs.SetFloat(Key(s), SettingOptions.Value(s, index));
         Apply(s);
         if (s == Setting.Sfx) SfxChanged?.Invoke();
-        if (s == Setting.Language) LanguageChanged?.Invoke();
+        if (s != Setting.Language) return;
+        PlayerPrefs.Save();   // 일시 정지를 풀지 않고 꺼도 남게
+        LanguageChanged?.Invoke();
     }
 
     static string Key(Setting s) => "Setting." + s;

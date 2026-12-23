@@ -17,6 +17,12 @@ MonoBehaviour:
   slot: 3
   prefab: {fileID: 8688467083786147558, guid: 5f16f6a932ddbd94fb1f26ab294b82e9, type: 3}
   scale: {x: 0.09, y: 0.09, z: 0.09}
+  attachSound: 1
+  tint: {r: 1, g: 0.06, b: 0.09, a: 1}
+  sparkle: 1
+  sparkleColor: {r: 1, g: 0.025, b: 0.04, a: 1}
+  metallic: 0.25
+  roughness: 0.08
   plug:
     id: plug
     position: {x: 0, y: 0, z: 0}
@@ -24,12 +30,10 @@ MonoBehaviour:
     radius: 0.25
     accepts: 0
   sockets: []
-  tint: {r: 1, g: 0.06, b: 0.09, a: 1}
-  attachSound: 1
-  sparkle: 1
-  sparkleColor: {r: 1, g: 0.025, b: 0.04, a: 1}
-  metallic: 0.25
-  roughness: 0.08
+  fit: {fileID: 0}
+  grip: {x: 0, y: 0, z: 0}
+  gripRadius: 0
+  grindIcon: {fileID: 0}
   baseStats:
     attack: 0
     weight: 0

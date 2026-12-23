@@ -22,6 +22,5 @@ MonoBehaviour:
   quenchBonus: {x: 0.1, y: 0.3}
   satisfiedFame: 2
   unsatisfiedFame: 0
-  setFame: 1
   gemPrice: 40
   gemFame: 1

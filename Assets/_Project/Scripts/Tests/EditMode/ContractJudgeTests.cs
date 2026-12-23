@@ -12,7 +12,7 @@ public class ContractJudgeTests
     {
         _a = ScriptableObject.CreateInstance<PartDefinition>();
         _b = ScriptableObject.CreateInstance<PartDefinition>();
-        _terms = ScriptableObject.CreateInstance<SwordContract>();   // 기본값: 100G, 보너스 10%/30%, 만족 명성 2, 세트 1, 보석 40G·1
+        _terms = ScriptableObject.CreateInstance<SwordContract>();   // 기본값: 100G, 보너스 10%/30%, 만족 명성 2, 보석 40G·1
         _o = new SwordOrder(_terms, _a, 30, 80, 1, 3);
     }
 
@@ -53,17 +53,13 @@ public class ContractJudgeTests
     }
 
     [Test]
-    public void MatchingConcepts_AddFame_GemAddsPayAndFame()
+    public void Gem_AddsPayAndFame()
     {
         var f = F(80, 3);
-        f.guard = PartConcept.C; f.handle = PartConcept.C; f.gem = true;
+        f.gem = true;
         var r = ContractJudge.Judge(_o, f);
         Assert.AreEqual(200, r.Total);
-        Assert.AreEqual(4, r.fame);
-        f.handle = PartConcept.D;
-        Assert.AreEqual(3, ContractJudge.Judge(_o, f).fame, "콘셉트 다르면 세트 없음");
-        f.guard = f.handle = PartConcept.None;
-        Assert.AreEqual(3, ContractJudge.Judge(_o, f).fame, "분류 없음끼리는 세트 아님");
+        Assert.AreEqual(3, r.fame);
     }
 
     [Test]

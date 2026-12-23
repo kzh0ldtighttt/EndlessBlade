@@ -15,7 +15,6 @@ MonoBehaviour:
   partId: HandleB
   displayName: HandleB
   slot: 2
-  concept: 2
   prefab: {fileID: 8688467083786147558, guid: 011c377e2b7b1a5439675cd5d782d818, type: 3}
   scale: {x: 0.35, y: 0.35, z: 0.35}
   attachSound: 2

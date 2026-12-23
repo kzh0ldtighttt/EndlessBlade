@@ -114,8 +114,6 @@ public class TradeCounter : MonoBehaviour
         var f = new SwordFacts { design = sword.Design, grindPercent = GrindMap.Percent(forging.Grind), quenches = forging.Durability };
         var fit = sword.GetComponentInChildren<SwordAssembly>();
         if (!fit) return f;
-        if (fit.TryGetPart(PartSlot.Guard, out var guard, out _)) f.guard = guard.concept;
-        if (fit.TryGetPart(PartSlot.Handle, out var handle, out _)) f.handle = handle.concept;
         fit.CollectAttachments(_parts);
         foreach (var p in _parts) f.gem |= p.def.slot == PartSlot.Ornament;
         return f;

@@ -5,6 +5,7 @@ using UnityEngine;
 /// <summary>오른손 망치(작업대에 놓인 기존 망치, 자식: 타격면 마커 face·오른손·터치 콜라이더).
 /// 작업대(Rest) → 카메라 오른쪽 아래에 들림(Carry) → 모루 위 원석 위에서 대기(Ready) → 내려치기. 연마 중엔 연마대 옆에 잠시 기대어 둔다(Parked, 손에 들지 않음).
 /// 내려치기: 오른손(손잡이를 쥔 점)을 축으로 위·뒤로 크게 들어 올린 뒤 넓은 호로 빠르게 내리치고, 닿는 순간 onContact(강도), 짧게 튀어 오른 뒤 대기 자세로.
+/// 대기 자세는 모루에 들어올 때 정한 하나뿐이라, 어디를 쳐도 같은 곳으로 돌아온다.
 /// 닿은 뒤엔 손과 함께 짧게 튀고 감쇠하는 떨림을 준다. 내려치는 동안만 머리 궤적 잔상(trail)을 그린다.
 /// 강도(minStrength~1)는 매번 무작위로 정해 들어 올리는 각도·당김·내려치는 속도·반동에 쓴다.</summary>
 [DefaultExecutionOrder(100)]
@@ -54,7 +55,7 @@ public class HammerRig : MonoBehaviour
     [SerializeField, Min(0.05f)] float moveSeconds = 0.45f;
 
     Mode _mode;
-    Pose _rest, _from, _contact, _park;
+    Pose _rest, _from, _contact, _park, _ready;
     Vector3 _wrist, _handle, _axis, _shakeAxis;
     float _blend = 1f;
     float _fromLift;
@@ -92,10 +93,11 @@ public class HammerRig : MonoBehaviour
         return Blend(Mode.Parked);
     }
 
-    /// <summary>contact 위 대기 자세로 옮긴다.</summary>
+    /// <summary>contact 위 대기 자세로 옮긴다. 다음 Ready까지 타격 뒤에도 이 자세로 돌아온다.</summary>
     public IEnumerator Ready(Vector3 contact)
     {
         SetPath(contact);
+        _ready = Path(readyAngle, 0f);
         return Blend(Mode.Ready);
     }
 
@@ -142,7 +144,7 @@ public class HammerRig : MonoBehaviour
             since += Time.deltaTime;
             t = Next(t, settleSeconds);
             float e = t * t * (3f - 2f * t);
-            Put(Shake(Path(Mathf.Lerp(bounce, readyAngle, e), lift * (1f - e)), since, strength));
+            Put(Shake(Lerp(Path(bounce, lift), _ready, e), since, strength));
         }
         _mode = Mode.Ready;
     }
@@ -160,7 +162,7 @@ public class HammerRig : MonoBehaviour
     {
         if (_mode == Mode.Swing) return;   // 내려치기 코루틴이 직접 움직임
         var to = _mode == Mode.Carry ? CarryPose()
-               : _mode == Mode.Ready ? Path(readyAngle, 0f)
+               : _mode == Mode.Ready ? _ready
                : _mode == Mode.Parked ? _park : _rest;
         if (_blend < 1f)
         {

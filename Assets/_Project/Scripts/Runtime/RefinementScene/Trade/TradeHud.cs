@@ -14,7 +14,7 @@ public class TradeHud : MonoBehaviour
     [Header("납품 창구 확인표(요구 도안 + 맞음 표식, 지금 값 / 최소치)")]
     [SerializeField] GameObject check;
     [SerializeField] RawImage checkDesign;
-    [SerializeField] IconLabel checkMatch, checkGrind, checkQuench, checkSet, checkGem;
+    [SerializeField] IconLabel checkMatch, checkGrind, checkQuench, checkGem;
     [Header("광석 가격")]
     [SerializeField] IconLabel price;
     [Header("거절·정산 결과(잠시 표시)")]
@@ -41,14 +41,13 @@ public class TradeHud : MonoBehaviour
     public GameObject Check(in SwordFacts f, SwordOrder o)
     {
         bool match = f.design == o.design;
-        int key = ((match ? 1 : 0) * 2 + (f.Set ? 1 : 0)) * 2 + (f.gem ? 1 : 0) + f.grindPercent * 8 + f.quenches * 8000;
+        int key = (match ? 2 : 0) + (f.gem ? 1 : 0) + f.grindPercent * 4 + f.quenches * 4000;
         if (key != _checkKey)
         {
             _checkKey = key;
             checkMatch.Show(match);
             checkGrind.Show(f.grindPercent + "% / " + string.Format(GrindNeed, o.minGrind));
             checkQuench.Show(f.quenches + " / " + string.Format(QuenchNeed, o.minQuench));
-            checkSet.Show(f.Set);
             checkGem.Show(f.gem);
         }
         SetDesign(checkDesign, o.design);

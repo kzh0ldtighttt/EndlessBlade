@@ -1,8 +1,6 @@
 using UnityEngine;
 
 public enum PartSlot { Blade, Guard, Handle, Ornament }
-/// <summary>가드·손잡이 세트 분류(같은 콘셉트끼리 조립하면 수주 명성 보너스). 이름이 아니라 이 값으로 비교한다.</summary>
-public enum PartConcept { None, A, B, C, D }
 
 /// <summary>결합 시 어떤 재질의 소리를 낼지.</summary>
 public enum PartSound { Metal, Gem, Soft, None }
@@ -17,7 +15,6 @@ public class PartDefinition : ScriptableObject
     public string partId;
     public string displayName;
     public PartSlot slot;
-    public PartConcept concept;               // 가드·손잡이: 세트 분류(None = 세트 없음)
     public GameObject prefab;
     public Vector3 scale = Vector3.one;       // 검 안에서의 크기
     public PartSound attachSound = PartSound.Metal;   // 결합 효과음 재질 (보석·가죽 등 비금속은 금속 소리 금지)

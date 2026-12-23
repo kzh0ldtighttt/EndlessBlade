@@ -31,12 +31,12 @@ MonoBehaviour:
     accepts: 0
   sockets:
   - id: OrnamentSocket
-    position: {x: 0, y: -0.152, z: -0.05}
+    position: {x: 0, y: -0.014, z: -0.06}
     euler: {x: 0, y: 0, z: 0}
     radius: 0.1
     accepts: 3
   - id: OrnamentSocketBack
-    position: {x: 0, y: -0.152, z: 0.05}
+    position: {x: 0, y: -0.014, z: 0.06}
     euler: {x: 0, y: 180, z: 0}
     radius: 0.1
     accepts: 3

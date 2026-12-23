@@ -78,6 +78,8 @@ public class ForgingController : MonoBehaviour
     public ForgingSession Session => _session;
     /// <summary>실제 타격으로 1차 형태 가공을 마친 순간(테스트 단축키로는 안 남).</summary>
     public event System.Action Shaped;
+    /// <summary>담금질 준비의 마지막 타격이 닿은 순간(회차마다 한 번, 식어서 다시 달굴 때는 안 남).</summary>
+    public event System.Action QuenchPrepared;
     /// <summary>진열대에 놓아 가공이 최종 완료된 순간.</summary>
     public event System.Action Completed;
     public int MaxQuenches => maxQuenches;
@@ -283,6 +285,7 @@ public class ForgingController : MonoBehaviour
         feedback.Play(ores.Index, _strikePoint, strength, _bonus, ore.Shake, clarity);
         if (!tempering) ore.MorphTo(_session.Form, (float)_session.Hits / _session.TargetHits, _bonus ? bonusHits : 1);   // 표면 혼합 = 보너스 포함 누적 타수 / 목표, 담금질 회차 타격은 길이·형태 그대로
         if (!tempering && _session.IsShaped) Shaped?.Invoke();
+        if (tempering && _session.QuenchReady) QuenchPrepared?.Invoke();   // 준비가 끝나면 ToQuench라 더 칠 수 없음
     }
 
     /// <summary>작업 모드에 들어갈 때 바라볼 점.</summary>

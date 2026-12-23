@@ -108,8 +108,12 @@ public class TradeHud : MonoBehaviour
     static void SetDesign(RawImage image, PartDefinition design)
     {
         var icon = design ? design.grindIcon : null;
-        image.texture = icon;
         image.gameObject.SetActive(icon);
+        if (image.texture == icon) return;   // 확인표는 매 프레임 부름
+        image.texture = icon;
+        if (!icon) return;
+        var box = image.GetComponent<LayoutElement>();   // 칸 크기는 도안과 상관없이 고정(옆 수치가 밀리지 않게)
+        image.uvRect = SilhouetteRect.Fit(SilhouetteRect.Of(icon.GetPixels32(), icon.width, icon.height), icon.width, icon.height, box.preferredHeight / box.preferredWidth);
     }
 
     void Update()

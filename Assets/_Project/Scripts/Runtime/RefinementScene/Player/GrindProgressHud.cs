@@ -4,7 +4,8 @@ using UnityEngine.UI;
 /// <summary>연마 작업 모드 진행도: 좌측 상단 칼날 아이콘 두 개(위 = 앞면(면 0), 아래 = 뒷면(면 1)). 칸별 연마량을 0% 빨강 ~ 100% 초록으로 칠하고
 /// 지금 숫돌에 닿는 면(GrindingStation.DownFace)에 테두리를 켠다. 연마 모드가 아니면 숨기고, 연마 상태는 GrindGloss의 지도에서 그대로 이어 읽는다.
 /// 실루엣 = 지금 광석 도안(OreView.Design)의 grindIcon(칼날 모델 정투영, 탱 끝까지, 칼끝 오른쪽). 마스크 열마다 지도 길이 칸을 대응(Core/GrindIconMap)하고,
-/// 아이콘 아래에는 칼날 전체의 면적 가중 연마율(정수 %, GrindMap.Percent)을 둔다. 아이콘은 광석·도안·지도가 바뀔 때만 다시 만든다. 마스크가 없으면 아이콘 칸 전체를 칼날로 본다.</summary>
+/// 아이콘 아래에는 칼날 전체의 면적 가중 연마율(정수 %, GrindMap.Percent)을 둔다. 아이콘은 광석·도안·지도가 바뀔 때만 다시 만든다. 마스크가 없으면 아이콘 칸 전체를 칼날로 본다.
+/// 여백을 뺀 칼날 그림이 칸에 꽉 차게 uv로 맞춘다(SilhouetteRect.Fit, 원본 비율).</summary>
 public class GrindProgressHud : MonoBehaviour
 {
     [SerializeField] GrindingStation grinder;
@@ -76,8 +77,16 @@ public class GrindProgressHud : MonoBehaviour
             _pixels = new Color32[w * h];
             _alpha = new byte[w * h];
         }
-        if (_mask) { var src = _mask.GetPixels32(); for (int i = 0; i < src.Length; i++) _alpha[i] = src[i].a; }
+        var view = new Rect(0f, 0f, 1f, 1f);
+        if (_mask)
+        {
+            var src = _mask.GetPixels32();
+            for (int i = 0; i < src.Length; i++) _alpha[i] = src[i].a;
+            var box = front.rectTransform.rect;
+            view = SilhouetteRect.Fit(SilhouetteRect.Of(src, w, h), w, h, box.height / box.width);
+        }
         else for (int i = 0; i < _alpha.Length; i++) _alpha[i] = 255;
+        front.uvRect = back.uvRect = view;   // 보이는 영역만 맞추고 텍스처·지도 대응은 그대로
         _columns = GrindIconMap.Columns(_alpha, w, h, _map.Bins);
         if (_binColors == null || _binColors.Length != _map.Level.Length) _binColors = new Color32[_map.Level.Length];
         Paint(gloss.Progress);

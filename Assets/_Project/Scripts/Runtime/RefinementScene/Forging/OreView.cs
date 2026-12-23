@@ -71,6 +71,7 @@ public class OreView : MonoBehaviour
     /// <summary>이 광석의 연마 광택 지도·타격 진동(같은 오브젝트).</summary>
     public GrindGloss Gloss { get; private set; }
     public OreShake Shake { get; private set; }
+    public HeatGlow Glow => glow;
     public bool IsMorphing => _t < 1f;
     /// <summary>집게가 무는 자리의 지금 두께(m, 원석 로컬 y).</summary>
     public float HoldThickness => _holdThickness;

@@ -48,6 +48,22 @@ public class HandReach : MonoBehaviour
     [Tooltip("쥔 도구를 잠깐 놓을 때(Loosen) 손등 쪽으로 물러나는 거리(m)")]
     [SerializeField, Min(0f)] float looseLift = 0.03f;
 
+    [Header("빈손 대기(정지해 있을 때만, 이 손만)")]
+    [Tooltip("손목이 오르내리는 폭(m, 가운데에서 한쪽)")]
+    [SerializeField, Min(0f)] float swayHeight = 0.005f;
+    [Tooltip("손목이 기우는 각도(도: 앞뒤, 옆)")]
+    [SerializeField] Vector2 swayTilt = new Vector2(1.6f, 1.2f);
+    [Tooltip("한 번 오르내리는 시간(초). 두 손을 다르게 두면 동시에 반복되지 않음")]
+    [SerializeField, Min(0.5f)] float swaySeconds = 4.4f;
+    [Tooltip("시작 위치(주기 대비 0~1). 두 손을 다르게")]
+    [SerializeField, Range(0f, 1f)] float swayPhase;
+    [Tooltip("멈춘 뒤 서서히 시작하고, 걷기 시작하면 서서히 그치는 시간(초)")]
+    [SerializeField, Min(0.05f)] float swayFade = 0.7f;
+    [Tooltip("이보다 빨리 움직이면 걷는 중으로 봄(m/s)")]
+    [SerializeField, Min(0f)] float swayStillSpeed = 0.1f;
+
+    float _sway, _swayTime;   // 대기 움직임 세기(0~1), 지난 시간
+    Vector3 _viewerAt;
     Mode _mode;
     Transform _anchor;   // 지금 쥔 손잡이(도구 또는 재료)
     HammerRig _hammer;
@@ -219,6 +235,7 @@ public class HandReach : MonoBehaviour
         _mode = mode;
         _bendFrom = _bend;
         _blend = 0f;
+        _sway = 0f;   // 지금 자세(_from)에 이미 들어 있어 이어지고, 빈손으로 돌아온 뒤 0부터 다시 시작
         while (_blend < 1f) yield return null;
     }
 
@@ -235,6 +252,7 @@ public class HandReach : MonoBehaviour
             if (!_holdingOre) position += Vector3.up * (reachArc * 4f * s * (1f - s));
             to = new Pose(position, Quaternion.Slerp(_from.rotation, to.rotation, s));
         }
+        else if (_mode == Mode.Idle) to = Sway(to);
         if (_loose != _looseTo) _loose = Mathf.MoveTowards(_loose, _looseTo, Time.deltaTime / _looseSeconds);
         if (_loose > 0f)
         {
@@ -247,6 +265,22 @@ public class HandReach : MonoBehaviour
         _bend = Mathf.SmoothStep(_bendFrom, _mode == Mode.Held && _anchor == anchor ? 1f : 0f, _blend);
         _wrist.Aim(Elbow, maxWristBend, _bend);
         if (_jaw && _mode == Mode.Held) fingers.SetGap(_jaw.HandleGap);
+    }
+
+    /// <summary>빈손 자세에 느린 대기 움직임을 섞는다. 보이는 자세에만 더하므로 RestPose를 쓰는 계산은 그대로다.</summary>
+    Pose Sway(Pose rest)
+    {
+        float dt = Time.deltaTime;
+        if (dt > 0f)   // 일시 정지 중엔 멈춘 자세 그대로
+        {
+            bool still = (viewer.position - _viewerAt).sqrMagnitude <= swayStillSpeed * swayStillSpeed * dt * dt;
+            _viewerAt = viewer.position;
+            _sway = Mathf.MoveTowards(_sway, still ? 1f : 0f, dt / swayFade);
+            _swayTime += dt;
+        }
+        var s = IdleSway.At(_swayTime / swaySeconds + swayPhase) * Mathf.SmoothStep(0f, 1f, _sway);
+        return new Pose(rest.position + viewer.up * (s.x * swayHeight),
+            viewer.rotation * Quaternion.Euler(s.y * swayTilt.x, 0f, s.z * swayTilt.y) * Quaternion.Inverse(viewer.rotation) * rest.rotation);
     }
 
     /// <summary>망치가 닿은 순간 이 손만 짧고 약하게 위아래로 떤다.</summary>

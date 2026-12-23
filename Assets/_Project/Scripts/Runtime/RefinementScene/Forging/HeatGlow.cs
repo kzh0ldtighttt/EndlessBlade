@@ -58,6 +58,7 @@ public class HeatGlow : MonoBehaviour
     Renderer _oreRenderer;
     Texture _oreOrm;
     bool _glossMapped, _drawnGloss;
+    Color _pulse, _drawnPulse;
 
     /// <summary>연마 0%(담금질 직후)·100% 때 거칠기와 금속성(위치별 광택 텍스처의 기준).</summary>
     public float QuenchRoughness => quenchRoughness;
@@ -157,13 +158,17 @@ public class HeatGlow : MonoBehaviour
         }
     }
 
+    /// <summary>열색 발광 위에 잠깐 더하는 빛(검정 = 없음). 다음 SetSurface에서 반영되고, 검정으로 돌리면 원래 열색만 남는다.</summary>
+    public void SetPulse(Color light) => _pulse = light;
+
     /// <summary>oreAlpha = 원석(완성 칼날이 아닌 대상)의 불투명도. 형태가 완성되면 원석이 사라지고 칼날이 드러난다.</summary>
     public void SetSurface(float heat, float progress, float oreAlpha = 1f)
     {
-        if (progress == _progress && oreAlpha == _oreAlpha && _level == _drawnLevel && _glossMapped == _drawnGloss
+        if (progress == _progress && oreAlpha == _oreAlpha && _level == _drawnLevel && _glossMapped == _drawnGloss && _pulse == _drawnPulse
             && (heat == _heat || (heat > 0f && Mathf.Abs(heat - _heat) < 0.002f))) return;
         _drawnLevel = _level;
         _drawnGloss = _glossMapped;
+        _drawnPulse = _pulse;
         float quench = Mathf.Clamp01(_level);   // 첫 담금질 냉각 진행도(질감: 거칠기·금속성)
         var cooled = Cooled;
         if (_block == null) Init();   // 모든 Awake(파츠 색 톤 적용) 뒤에 원래 색을 읽도록 처음 칠할 때
@@ -181,7 +186,7 @@ public class HeatGlow : MonoBehaviour
             var c = Color.Lerp(surface, glowColor, heat * tintStrength);
             c.a = i == _finishedIndex ? 1f : oreAlpha;
             _block.SetColor(_colorId[i], c);
-            _block.SetColor(_emissionId[i], glowColor * (emissionIntensity * heat));
+            _block.SetColor(_emissionId[i], glowColor * (emissionIntensity * heat) + _pulse);
             bool oreMap = i == _oreIndex && _oreOrm;   // 광맥: 텍스처가 금속성·거칠기를 정하고(계수 1) 진행도만큼 칼날 값으로
             float rough = Mathf.Lerp(Mathf.Lerp(oreMap ? 1f : oreRoughness, _finish[i].x, progress), quenchRoughness, quench);
             float metal = Mathf.Lerp(Mathf.Lerp(oreMap ? 1f : 0f, _finish[i].y, progress), quenchMetallic, quench);

@@ -41,4 +41,6 @@
 - 블렌더 재내보내기로 메시 이름이 Mesh_0이 되어 씬 참조가 끊김 → glb_fix_names.py.
 - execute_code: `0.02` 같은 double 리터럴은 f 접미사 필요, 바깥 변수 이름(go)과 안쪽 블록 변수 이름 충돌 주의.
 
+- `radial_stretch.py <in> <out> --axis z --center x,y,z --hub 반지름 --to 새반지름`: 숫돌처럼 축이 있는 부품을 축에 수직으로만 키움(hub 안쪽과 축 방향 폭은 그대로).
+- `cut_box.py <in> <out> --min x,y,z --max x,y,z --sample x,y,z`: 상자 모양 홈을 파고 원본 법선을 옮김(단면 색 = sample 둘레 밝은 면). 뒤에 glb_fix_names.py 실행.
 - `cut_opening.py`: 벽 GLB에 아치 개구부를 관통(원본 법선 유지). `fix_part.py`: 기울거나 돌아간 부품 세우기·정면 맞추기·뒤쪽 잘라내기. 사용법은 각 파일 머리말.

@@ -62,6 +62,8 @@ public class WorkMode : MonoBehaviour
     bool IsLectern(WorkStation station) => lectern && station == lectern.Station;
     /// <summary>도구·재료를 두는 진열대(작업 모드 없음).</summary>
     public WorkStation Bench => bench;
+    /// <summary>지금 다루는 광석.</summary>
+    public OreView CurrentOre => ore;
     /// <summary>재료가 놓인 작업대(들고 있으면 의미 없음).</summary>
     public WorkStation OreAt => ores.At;
     /// <summary>작업 중인 칼날을 두는 보관대.</summary>

@@ -87,6 +87,7 @@ GameObject:
   - component: {fileID: 312192136545847060}
   - component: {fileID: 2069784457735188198}
   - component: {fileID: 2962949103264212050}
+  - component: {fileID: 6196645232651223893}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -170,6 +171,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.8}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &6196645232651223893
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5948058904669453269}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8bd839f340a54b04caa8a1c63520f5a7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::LocalizedText
+  key: pause.title
 --- !u!1 &6884924420239878842
 GameObject:
   m_ObjectHideFlags: 0
@@ -414,6 +428,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::GamePause
   pauseButton: {fileID: 6786898275697933983}
   screen: {fileID: 4159454759501232539}
+  resumeButton: {fileID: 0}
+  cursorOnlyWhenPaused: 0
 --- !u!1 &9209349812614695378
 GameObject:
   m_ObjectHideFlags: 0

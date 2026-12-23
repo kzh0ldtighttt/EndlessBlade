@@ -9,8 +9,7 @@ public sealed class AssistantJwgSwitch : MonoBehaviour
 {
     const int MaxLength = 10;
     const float FadeSeconds = 1.25f;
-    const string Prompt = "코드를 입력 하세요 :";
-    const string Invalid = "올바르지 않은 코드 입니다.";
+    static string Prompt => Loc.Get("code.enter");
 
     [SerializeField] AssistantWalker walker;
     [SerializeField] Font font;
@@ -33,6 +32,7 @@ public sealed class AssistantJwgSwitch : MonoBehaviour
         if (_keyboard == null) return false;
         if (!_overlay) CreateOverlay();
         _code.Clear();
+        _message.font = Loc.Font(font);
         _message.text = Prompt;
         _shade.color = new Color(0f, 0f, 0f, 0.68f);
         _overlay.alpha = 1f;
@@ -64,7 +64,7 @@ public sealed class AssistantJwgSwitch : MonoBehaviour
         if (_code.ToString() != "JWG")
         {
             _code.Clear();
-            _message.text = Prompt + "\n\n" + Invalid;
+            _message.text = Prompt + "\n\n" + Loc.Get("code.invalid");
             return;
         }
         StopTyping();
@@ -83,7 +83,7 @@ public sealed class AssistantJwgSwitch : MonoBehaviour
 
     IEnumerator Change()
     {
-        _message.text = "잠시만 기다리세요...";
+        _message.text = Loc.Get("code.wait");
         float startAlpha = _shade.color.a;
         for (float elapsed = 0f; elapsed < FadeSeconds; elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.04f))
         {

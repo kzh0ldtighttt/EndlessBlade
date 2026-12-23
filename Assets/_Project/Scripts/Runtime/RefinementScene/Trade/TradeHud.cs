@@ -1,18 +1,17 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>수주·판매 표시: 소지금(항상), 받은 계약(구석), 거절·정산 결과(잠시), 창구 조준 중 확인표·가격. 상태는 모두 아이콘 + 숫자·표식이고,
-/// 글자는 누를 수 있는 키 안내(수주 받기, 판매, 광석 구매)만 만들어 InteractionHud에 넘긴다.</summary>
+/// <summary>수주·판매 표시: 소지금(항상), 받은 계약(구석), 거절·정산 결과(잠시), 창구 조준 중 확인표·가격. 상태는 모두 아이콘 + 숫자·표식이다.
+/// 만족 목표는 어디에도 보이지 않는다.</summary>
 public class TradeHud : MonoBehaviour
 {
     [SerializeField] IconLabel money;
-    [Header("받은 계약(최소 / 요구)")]
+    [Header("받은 계약(최소치)")]
     [SerializeField] GameObject order;
     [SerializeField] RawImage orderDesign;
     [SerializeField] IconLabel orderGrind, orderQuench, orderPay;
-    [SerializeField] string grindNeedFormat = "{0}%↑ / {1}%";
-    [SerializeField] string quenchNeedFormat = "{0}↑ / {1}";
-    [Header("납품 창구 확인표")]
+    const string GrindNeed = "{0}%↑", QuenchNeed = "{0}↑";
+    [Header("납품 창구 확인표(요구 도안 + 맞음 표식, 지금 값 / 최소치)")]
     [SerializeField] GameObject check;
     [SerializeField] RawImage checkDesign;
     [SerializeField] IconLabel checkMatch, checkGrind, checkQuench, checkSet, checkGem;
@@ -26,17 +25,9 @@ public class TradeHud : MonoBehaviour
     [SerializeField] IconLabel resultMatch;
     [SerializeField] IconLabel resultPay, resultGrind, resultQuench, resultGem, resultTotal, resultFame;
     [SerializeField, Min(0.5f)] float resultSeconds = 4f;
-    [Header("키 안내")]
-    [SerializeField] string takeOrderText = "[E] 수주 받기";
-    [SerializeField] string sellText = "[E] 판매";
-    [SerializeField] string buyFormat = "[E] 광석 구매 ({0})";
 
     float _hideAt;
-    int _checkKey = -1, _buyKey = -1, _price = -1;
-    string _buy;
-
-    public string TakeOrderText => takeOrderText;
-    public string SellText => sellText;
+    int _checkKey = -1, _price = -1;
 
     void Awake()
     {
@@ -47,27 +38,21 @@ public class TradeHud : MonoBehaviour
     }
 
     /// <summary>납품 창구 확인표(같은 값이면 그대로). 켜고 끄기는 InteractionHud.</summary>
-    public GameObject Check(in SwordFacts f, SwordContract c)
+    public GameObject Check(in SwordFacts f, SwordOrder o)
     {
-        bool match = f.design == c.design;
+        bool match = f.design == o.design;
         int key = ((match ? 1 : 0) * 2 + (f.Set ? 1 : 0)) * 2 + (f.gem ? 1 : 0) + f.grindPercent * 8 + f.quenches * 8000;
         if (key != _checkKey)
         {
             _checkKey = key;
             checkMatch.Show(match);
-            checkGrind.Show(f.grindPercent + "%");
-            checkQuench.Show(f.quenches.ToString());
+            checkGrind.Show(f.grindPercent + "% / " + string.Format(GrindNeed, o.minGrind));
+            checkQuench.Show(f.quenches + " / " + string.Format(QuenchNeed, o.minQuench));
             checkSet.Show(f.Set);
             checkGem.Show(f.gem);
         }
-        SetDesign(checkDesign, f.design);
+        SetDesign(checkDesign, o.design);
         return check;
-    }
-
-    public string BuyText(int index, string oreName)
-    {
-        if (index != _buyKey) { _buyKey = index; _buy = string.Format(buyFormat, oreName); }
-        return _buy;
     }
 
     /// <summary>광석 가격 칸. 켜고 끄기는 InteractionHud.</summary>
@@ -77,16 +62,17 @@ public class TradeHud : MonoBehaviour
         return price.gameObject;
     }
 
-    public void ShowPurse(Purse purse) => money.Show(purse.Money.ToString());
+    public void ShowPurse(Purse purse) => money.Count(purse.Money);
 
-    public void ShowOrder(SwordContract c)
+    public void ShowOrder(SwordOrder o)
     {
-        order.SetActive(c);
-        if (!c) return;
-        SetDesign(orderDesign, c.design);
-        orderGrind.Show(string.Format(grindNeedFormat, c.minGrind, c.needGrind));
-        orderQuench.Show(string.Format(quenchNeedFormat, c.minQuench, c.needQuench));
-        orderPay.Show(c.basePrice.ToString());
+        _checkKey = -1;   // 다음 주문의 확인표는 새 최소치로
+        order.SetActive(o != null);
+        if (o == null) return;
+        SetDesign(orderDesign, o.design);
+        orderGrind.Show(string.Format(GrindNeed, o.minGrind));
+        orderQuench.Show(string.Format(QuenchNeed, o.minQuench));
+        orderPay.Show(o.terms.basePrice.ToString());
     }
 
     /// <summary>거절: X와 걸린 항목 아이콘만.</summary>
@@ -98,15 +84,16 @@ public class TradeHud : MonoBehaviour
         if ((r & Refusal.LowQuench) != 0) resultQuench.Show(false);
     }
 
+    /// <summary>정산: 실제 지급액만, 0에서 굴러 올라간다. 목표 도달 여부는 보이지 않는다.</summary>
     public void ShowSettlement(Settlement s)
     {
-        ShowResult(s.satisfied);
-        resultPay.Show(s.basePay.ToString());
-        resultGrind.Show("+" + s.grindBonus);
-        resultQuench.Show("+" + s.quenchBonus);
-        resultGem.Show("+" + s.gemPay);
-        resultTotal.Show("= " + s.Total);
-        resultFame.Show("+" + s.fame);
+        ShowResult(true);
+        resultPay.Count(s.basePay, "{0}", 0);
+        resultGrind.Count(s.grindBonus, "+{0}", 0);
+        resultQuench.Count(s.quenchBonus, "+{0}", 0);
+        resultGem.Count(s.gemPay, "+{0}", 0);
+        resultTotal.Count(s.Total, "= {0}", 0);
+        resultFame.Count(s.fame, "+{0}", 0);
     }
 
     /// <summary>결과 칸을 켜고 항목은 모두 비운다.</summary>

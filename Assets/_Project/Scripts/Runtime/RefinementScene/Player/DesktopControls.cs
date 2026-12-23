@@ -56,7 +56,7 @@ public class DesktopControls : MonoBehaviour
         if (GamePause.IsPaused) hud.ShowDesign(null);      // 일시 정지 화면 뒤에 도안 아이콘이 남지 않게
         if (keyboard == null || mouse == null || GamePause.BlocksInput) return;
         hud.MoveCrosshair(work.AtAnvil ? mouse.position.ReadValue() : (Vector2?)null);   // 모루는 마우스 위치를 침(커서는 숨김)
-        bool use = keyboard.eKey.wasPressedThisFrame;
+        bool use = keyboard[PlayKeys.Use].wasPressedThisFrame;
         _muteWS &= keyboard.wKey.isPressed || keyboard.sKey.isPressed;
         if (widthEdit && widthEdit.Editing)
         {
@@ -90,7 +90,7 @@ public class DesktopControls : MonoBehaviour
         if (placement && placement.Active)
         {
             hud.ShowPlacing();
-            placement.Drive(aim.Ray, wheel, use, keyboard.qKey.wasPressedThisFrame);
+            placement.Drive(aim.Ray, wheel, use, keyboard[PlayKeys.Place].wasPressedThisFrame);
             return;
         }
         var item = work.HeldItem;
@@ -112,9 +112,9 @@ public class DesktopControls : MonoBehaviour
         }
         if (trade && aimed == AimKind.Station && trade.Owns(station)) { trade.Aim(station, use); return; }
         bool canEdit = widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.CanBegin();
-        if (canEdit && keyboard.rKey.wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
+        if (canEdit && keyboard[PlayKeys.WidthEdit].wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
         var movable = placement ? placement.Candidate(aim.Nearest) : null;
-        if (movable && keyboard.qKey.wasPressedThisFrame) { placement.Begin(movable); hud.ShowPlacing(); return; }
+        if (movable && keyboard[PlayKeys.Place].wasPressedThisFrame) { placement.Begin(movable); hud.ShowPlacing(); return; }
         var action = work.Decide(aimed, station, aimedOre);
         hud.ShowAim(action, action == AimAction.Use || action == AimAction.PutDown ? station : null, canEdit, movable);
         if (!use || action == AimAction.None) return;
@@ -188,14 +188,14 @@ public class DesktopControls : MonoBehaviour
         else
         {
             inspect.Rotate(Notches(mouse));
-            if (keyboard.wKey.wasPressedThisFrame) inspect.StepLamp(1);   // 감상 대상만 비추는 조명 단계
-            if (keyboard.sKey.wasPressedThisFrame) inspect.StepLamp(-1);
+            if (keyboard[PlayKeys.LampUp].wasPressedThisFrame) inspect.StepLamp(1);   // 감상 대상만 비추는 조명 단계
+            if (keyboard[PlayKeys.LampDown].wasPressedThisFrame) inspect.StepLamp(-1);
             var delta = mouse.delta.ReadValue();   // 감상 중 드래그는 감상 대상에만(연마·크랭크는 Halt 상태로 받지 않음)
             if (mouse.leftButton.isPressed) inspect.Zoom(delta.y);
             if (mouse.rightButton.isPressed) inspect.Pan(delta);
         }
         hud.ShowInspect(!inspect.Closing);
-        if (!inspect.Closing) hud.ShowStats(forging.Durability, forging.MaxQuenches, Mathf.RoundToInt(forging.Grind * 100f));
+        if (!inspect.Closing) hud.ShowStats(work.CurrentOre, forging.Durability, forging.MaxQuenches, GrindMap.Percent(forging.Grind));
     }
 
     /// <summary>작업 모드(조립대 제외)·일시 정지에서는 커서를 풀고, 그 밖에는 화면 중앙에 잠근다. 이번 프레임에 잠갔으면 true.</summary>

@@ -10,19 +10,18 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bac1870b99563f144bc7ad6933435c46, type: 3}
-  m_Name: Contract_BladeA
+  m_Name: Contract_Standard
   m_EditorClassIdentifier: EndlessBlade.Runtime::SwordContract
-  design: {fileID: 11400000, guid: a8b115b50dc94c04d8e72d23741a888b, type: 2}
-  minGrind: 30
-  needGrind: 80
-  minQuench: 1
-  needQuench: 3
+  minGrind: {x: 30, y: 60}
+  grindExtra: {x: 15, y: 40}
+  grindStep: 5
+  minQuench: {x: 1, y: 2}
+  quenchExtra: {x: 1, y: 2}
   basePrice: 100
-  unsatisfiedRate: 0.7
+  grindBonus: {x: 0.1, y: 0.3}
+  quenchBonus: {x: 0.1, y: 0.3}
   satisfiedFame: 2
   unsatisfiedFame: 0
-  grindBonus: 30
-  quenchBonus: 30
   setFame: 1
   gemPrice: 40
   gemFame: 1

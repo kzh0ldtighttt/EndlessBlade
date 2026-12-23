@@ -26,6 +26,8 @@ public class DesignLectern : MonoBehaviour
     MaterialPropertyBlock _block;
 
     public WorkStation Station => station;
+    /// <summary>고를 수 있는 칼날들(수주 추첨 대상).</summary>
+    public PartDefinition[] Blades => Array.ConvertAll(designs, d => d.blade);
     /// <summary>손이 닿아야 하는 점(양피지 가운데).</summary>
     public Vector3 Point => outline.bounds.center;
     /// <summary>지금 광석의 도안을 바꿀 수 있음(아직 한 번도 치지 않음).</summary>

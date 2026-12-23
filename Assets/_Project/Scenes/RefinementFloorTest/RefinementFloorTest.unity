@@ -238,6 +238,10 @@ MonoBehaviour:
   pitchLimits: {x: -25, y: 75}
   focusSeconds: 0.45
   pathSmoothing: 2
+  handFrame: {fileID: 0}
+  lookLimits: {x: 75, y: 50}
+  assistant: {fileID: 0}
+  lookReturnSeconds: 0.25
 --- !u!4 &12358285
 Transform:
   m_ObjectHideFlags: 0
@@ -273,6 +277,12 @@ MonoBehaviour:
   aim: {fileID: 12358288}
   inspect: {fileID: 12358287}
   hud: {fileID: 1253651777}
+  grinder: {fileID: 0}
+  widthEdit: {fileID: 0}
+  placement: {fileID: 0}
+  lectern: {fileID: 0}
+  trade: {fileID: 0}
+  reach: {fileID: 0}
   degreesPerPixel: 0.1
 --- !u!114 &12358287
 MonoBehaviour:
@@ -294,8 +304,19 @@ MonoBehaviour:
   tilt: 20
   degreesPerNotch: 20
   spinSmoothing: 14
+  maxZoom: 3
+  zoomPerScreen: 2
+  viewSmoothing: 16
   fadeSeconds: 0.25
   fadeMaterial: {fileID: 2100000, guid: 1da7f990956145a4abf66d177cd73c7a, type: 2}
+  lamp: {fileID: 0}
+  lampLevels:
+  - 0.8
+  - 1.6
+  - 2.4
+  - 3.2
+  - 4
+  lampOffset: {x: 0.25, y: 0.3, z: 0}
 --- !u!114 &12358288
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -314,6 +335,8 @@ MonoBehaviour:
   - {fileID: 1364191512}
   - {fileID: 1376984580}
   - {fileID: 1780512786}
+  assistant: {fileID: 0}
+  bells: []
   reach: 2
 --- !u!114 &12358289
 MonoBehaviour:
@@ -344,7 +367,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::ArmReach
   viewer: {fileID: 1327036953}
   motions: {fileID: 938783884}
-  ore: {fileID: 152107209}
+  ores: {fileID: 0}
   hand: {fileID: 1666587468}
   anvil: {fileID: 1376984580}
   shoulderDrop: 0.25
@@ -702,7 +725,7 @@ MonoBehaviour:
   glow: {fileID: 152107210}
   heatMaterial: {fileID: 2100000, guid: e99ff746b0c84744380d758ec6159b10, type: 2}
   fadeMaterial: {fileID: 2100000, guid: 1da7f990956145a4abf66d177cd73c7a, type: 2}
-  fadeGap: 0.003
+  swapSeconds: 0.1
   flatSize: {x: 0.17, y: 0.035, z: 0.2}
   barSize: {x: 0.12, y: 0.03, z: 0.75}
   morphSeconds: 0.06
@@ -713,6 +736,7 @@ MonoBehaviour:
     roughStage: 1.05
     tipStart: 0.7
     frontWidth: 0.4
+    lengthShape: 0.6
   holdInset: 0.03
   tongsClearance: 0.13
   touchPadding: 0.03
@@ -766,6 +790,18 @@ MonoBehaviour:
   emissionIntensity: 0.85
   oreTint: {r: 1.7, g: 1.35, b: 1.1, a: 1}
   oreRoughness: 0.55
+  oreMetalMap: 0
+  bladeTint: {r: 1, g: 1, b: 1, a: 1}
+  quenchColor: {r: 0.52, g: 0.53, b: 0.55, a: 1}
+  temperColor: {r: 0.8, g: 0.82, b: 0.86, a: 1}
+  quenchRoughness: 0.55
+  quenchMetallic: 0.7
+  temperSteps:
+  - 0
+  - 0.5
+  - 1
+  polishRoughness: 0.12
+  polishMetallic: 0.9
 --- !u!4 &152107211
 Transform:
   m_ObjectHideFlags: 0
@@ -7637,11 +7673,10 @@ MonoBehaviour:
   oreHoldPitch: 20
   longYaw: 15
   longAim: {x: 20, y: 60}
-  shakeAngle: 2.5
-  shakeFrequency: 26
-  shakeDecay: 0.06
   hand: {fileID: 1102215086}
   wristSide: {x: 0.254, y: 0.355}
+  mirrorHand: {fileID: 0}
+  hammer: {fileID: 0}
   moveSeconds: 0.6
 --- !u!4 &837228363
 Transform:
@@ -8087,7 +8122,7 @@ MonoBehaviour:
   view: {fileID: 1327036952}
   player: {fileID: 12358284}
   motions: {fileID: 938783884}
-  ore: {fileID: 152107209}
+  ores: {fileID: 0}
   feedback: {fileID: 938783885}
   fire: {fileID: 756462806}
   reach: {fileID: 12358290}
@@ -8099,14 +8134,16 @@ MonoBehaviour:
   forgeStand: {fileID: 1086203620}
   anvilStand: {fileID: 1376984579}
   barrelStand: {fileID: 1780512785}
+  grind: {fileID: 0}
   hideInPlay:
   - {fileID: 1813559641}
-  minHits: 10
-  maxHits: 30
-  cycleHits: 3
-  minCycles: 3
-  maxCycles: 5
+  minLengthHits: 30
+  maxLengthHits: 50
+  minShapeHits: 10
+  maxShapeHits: 20
   bonusHits: 2
+  temperHits: 10
+  maxQuenches: 3
   coolSeconds: 30
   minHeat: 0.25
   heatSeconds: 3
@@ -8242,10 +8279,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 22ddc48c45984a7499101a7fe3a1ee42, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::StrikeGuide
-  ore: {fileID: 152107209}
+  ores: {fileID: 0}
   marker: {fileID: 961662583}
   acceptRadius: 0.07
   bonusSeconds: 1
+  solidSeconds: 0.7
   pulseSpeed: 5
   pulseAmount: 0.25
 --- !u!114 &938783883
@@ -8263,11 +8301,19 @@ MonoBehaviour:
   forging: {fileID: 938783879}
   motions: {fileID: 938783884}
   framing: {fileID: 12358289}
-  ore: {fileID: 152107209}
+  ores: {fileID: 0}
   hand: {fileID: 1666587468}
   bench: {fileID: 1364191512}
   reach: {fileID: 12358290}
   anvil: {fileID: 1376984580}
+  barrel: {fileID: 0}
+  grind: {fileID: 0}
+  grindHammerRest: {fileID: 0}
+  assembly: {fileID: 0}
+  lectern: {fileID: 0}
+  player: {fileID: 0}
+  assistant: {fileID: 0}
+  spotTolerance: 0.1
 --- !u!114 &938783884
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8285,9 +8331,10 @@ MonoBehaviour:
   hammer: {fileID: 2140477298}
   leftHand: {fileID: 1102215086}
   rightHand: {fileID: 1450997182}
-  ore: {fileID: 152107209}
+  ores: {fileID: 0}
   anvilSpot: {fileID: 617206649}
   benchSpot: {fileID: 926850022}
+  grindSpot: {fileID: 0}
   barrel: {fileID: 1509227711}
   placeSeconds: 0.5
   anvilClearance: 0.17
@@ -8304,16 +8351,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::StrikeFeedback
   sfx: {fileID: 938783880}
-  clangs:
-  - {fileID: 8300000, guid: 62df54b6dc825994aa6c008785fcfae0, type: 3}
-  - {fileID: 8300000, guid: 7d87ec3de87c2584cb687c7a887f0a63, type: 3}
-  - {fileID: 8300000, guid: 386c4978002b9ba49b06759e59ab1582, type: 3}
-  - {fileID: 8300000, guid: 9e77782ba7fa84f41ba03d0f33d56e04, type: 3}
-  bonusClang: {fileID: 8300000, guid: 48d9735178524964a8c6edff0b7f22cc, type: 3}
+  oreSounds: []
   sparks: {fileID: 2046223354}
   bonusSparks: 3
-  oreShake: {fileID: 152107212}
-  tongs: {fileID: 837228362}
+  tongsHand: {fileID: 0}
 --- !u!1001 &957934925
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9535,6 +9576,8 @@ MonoBehaviour:
   preCurl: 0.2
   closeSeconds: 0.3
   thumbDelay: 0.2
+  pinchOffset: {x: 0.075, y: 0.03}
+  pinchFold: 0.7
 --- !u!114 &1102215086
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9561,7 +9604,11 @@ MonoBehaviour:
   maxWristBend: 55
   slide: 0
   reachSeconds: 0.35
+  joltDistance: 0.003
+  joltFrequency: 24
+  joltDecay: 0.03
   reachArc: 0.06
+  looseLift: 0.03
 --- !u!1 &1122216967
 GameObject:
   m_ObjectHideFlags: 0
@@ -9646,11 +9693,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::AssistantWalker
   card: {fileID: 277937396}
   picture: {fileID: 1171964519}
+  backPicture: {fileID: 0}
+  edges: []
+  face: {fileID: 0}
   viewer: {fileID: 1327036953}
   halfSize: {x: 0.7, y: 0.7}
   stepRange: {x: 0.4, y: 1}
   speed: 0.5
+  turnSpeed: 540
+  sideKeep: 10
+  walkSeconds: {x: 2, y: 5}
+  idleSeconds: {x: 2, y: 6}
+  nearDistance: 1.3
+  farDistance: 1.7
   strideMeters: 0.9
+  idleFrameSeconds: 0.6
   front:
   - {fileID: 2800000, guid: 6009795bd1d57cf4a80c89c93da2305e, type: 3}
   - {fileID: 2800000, guid: 3fb224c9de6e93c4e8c33c2794135e70, type: 3}
@@ -9667,6 +9724,16 @@ MonoBehaviour:
   - {fileID: 2800000, guid: ad5c7dcd970345448a93ac896973afd7, type: 3}
   - {fileID: 2800000, guid: c958907fed721624db5ca0bf9a970942, type: 3}
   - {fileID: 2800000, guid: 37d9d6753ec9536439c38c85ef0e27c1, type: 3}
+  idle: []
+  frontMask: []
+  leftMask: []
+  rightMask: []
+  idleMask: []
+  backMask: []
+  idleBack: []
+  idleBackMask: []
+  blockDistance: 0.45
+  player: {fileID: 0}
 --- !u!4 &1158519633
 Transform:
   m_ObjectHideFlags: 0
@@ -10749,11 +10816,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 368e3770c75a82e4b9b968198687e64d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::WorkStation
-  displayName: "\uC791\uC5C5\uB300"
+  displayName: station.bench
   touch: {fileID: 1696505815}
   workFov: 60
   body: {fileID: 0}
   sideRange: {x: -0.5, y: 0.5}
+  side: 0
+  top: {fileID: 0}
 --- !u!4 &1370979524 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3972790189161447366, guid: 24cdf45f77a773344afcb37e4a557073, type: 3}
@@ -10838,11 +10907,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 368e3770c75a82e4b9b968198687e64d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::WorkStation
-  displayName: "\uBAA8\uB8E8"
+  displayName: station.anvil
   touch: {fileID: 1122216969}
   workFov: 45
   body: {fileID: 1530052358}
   sideRange: {x: -0.65, y: 0.35}
+  side: 0
+  top: {fileID: 0}
 --- !u!1001 &1411212296
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11055,7 +11126,11 @@ MonoBehaviour:
   maxWristBend: 55
   slide: 0.072
   reachSeconds: 0.35
+  joltDistance: 0.003
+  joltFrequency: 24
+  joltDecay: 0.03
   reachArc: 0.06
+  looseLift: 0.03
 --- !u!114 &1450997183
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11079,6 +11154,8 @@ MonoBehaviour:
   preCurl: 0.2
   closeSeconds: 0.3
   thumbDelay: 0.2
+  pinchOffset: {x: 0.075, y: 0.03}
+  pinchFold: 0.7
 --- !u!1001 &1505295237
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11318,6 +11395,7 @@ MonoBehaviour:
   smoke: {fileID: 675008580}
   sfx: {fileID: 1509227712}
   sizzle: {fileID: 8300000, guid: f4abb729224acb643b34cabdcbaccb58, type: 3}
+  fx: {fileID: 0}
   tilt: 15
   depth: 0.35
   rimHeight: 0.16
@@ -12167,11 +12245,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 368e3770c75a82e4b9b968198687e64d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::WorkStation
-  displayName: "\uAE30\uB984\uD1B5"
+  displayName: station.barrel
   touch: {fileID: 1044480508}
   workFov: 60
   body: {fileID: 0}
   sideRange: {x: -0.5, y: 0.5}
+  side: 0
+  top: {fileID: 0}
 --- !u!1001 &1784293906
 PrefabInstance:
   m_ObjectHideFlags: 0

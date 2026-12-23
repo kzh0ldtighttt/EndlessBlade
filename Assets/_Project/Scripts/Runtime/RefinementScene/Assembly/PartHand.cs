@@ -2,11 +2,11 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-/// <summary>조립대 손동작: 손이 트레이의 파츠를 엄지·검지로 집어 소켓까지 옮기고, 닿는 순간 onTouch를 한 번 부른 뒤 손을 거둔다.
+/// <summary>조립대 손동작: 두 손 중 파츠에 가까운 손이 트레이의 파츠를 엄지·검지로 집어 소켓까지 옮기고, 닿는 순간 onTouch를 한 번 부른 뒤 손을 거둔다(그동안 손은 바뀌지 않음).
 /// 옮기는 것은 트레이 파츠 자신이고, 닿으면 트레이 제자리로 돌려놓는다(무한 공급). 무엇을 어디에 붙일지는 AssemblyBench가 정한다.</summary>
 public class PartHand : MonoBehaviour
 {
-    [SerializeField] HandReach hand;
+    [SerializeField] HandReach left, right;
     [Tooltip("1인칭 카메라(손을 뻗는 방향)")]
     [SerializeField] Transform viewer;
     [Tooltip("트레이에서 소켓까지 옮기는 시간(초)")]
@@ -34,6 +34,7 @@ public class PartHand : MonoBehaviour
         var held = part.InverseTransformPoint(_grip.position);
         var body = Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) * Quaternion.Euler(fingerPitch, 0f, 0f);
         float radius = Mathf.Clamp(Mathf.Min(tray.bounds.extents.x, tray.bounds.extents.z), pinchRadius.x, pinchRadius.y);
+        var hand = Nearer(_grip.position);
         yield return hand.Pinch(_grip, body * Vector3.forward, body * Vector3.up, radius);
 
         var from = new Pose(part.position, part.rotation);
@@ -51,4 +52,8 @@ public class PartHand : MonoBehaviour
         part.localScale = homeScale;
         yield return hand.Release();
     }
+
+    /// <summary>지금 손목(장갑 루트)이 집을 점에 더 가까운 손.</summary>
+    HandReach Nearer(Vector3 point) =>
+        (left.transform.position - point).sqrMagnitude < (right.transform.position - point).sqrMagnitude ? left : right;
 }

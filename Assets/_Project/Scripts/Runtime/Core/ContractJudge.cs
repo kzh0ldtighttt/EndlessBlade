@@ -4,7 +4,7 @@ using System;
 [Flags]
 public enum Refusal { None = 0, WrongDesign = 1, LowGrind = 2, LowQuench = 4 }
 
-/// <summary>제출한 실제 검: 도안, 재련 세션의 연마율(%, 화면 표시와 같은 반올림)·담금질 횟수, 조립된 가드·손잡이 콘셉트(없으면 None)·보석 유무.</summary>
+/// <summary>제출한 실제 검: 도안, 재련 세션의 연마율(%, 화면 표시와 같은 GrindMap.Percent)·담금질 횟수, 조립된 가드·손잡이 콘셉트(없으면 None)·보석 유무.</summary>
 public struct SwordFacts
 {
     public PartDefinition design;
@@ -18,28 +18,29 @@ public struct SwordFacts
 public struct Settlement
 {
     public Refusal refusal;
-    public bool satisfied;
     public int basePay, grindBonus, quenchBonus, gemPay, fame;
     public int Total => basePay + grindBonus + quenchBonus + gemPay;
 }
 
-/// <summary>계약과 제출한 검으로 거절·불만족·만족과 대금·보너스·명성을 정한다(씬과 무관한 순수 로직).</summary>
+/// <summary>수주와 제출한 검으로 거절·대금·보너스·명성을 정한다(씬과 무관한 순수 로직). 보너스는 항목마다 따로: 만족 목표에 도달하면 높은 배율, 아니면 낮은 배율.</summary>
 public static class ContractJudge
 {
-    public static Settlement Judge(SwordContract c, SwordFacts f)
+    public static Settlement Judge(SwordOrder o, SwordFacts f)
     {
         var r = new Settlement();
-        if (f.design != c.design) r.refusal |= Refusal.WrongDesign;
-        if (f.grindPercent < c.minGrind) r.refusal |= Refusal.LowGrind;
-        if (f.quenches < c.minQuench) r.refusal |= Refusal.LowQuench;
+        if (f.design != o.design) r.refusal |= Refusal.WrongDesign;
+        if (f.grindPercent < o.minGrind) r.refusal |= Refusal.LowGrind;
+        if (f.quenches < o.minQuench) r.refusal |= Refusal.LowQuench;
         if (r.refusal != Refusal.None) return r;
-        bool grind = f.grindPercent >= c.needGrind, quench = f.quenches >= c.needQuench;
-        r.satisfied = grind && quench;
-        r.basePay = r.satisfied ? c.basePrice : (int)Math.Round(c.basePrice * c.unsatisfiedRate, MidpointRounding.AwayFromZero);
-        r.grindBonus = grind ? c.grindBonus : 0;
-        r.quenchBonus = quench ? c.quenchBonus : 0;
+        var c = o.terms;
+        bool grind = f.grindPercent >= o.goalGrind, quench = f.quenches >= o.goalQuench;
+        r.basePay = c.basePrice;
+        r.grindBonus = Bonus(c.basePrice, grind ? c.grindBonus.y : c.grindBonus.x);
+        r.quenchBonus = Bonus(c.basePrice, quench ? c.quenchBonus.y : c.quenchBonus.x);
         r.gemPay = f.gem ? c.gemPrice : 0;
-        r.fame = (r.satisfied ? c.satisfiedFame : c.unsatisfiedFame) + (f.Set ? c.setFame : 0) + (f.gem ? c.gemFame : 0);
+        r.fame = (grind && quench ? c.satisfiedFame : c.unsatisfiedFame) + (f.Set ? c.setFame : 0) + (f.gem ? c.gemFame : 0);
         return r;
     }
+
+    static int Bonus(int price, float rate) => (int)Math.Round((double)price * rate, MidpointRounding.AwayFromZero);
 }

@@ -561,6 +561,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!1 &891408623377494097
 GameObject:
   m_ObjectHideFlags: 0
@@ -573,6 +574,7 @@ GameObject:
   - component: {fileID: 2494316448757980066}
   - component: {fileID: 1618460901126772213}
   - component: {fileID: 1795363856105086558}
+  - component: {fileID: 1865573195396257758}
   m_Layer: 0
   m_Name: Prompt
   m_TagString: Untagged
@@ -656,6 +658,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &1865573195396257758
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 891408623377494097}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8bd839f340a54b04caa8a1c63520f5a7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::LocalizedText
+  key: 
 --- !u!1 &969172237518929639
 GameObject:
   m_ObjectHideFlags: 0
@@ -1129,6 +1144,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!1 &1435176183177550761
 GameObject:
   m_ObjectHideFlags: 0
@@ -1401,6 +1417,7 @@ MonoBehaviour:
   mark: {fileID: 6169836594492778105}
   yes: {fileID: 21300000, guid: 0c2c139bac1058b40a1c48878b82e433, type: 3}
   no: {fileID: 21300000, guid: 0ffcc3cad776a97419b37b4d4a6b4d28, type: 3}
+  countSeconds: 0.4
 --- !u!1 &1674984857393558373
 GameObject:
   m_ObjectHideFlags: 0
@@ -1574,6 +1591,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!1 &2234926881746068131
 GameObject:
   m_ObjectHideFlags: 0
@@ -2408,6 +2426,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!114 &7954483432403744294
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3157,6 +3176,7 @@ MonoBehaviour:
   mark: {fileID: 6552204513229354457}
   yes: {fileID: 21300000, guid: 0c2c139bac1058b40a1c48878b82e433, type: 3}
   no: {fileID: 21300000, guid: 0ffcc3cad776a97419b37b4d4a6b4d28, type: 3}
+  countSeconds: 0.4
 --- !u!1 &3915282749922189701
 GameObject:
   m_ObjectHideFlags: 0
@@ -3311,6 +3331,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!114 &7067340259250851215
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3707,6 +3728,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!1 &4295515500286914366
 GameObject:
   m_ObjectHideFlags: 0
@@ -4373,6 +4395,7 @@ MonoBehaviour:
   mark: {fileID: 2707998086774308812}
   yes: {fileID: 21300000, guid: 0c2c139bac1058b40a1c48878b82e433, type: 3}
   no: {fileID: 21300000, guid: 0ffcc3cad776a97419b37b4d4a6b4d28, type: 3}
+  countSeconds: 0.4
 --- !u!1 &5089594063194073226
 GameObject:
   m_ObjectHideFlags: 0
@@ -5007,6 +5030,7 @@ MonoBehaviour:
   mark: {fileID: 7359185087010691887}
   yes: {fileID: 21300000, guid: 0c2c139bac1058b40a1c48878b82e433, type: 3}
   no: {fileID: 21300000, guid: 0ffcc3cad776a97419b37b4d4a6b4d28, type: 3}
+  countSeconds: 0.4
 --- !u!1 &5946345824836389088
 GameObject:
   m_ObjectHideFlags: 0
@@ -5088,6 +5112,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!1 &6160094241132329452
 GameObject:
   m_ObjectHideFlags: 0
@@ -5169,6 +5194,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!1 &6716901289498888434
 GameObject:
   m_ObjectHideFlags: 0
@@ -5416,6 +5442,7 @@ MonoBehaviour:
   back: {fileID: 3613607684817179595}
   frontFrame: {fileID: 4659254334102858652}
   backFrame: {fileID: 6429926171212009211}
+  total: {fileID: 0}
   unground: {r: 0.85, g: 0.15, b: 0.12, a: 1}
   ground: {r: 0.2, g: 0.85, b: 0.25, a: 1}
   paintInterval: 0.1
@@ -5501,6 +5528,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!114 &422570039940453122
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5595,6 +5623,7 @@ MonoBehaviour:
   mark: {fileID: 1820690507378028875}
   yes: {fileID: 21300000, guid: 0c2c139bac1058b40a1c48878b82e433, type: 3}
   no: {fileID: 21300000, guid: 0ffcc3cad776a97419b37b4d4a6b4d28, type: 3}
+  countSeconds: 0.4
 --- !u!1 &7545019354500503305
 GameObject:
   m_ObjectHideFlags: 0
@@ -5675,6 +5704,7 @@ MonoBehaviour:
   mark: {fileID: 6155973693249224797}
   yes: {fileID: 21300000, guid: 0c2c139bac1058b40a1c48878b82e433, type: 3}
   no: {fileID: 21300000, guid: 0ffcc3cad776a97419b37b4d4a6b4d28, type: 3}
+  countSeconds: 0.4
 --- !u!1 &7795741401662176011
 GameObject:
   m_ObjectHideFlags: 0
@@ -5756,6 +5786,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!1 &7833887721985890610
 GameObject:
   m_ObjectHideFlags: 0
@@ -5768,6 +5799,7 @@ GameObject:
   - component: {fileID: 8457689787029032284}
   - component: {fileID: 2719823976661410764}
   - component: {fileID: 1705351261582580267}
+  - component: {fileID: 8060201194992885144}
   m_Layer: 0
   m_Name: CornerPrompt
   m_TagString: Untagged
@@ -5851,6 +5883,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &8060201194992885144
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7833887721985890610}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8bd839f340a54b04caa8a1c63520f5a7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::LocalizedText
+  key: 
 --- !u!1 &7893200413042660900
 GameObject:
   m_ObjectHideFlags: 0
@@ -5933,6 +5978,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!114 &2929240054379955482
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6411,6 +6457,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!1 &8519065153081271228
 GameObject:
   m_ObjectHideFlags: 0
@@ -6589,6 +6636,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!114 &6685827429914619827
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6801,26 +6849,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::InteractionHud
   crosshair: {fileID: 969172237518929639}
   prompt: {fileID: 1618460901126772213}
-  useFormat: "[E] {0} \uC0AC\uC6A9"
-  pickText: "[E] \uC9D1\uAE30"
-  pickToolsText: "[E] \uC9D1\uAC8C \uC9D1\uAE30"
-  putDownText: "[E] \uC9C4\uC5F4\uB300\uC5D0 \uB193\uAE30"
-  storeText: "[E] \uBCF4\uAD00\uB300\uC5D0 \uB193\uAE30"
   storage: {fileID: 0}
   lectern: {fileID: 0}
-  designText: "[E] \uB3C4\uC548 \uBC14\uAFB8\uAE30"
-  interactText: "[E] \uC0C1\uD638 \uC791\uC6A9"
   cornerPrompt: {fileID: 2719823976661410764}
-  leaveText: "[E] \uC791\uC5C5 \uB9C8\uCE58\uAE30"
-  endInspectText: "[\uD720 \uD074\uB9AD] \uAC10\uC0C1 \uC885\uB8CC"
   quenchStat: {fileID: 2085079057092762773}
   grindStat: {fileID: 1759570904731049843}
-  lampText: "[W/S] \uC870\uBA85 \uC870\uC808"
-  widthAimText: "[R] \uC22B\uB3CC \uD3ED \uD3B8\uC9D1"
-  widthEditText: "[\uD720 \uC704] \uD3ED \uB298\uB9AC\uAE30 / [\uD720 \uC544\uB798]
-    \uD3ED \uC904\uC774\uAE30\n[E] \uD655\uC815"
   widthCost: {fileID: 319198397057558104}
   design: {fileID: 1461538239792075714}
+  designLength: 180
 --- !u!114 &7148398619522754681
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6839,8 +6875,6 @@ MonoBehaviour:
   orderGrind: {fileID: 1265146276748762932}
   orderQuench: {fileID: 1410074096288349327}
   orderPay: {fileID: 1421893315967508328}
-  grindNeedFormat: "{0}%\u2191 / {1}%"
-  quenchNeedFormat: "{0}\u2191 / {1}"
   check: {fileID: 2425079320119145437}
   checkDesign: {fileID: 8476275575503452562}
   checkMatch: {fileID: 2615326727548967773}
@@ -6860,9 +6894,6 @@ MonoBehaviour:
   resultTotal: {fileID: 8941554977973554381}
   resultFame: {fileID: 727827347205980683}
   resultSeconds: 4
-  takeOrderText: "[E] \uC218\uC8FC \uBC1B\uAE30"
-  sellText: "[E] \uD310\uB9E4"
-  buyFormat: "[E] \uAD11\uC11D \uAD6C\uB9E4 ({0})"
 --- !u!1 &8855008333511359155
 GameObject:
   m_ObjectHideFlags: 0
@@ -6944,6 +6975,7 @@ MonoBehaviour:
   mark: {fileID: 0}
   yes: {fileID: 0}
   no: {fileID: 0}
+  countSeconds: 0.4
 --- !u!1 &8920465793757719800
 GameObject:
   m_ObjectHideFlags: 0
@@ -7310,3 +7342,4 @@ MonoBehaviour:
   mark: {fileID: 7236618028162840680}
   yes: {fileID: 21300000, guid: 0c2c139bac1058b40a1c48878b82e433, type: 3}
   no: {fileID: 21300000, guid: 0ffcc3cad776a97419b37b4d4a6b4d28, type: 3}
+  countSeconds: 0.4

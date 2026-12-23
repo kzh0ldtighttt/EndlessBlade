@@ -13,8 +13,11 @@ public sealed class GrindMap
     public float[] Level { get; }
     public int Bins { get; }
     /// <summary>전체 연마율(0~1).</summary>
-    public float Progress => _total > 0f ? Math.Min(1f, _done / _total) : 0f;
-    public bool IsComplete => Progress >= 0.9995f;
+    public float Progress => IsComplete ? 1f : _total > 0f ? _done / _total : 0f;
+    /// <summary>다 갈림. 칸마다 더한 값의 오차로 1에 조금 못 미쳐도 완료로 본다(더 갈 곳이 없어 끝나지 않는 일이 없게).</summary>
+    public bool IsComplete => _total > 0f && _done >= _total * 0.9995f;
+    /// <summary>화면·납품 판정에 쓰는 정수 %. 완료 전에는 99를 넘지 않는다.</summary>
+    public static int Percent(float progress) => progress >= 1f ? 100 : Math.Min(99, (int)(progress * 100f + 0.001f));
 
     /// <param name="area">면 0 칸들, 면 1 칸들 순서의 면적(길이 2 × bins)</param>
     public GrindMap(float[] area)

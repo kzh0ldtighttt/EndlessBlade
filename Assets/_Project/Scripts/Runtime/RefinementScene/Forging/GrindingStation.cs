@@ -93,6 +93,8 @@ public class GrindingStation : MonoBehaviour
 
     /// <summary>연마대 작업 모드이고 칼날이 숫돌 위에 있음(입력을 받음).</summary>
     public bool Active => forging.Station == station.Stand && forging.OnGrinder;
+    /// <summary>연마를 마친(100%) 칼날을 자동으로 거두는 중(작업 모드가 끝날 때까지).</summary>
+    public bool Finishing => forging.Station == station.Stand && forging.Step == ForgeStep.Ground;
     public float WheelRatio => _spin.Ratio;
     public WorkStation Station => station;
     /// <summary>칼날을 뒤집는 중(왼손이 놓았다 다시 쥘 때까지). 끝날 때까지 작업 종료·감상을 미룬다.</summary>

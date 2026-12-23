@@ -5,13 +5,14 @@ using UnityEngine;
 /// 일시 정지 중에도 다음 프레임부터 보이고, 원본 머티리얼 에셋은 바뀌지 않는다. 저장한 값이 없으면 머티리얼 값에서 가장 가까운 선택지로 시작한다.</summary>
 public static class GameSettings
 {
-    static readonly string[] Properties = { null, "_CellSize", "_Levels", "_Dither", "_Mix" };   // Setting 순서
+    static readonly string[] Properties = { null, "_CellSize", "_Levels", "_Dither", "_Mix", null };   // Setting 순서
     static readonly int[] _index = new int[Properties.Length];
     static Material _retro;
 
     /// <summary>효과음 배율(0~1). 효과음마다 한 번만 곱한다(SfxVolume 또는 GrindSound).</summary>
     public static float Sfx { get { Load(); return SettingOptions.Value(Setting.Sfx, _index[(int)Setting.Sfx]); } }
     public static event Action SfxChanged;
+    public static event Action LanguageChanged;
 
     public static Material RetroMaterial { get { Load(); return _retro; } }
 
@@ -25,6 +26,7 @@ public static class GameSettings
         PlayerPrefs.SetFloat(Key(s), SettingOptions.Value(s, index));
         Apply(s);
         if (s == Setting.Sfx) SfxChanged?.Invoke();
+        if (s == Setting.Language) LanguageChanged?.Invoke();
     }
 
     static string Key(Setting s) => "Setting." + s;
@@ -36,10 +38,13 @@ public static class GameSettings
         for (int i = 0; i < _index.Length; i++)
         {
             var s = (Setting)i;
-            _index[i] = SettingOptions.Nearest(s, PlayerPrefs.GetFloat(Key(s), s == Setting.Sfx ? 1f : _retro.GetFloat(Properties[i])));
+            _index[i] = SettingOptions.Nearest(s, PlayerPrefs.GetFloat(Key(s), Default(s)));
             Apply(s);
         }
     }
+
+    static float Default(Setting s) =>
+        s == Setting.Sfx ? 1f : s == Setting.Language ? SettingOptions.DefaultLanguage(Application.systemLanguage) : _retro.GetFloat(Properties[(int)s]);
 
     static void Apply(Setting s)
     {

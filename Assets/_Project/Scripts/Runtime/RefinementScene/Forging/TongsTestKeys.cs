@@ -19,8 +19,6 @@ public class TongsTestKeys : MonoBehaviour
     [SerializeField, Range(0.05f, 1f)] float grindStep = 0.5f;
     [Tooltip("전환 안내(화면 가운데)")]
     [SerializeField] Text notice;
-    [SerializeField] string onText = "테스트 모드 ON";
-    [SerializeField] string offText = "테스트 모드 OFF";
     [SerializeField, Min(0.1f)] float noticeSeconds = 1.2f;
 
     float _noticeLeft;
@@ -35,7 +33,7 @@ public class TongsTestKeys : MonoBehaviour
         if (keyboard.backquoteKey.wasPressedThisFrame)
         {
             testMode = !testMode;
-            if (notice) { notice.text = testMode ? onText : offText; _noticeLeft = noticeSeconds; }
+            if (notice) { notice.text = Loc.Get(testMode ? "test.on" : "test.off"); _noticeLeft = noticeSeconds; }
         }
         if (testMode && jwg && (keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame) && jwg.Open()) return;
         if (!testMode || !tongs.Holding || forging.Busy) return;

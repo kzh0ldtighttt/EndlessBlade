@@ -1,7 +1,7 @@
 using System;
 
 /// <summary>환경설정 항목. 저장 키로도 쓰이므로 이름을 바꾸지 말 것.</summary>
-public enum Setting { Sfx, CellSize, Levels, Dither, Mix }
+public enum Setting { Sfx, CellSize, Levels, Dither, Mix, Language }
 
 /// <summary>환경설정 항목마다 고를 수 있는 값과 화면에 보일 글자(씬과 무관한 순수 로직). 슬라이더는 값 대신 순서(index)를 움직인다.</summary>
 public static class SettingOptions
@@ -9,8 +9,10 @@ public static class SettingOptions
     static readonly float[] CellSizes = { 1f, 2f, 3f, 4f, 5f, 6f };
     static readonly float[] LevelSteps = { 8f, 16f, 32f, 64f };
     static readonly float[] Dithers = { 0f, 16f, 32f };
-    static readonly string[] DitherNames = { "끄기", "중간", "최대" };
     static readonly float[] Mixes = { 0f, 0.5f, 1f };
+    // 저장 값 = 순서. 번역 표(texts)의 언어 순서와 같고, 저장된 선택이 바뀌므로 순서를 바꾸지 말 것
+    static readonly float[] Languages = { 0f, 1f, 2f, 3f };
+    static readonly string[] LanguageNames = { "한국어", "日本語", "简体中文", "English" };
     static readonly float[] Percents = BuildPercents();
 
     static float[] BuildPercents()
@@ -28,6 +30,7 @@ public static class SettingOptions
             case Setting.CellSize: return CellSizes;
             case Setting.Levels: return LevelSteps;
             case Setting.Dither: return Dithers;
+            case Setting.Language: return Languages;
             default: return Mixes;
         }
     }
@@ -45,6 +48,20 @@ public static class SettingOptions
         return best;
     }
 
+    /// <summary>첫 실행 언어: 지원하는 시스템·브라우저 언어면 그 언어, 아니면 영어(번체 중국어 포함).</summary>
+    public static int DefaultLanguage(UnityEngine.SystemLanguage system)
+    {
+        switch (system)
+        {
+            case UnityEngine.SystemLanguage.Korean: return 0;
+            case UnityEngine.SystemLanguage.Japanese: return 1;
+            case UnityEngine.SystemLanguage.Chinese:
+            case UnityEngine.SystemLanguage.ChineseSimplified: return 2;
+            default: return 3;
+        }
+    }
+
+    /// <summary>값 글자. 디더링은 번역 표의 key(setting.dither.순서), 언어는 그 언어로 쓴 이름.</summary>
     public static string Label(Setting s, int index) =>
-        s == Setting.Sfx ? index + "%" : s == Setting.Dither ? DitherNames[index] : Value(s, index).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        s == Setting.Sfx ? index + "%" : s == Setting.Dither ? "setting.dither." + index : s == Setting.Language ? LanguageNames[index] : Value(s, index).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 }

@@ -22,5 +22,18 @@ public class SettingsPanel : MonoBehaviour
         }
     }
 
-    static void Show(Row row) => row.value.text = SettingOptions.Label(row.setting, GameSettings.Index(row.setting));
+    void OnEnable() => GameSettings.LanguageChanged += ShowAll;
+    void OnDisable() => GameSettings.LanguageChanged -= ShowAll;
+
+    void ShowAll()
+    {
+        foreach (var row in rows) Show(row);
+    }
+
+    static void Show(Row row)
+    {
+        var label = SettingOptions.Label(row.setting, GameSettings.Index(row.setting));
+        row.slider.SetValueWithoutNotify(GameSettings.Index(row.setting));
+        row.value.text = row.setting == Setting.Dither ? Loc.Get(label) : label;
+    }
 }

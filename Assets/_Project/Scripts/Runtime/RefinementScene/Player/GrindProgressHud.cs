@@ -4,7 +4,7 @@ using UnityEngine.UI;
 /// <summary>연마 작업 모드 진행도: 좌측 상단 칼날 아이콘 두 개(위 = 앞면(면 0), 아래 = 뒷면(면 1)). 칸별 연마량을 0% 빨강 ~ 100% 초록으로 칠하고
 /// 지금 숫돌에 닿는 면(GrindingStation.DownFace)에 테두리를 켠다. 연마 모드가 아니면 숨기고, 연마 상태는 GrindGloss의 지도에서 그대로 이어 읽는다.
 /// 실루엣 = 지금 광석 도안(OreView.Design)의 grindIcon(칼날 모델 정투영, 탱 끝까지, 칼끝 오른쪽). 마스크 열마다 지도 길이 칸을 대응(Core/GrindIconMap)하고,
-/// 광석·도안·지도가 바뀔 때만 다시 만든다. 마스크가 없으면 아이콘 칸 전체를 칼날로 본다.</summary>
+/// 아이콘 아래에는 칼날 전체의 면적 가중 연마율(정수 %, GrindMap.Percent)을 둔다. 아이콘은 광석·도안·지도가 바뀔 때만 다시 만든다. 마스크가 없으면 아이콘 칸 전체를 칼날로 본다.</summary>
 public class GrindProgressHud : MonoBehaviour
 {
     [SerializeField] GrindingStation grinder;
@@ -15,6 +15,8 @@ public class GrindProgressHud : MonoBehaviour
     [SerializeField] RawImage front, back;
     [Tooltip("지금 작업 중인 면 테두리(앞면, 뒷면 순)")]
     [SerializeField] Behaviour frontFrame, backFrame;
+    [Tooltip("두 아이콘 아래 전체 연마율")]
+    [SerializeField] IconLabel total;
     [SerializeField] Color unground = new Color(0.85f, 0.15f, 0.12f);
     [SerializeField] Color ground = new Color(0.2f, 0.85f, 0.25f);
     [Tooltip("다시 칠하는 최소 간격(초)")]
@@ -38,7 +40,7 @@ public class GrindProgressHud : MonoBehaviour
 
     void LateUpdate()
     {
-        bool show = grinder.Active && gloss.Ready;
+        bool show = (grinder.Active || grinder.Finishing) && gloss.Ready;   // 100%가 회수 동작 동안 보이게
         if (root.activeSelf != show) root.SetActive(show);
         if (!show) return;
         if (_drawn != gloss || _map != gloss.Map || _mask != Icon) Build();
@@ -50,12 +52,16 @@ public class GrindProgressHud : MonoBehaviour
             backFrame.enabled = face == 1;
         }
         float progress = gloss.Progress;
+        int percent = GrindMap.Percent(progress);
+        if (percent == 100) total.Count(percent, "{0}%", percent);   // 완료되면 곧 회수되므로 바로 100%
+        else total.Count(percent, "{0}%");
         if (progress != _painted && Time.time - _lastPaint >= paintInterval) Paint(progress);
     }
 
     void Build()
     {
         _drawn = gloss;
+        total.Hide();   // 다른 광석의 숫자에서 이어지지 않게
         _map = gloss.Map;
         _mask = Icon;
         int w = _mask ? _mask.width : 180, h = _mask ? _mask.height : 22;

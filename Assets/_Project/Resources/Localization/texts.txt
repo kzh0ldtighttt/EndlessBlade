@@ -1,0 +1,45 @@
+key	ko	ja	zh-Hans	en
+pause.title	일시 정지	一時停止	暂停	Paused
+pause.resume	계속하기	続ける	继续	Resume
+setting.sfx	효과음 볼륨	効果音の音量	音效音量	Effects Volume
+setting.cellSize	도트 크기	ドットの大きさ	像素大小	Pixel Size
+setting.levels	색 단계	色の階調	色阶	Color Levels
+setting.dither	도트 강도	ディザの強さ	色彩抖动强度	Dither Strength
+setting.dither.0	끄기	オフ	关闭	Off
+setting.dither.1	중간	中	中	Medium
+setting.dither.2	최대	最大	最大	Max
+setting.mix	색감	色合い	色调	Palette Strength
+setting.language	언어	言語	语言	Language
+key.wheel	휠	ホイール	滚轮	Wheel
+key.wheelClick	휠 클릭	ホイールクリック	鼠标中键	Wheel Click
+key.wheelUp	휠 위	ホイール上	滚轮向上	Wheel Up
+key.wheelDown	휠 아래	ホイール下	滚轮向下	Wheel Down
+station.anvil	모루	金床	铁砧	Anvil
+station.grindstone	연마대	研磨台	研磨台	Grindstone
+station.barrel	기름통	油樽	油桶	Oil Barrel
+station.assembly	조립대	組立台	组装台	Assembly Table
+station.bench	작업대	作業台	工作台	Workbench
+ore.copper	구리	銅	铜	Copper
+ore.silver	은	銀	银	Silver
+ore.gold	금	金	金	Gold
+prompt.use	[{0}] {1} 사용	[{0}] {1}を使う	[{0}] 使用{1}	[{0}] Use {1}
+prompt.pick	[{0}] 집기	[{0}] 持つ	[{0}] 拿起	[{0}] Pick Up
+prompt.pickTongs	[{0}] 집게 집기	[{0}] やっとこを持つ	[{0}] 拿起火钳	[{0}] Pick Up Tongs
+prompt.display	[{0}] 진열대에 놓기	[{0}] 陳列台に置く	[{0}] 放到陈列台	[{0}] Place on Display
+prompt.store	[{0}] 보관대에 놓기	[{0}] 保管台に置く	[{0}] 放到存放台	[{0}] Place on Storage Rack
+prompt.design	[{0}] 도안 바꾸기	[{0}] 図面を変える	[{0}] 更换图纸	[{0}] Change Design
+prompt.interact	[{0}] 상호 작용	[{0}] 調べる	[{0}] 互动	[{0}] Interact
+prompt.widthEdit	[{0}] 숫돌 폭 편집	[{0}] 砥石の幅を編集する	[{0}] 编辑砂轮宽度	[{0}] Adjust Grindstone Width
+prompt.place	[{0}] 배치	[{0}] 配置を変える	[{0}] 摆放	[{0}] Rearrange
+prompt.order	[{0}] 수주 받기	[{0}] 依頼を受ける	[{0}] 接受订单	[{0}] Take Order
+prompt.sell	[{0}] 판매	[{0}] 売る	[{0}] 出售	[{0}] Sell
+prompt.buy	[{0}] 광석 구매 ({1})	[{0}] 鉱石を買う（{1}）	[{0}] 购买矿石（{1}）	[{0}] Buy Ore ({1})
+corner.leave	[{0}] 작업 마치기	[{0}] 作業を終える	[{0}] 结束操作	[{0}] Finish Work
+corner.inspect	[{0}] 조명 조절\n[{1}] 감상 종료	[{0}] 照明を調整する\n[{1}] 鑑賞を終える	[{0}] 调节灯光\n[{1}] 结束欣赏	[{0}] Adjust Light\n[{1}] Stop Inspecting
+corner.placing	[{0}] 회전 / [{1}] 확정 / [{2}] 취소	[{0}] 回転 / [{1}] 決定 / [{2}] キャンセル	[{0}] 旋转 / [{1}] 确定 / [{2}] 取消	[{0}] Rotate / [{1}] Confirm / [{2}] Cancel
+corner.widthEdit	[{0}] 폭 늘리기 / [{1}] 폭 줄이기\n[{2}] 확정	[{0}] 幅を広げる / [{1}] 幅を狭める\n[{2}] 決定	[{0}] 增大宽度 / [{1}] 减小宽度\n[{2}] 确定	[{0}] Widen / [{1}] Narrow\n[{2}] Confirm
+test.on	테스트 모드 ON	テストモード ON	测试模式 ON	Test Mode ON
+test.off	테스트 모드 OFF	テストモード OFF	测试模式 OFF	Test Mode OFF
+code.enter	코드를 입력 하세요 :	コードを入力してください：	请输入代码：	Enter code:
+code.invalid	올바르지 않은 코드 입니다.	コードが正しくありません。	代码不正确。	Invalid code.
+code.wait	잠시만 기다리세요...	しばらくお待ちください…	请稍候…	Please wait...

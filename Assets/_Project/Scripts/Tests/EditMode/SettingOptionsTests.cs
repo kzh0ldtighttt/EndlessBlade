@@ -4,7 +4,7 @@ public class SettingOptionsTests
 {
     [TestCase(Setting.CellSize, 2f, "2")]
     [TestCase(Setting.Levels, 32f, "32")]
-    [TestCase(Setting.Dither, 32f, "최대")]   // 머티리얼 기본값 30은 선택지에 없음
+    [TestCase(Setting.Dither, 32f, "setting.dither.2")]   // 머티리얼 기본값 30은 선택지에 없음
     [TestCase(Setting.Mix, 1f, "1")]
     public void MaterialDefaults_SnapToOptions(Setting s, float expected, string label)
     {

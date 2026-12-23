@@ -1,41 +1,20 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>조준점과 상호작용 안내. 배치·글꼴은 프리팹이 정하고, 바뀐 때만 글자를 갱신한다.
+/// <summary>조준점과 상호작용 안내. 배치는 프리팹이, 문구는 번역 표(Loc)가 정하고, 바뀐 때만 글자를 갱신한다. 언어가 바뀌면 떠 있는 안내를 바로 다시 쓴다.
 /// 글자는 누를 수 있는 키와 동작만이고, 상태(진행 수치·비용·도안)는 아이콘으로 표시한다. 합의된 문구(작업대 사용, 도안 바꾸기, 광석·칼날·도구 집기, 진열대·보관대에 놓기, 조수 상호 작용, 작업 마치기, 감상 종료, 숫돌 폭 편집, 배치)만 띄우고 나머지 상황은 비워 둔다.</summary>
 public class InteractionHud : MonoBehaviour
 {
     [SerializeField] GameObject crosshair;
     [SerializeField] Text prompt;
-    [SerializeField] string useFormat = "[E] {0} 사용";
-    [SerializeField] string pickText = "[E] 집기";
-    [SerializeField] string pickToolsText = "[E] 집게 집기";
-    [SerializeField] string putDownText = "[E] 진열대에 놓기";
-    [Tooltip("보관대에 작업 중인 칼날을 놓을 때")]
-    [SerializeField] string storeText = "[E] 보관대에 놓기";
-    [Tooltip("보관대(여기에 놓을 땐 storeText)")]
+    [Tooltip("보관대(작업 중인 칼날을 놓는 곳이라 안내가 다름)")]
     [SerializeField] WorkStation storage;
     [Tooltip("도안서(지금 광석의 도안 넘기기, 첫 타격 전에만)")]
     [SerializeField] WorkStation lectern;
-    [SerializeField] string designText = "[E] 도안 바꾸기";
-    [Tooltip("2D 조수에게(볼 꼬집기)")]
-    [SerializeField] string interactText = "[E] 상호 작용";
     [Tooltip("우측 하단 종료 안내(작업 모드·감상)")]
     [SerializeField] Text cornerPrompt;
-    [SerializeField] string leaveText = "[E] 작업 마치기";
-    [SerializeField] string endInspectText = "[휠 클릭] 감상 종료";
     [Tooltip("감상 중 좌측 상단 진행 수치(담금질 횟수/최대, 연마율 %)")]
     [SerializeField] IconLabel quenchStat, grindStat;
-    [Tooltip("감상 중 종료 안내 위 줄")]
-    [SerializeField] string lampText = "[W/S] 조명 조절";
-    [Tooltip("자유 이동 중 숫돌을 조준해 폭 편집에 들어갈 수 있을 때 조준 안내 아래 줄")]
-    [SerializeField] string widthAimText = "[R] 숫돌 폭 편집";
-    [Tooltip("자유 이동 중 옮길 수 있는 설비를 조준했을 때 조준 안내 아래 줄")]
-    [SerializeField] string placeAimText = "[Q] 배치";
-    [Tooltip("배치 중(우측 하단)")]
-    [SerializeField] string placingText = "[휠] 회전 / [E] 확정 / [Q] 취소";
-    [Tooltip("숫돌 폭 편집 중(진입이 끝난 뒤, 우측 하단)")]
-    [SerializeField] string widthEditText = "[휠 위] 폭 늘리기 / [휠 아래] 폭 줄이기\n[E] 확정";
     [Tooltip("숫돌 폭 편집 중 넓힐 때 편집 안내 위(확장 비용)")]
     [SerializeField] IconLabel widthCost;
     [Tooltip("양피지 조준 중 왼쪽 위 도안 아이콘")]
@@ -46,6 +25,8 @@ public class InteractionHud : MonoBehaviour
     AimAction _action;
     WorkStation _station;
     bool _widthAim, _placeAim;
+    string _promptKey, _promptArg;   // 조준 안내 대신 띄운 문구(번역 표 key). null = 조준 안내
+    string _cornerKey = "";
     GameObject _state;   // 조준 안내와 함께 켜 둔 상태 칸(창구 확인표·가격)
 
     void Awake()
@@ -56,24 +37,48 @@ public class InteractionHud : MonoBehaviour
         design.gameObject.SetActive(false);
     }
 
+    void OnEnable() => GameSettings.LanguageChanged += Rewrite;
+    void OnDisable() => GameSettings.LanguageChanged -= Rewrite;
+
+    void Rewrite()
+    {
+        prompt.text = PromptText();
+        cornerPrompt.text = CornerText();
+    }
+
     /// <summary>자유 이동: 조준점과 E가 할 일 하나. widthEdit = 숫돌을 조준해 R로 폭 편집에 들어갈 수 있음, place = 조준한 설비를 Q로 옮길 수 있음(아래 줄).</summary>
     public void ShowAim(AimAction action, WorkStation station, bool widthEdit = false, bool place = false)
     {
         crosshair.SetActive(true);
         Corner("");
         ShowState(null);
-        if (action == _action && station == _station && widthEdit == _widthAim && place == _placeAim) return;
+        if (_promptKey == null && action == _action && station == _station && widthEdit == _widthAim && place == _placeAim) return;
         _action = action;
         _station = station;
         _widthAim = widthEdit;
         _placeAim = place;
-        string text = action == AimAction.Use ? (lectern && station == lectern ? designText : string.Format(useFormat, station.DisplayName))
-                    : action == AimAction.PickTongs ? pickToolsText
-                    : action == AimAction.PutDown ? (storage && station == storage ? storeText : putDownText)
-                    : action == AimAction.Interact ? interactText
-                    : action == AimAction.None ? "" : pickText;
-        if (widthEdit) text = Below(text, widthAimText);
-        prompt.text = place ? Below(text, placeAimText) : text;
+        _promptKey = _promptArg = null;
+        prompt.text = PromptText();
+    }
+
+    string PromptText()
+    {
+        if (_promptKey != null) return Loc.Get(_promptKey, PlayKeys.Use, Loc.Get(_promptArg));
+        string text = _action == AimAction.None ? "" : Loc.Get(AimKey(), PlayKeys.Use, _station ? Loc.Get(_station.NameKey) : "");
+        if (_widthAim) text = Below(text, Loc.Get("prompt.widthEdit", PlayKeys.WidthEdit));
+        return _placeAim ? Below(text, Loc.Get("prompt.place", PlayKeys.Place)) : text;
+    }
+
+    string AimKey()
+    {
+        switch (_action)
+        {
+            case AimAction.Use: return lectern && _station == lectern ? "prompt.design" : "prompt.use";
+            case AimAction.PickTongs: return "prompt.pickTongs";
+            case AimAction.PutDown: return storage && _station == storage ? "prompt.store" : "prompt.display";
+            case AimAction.Interact: return "prompt.interact";
+            default: return "prompt.pick";
+        }
     }
 
     static string Below(string text, string line) => text.Length == 0 ? line : text + "\n" + line;
@@ -82,19 +87,19 @@ public class InteractionHud : MonoBehaviour
     public void ShowPlacing()
     {
         ClearAim(true);
-        Corner(placingText);
+        Corner("corner.placing");
     }
 
-    /// <summary>자유 이동: 조준점과 이미 만든 안내 한 줄(수주·납품 창구). 빈 문자열이면 안내 없음. state = 함께 켜 둘 상태 칸.</summary>
-    public void ShowPrompt(string text, GameObject state = null)
+    /// <summary>자유 이동: 조준점과 안내 한 줄(수주·납품 창구). key = 번역 표 key(빈 문자열이면 안내 없음), argKey = 문구에 넣을 이름의 key, state = 함께 켜 둘 상태 칸.</summary>
+    public void ShowPrompt(string key, string argKey = null, GameObject state = null)
     {
         crosshair.SetActive(true);
         Corner("");
         ShowState(state);
-        _action = (AimAction)(-1);   // 다음 ShowAim이 안내를 다시 쓰게
-        _station = null;
-        _widthAim = _placeAim = false;
-        prompt.text = text;
+        if (key == _promptKey && argKey == _promptArg) return;
+        _promptKey = key;
+        _promptArg = argKey;
+        prompt.text = PromptText();
     }
 
     void ShowState(GameObject state)
@@ -108,7 +113,7 @@ public class InteractionHud : MonoBehaviour
     public void ShowWidthEdit(int cost = 0)
     {
         ClearAim();
-        Corner(widthEditText);
+        Corner("corner.widthEdit");
         if (cost == _widthCost) return;
         _widthCost = cost;
         if (cost > 0) widthCost.Show(cost.ToString()); else widthCost.Hide();
@@ -144,33 +149,35 @@ public class InteractionHud : MonoBehaviour
     public void ShowWork(bool canLeave, bool aiming = false)
     {
         ClearAim(aiming);
-        Corner(canLeave ? leaveText : "");
+        Corner(canLeave ? "corner.leave" : "");
     }
 
     /// <summary>감상: 조명 조절·종료 안내(끝내는 중이면 숨김).</summary>
     public void ShowInspect(bool canEnd)
     {
         ClearAim();
-        Corner(canEnd ? _inspectText ??= lampText + "\n" + endInspectText : "");
+        Corner(canEnd ? "corner.inspect" : "");
     }
 
-    string _inspectText;
-    int _statsKey = -1;
+    OreView _statsOre;   // 마지막으로 수치를 보인 광석과 그 값(다시 볼 때 여기서 이어 오름)
+    int _statsQuench, _statsGrind;
+    bool _statsShown;
 
-    /// <summary>감상 중 진행 수치(바뀐 때만 글자 갱신).</summary>
-    public void ShowStats(int quenches, int maxQuenches, int grindPercent)
+    /// <summary>감상 중 진행 수치. 같은 광석을 다시 볼 때 올라간 값은 지난번 값에서 이어지고, 다른 광석이거나 값이 줄었으면(새 원석) 바로 보인다.</summary>
+    public void ShowStats(OreView ore, int quenches, int maxQuenches, int grindPercent)
     {
-        int key = (quenches * 16 + maxQuenches) * 1000 + grindPercent;
-        if (key == _statsKey) return;
-        _statsKey = key;
-        quenchStat.Show(quenches + "/" + maxQuenches);
-        grindStat.Show(grindPercent + "%");
+        bool same = _statsOre == ore && quenches >= _statsQuench && grindPercent >= _statsGrind;
+        if (_statsShown && same && quenches == _statsQuench && grindPercent == _statsGrind) return;
+        string of = "{0}/" + maxQuenches;
+        if (_statsShown && same) { quenchStat.Count(quenches, of); grindStat.Count(grindPercent, "{0}%"); }
+        else { quenchStat.Count(quenches, of, same ? _statsQuench : quenches); grindStat.Count(grindPercent, "{0}%", same ? _statsGrind : grindPercent); }
+        (_statsOre, _statsQuench, _statsGrind, _statsShown) = (ore, quenches, grindPercent, true);
     }
 
     void HideStats()
     {
-        if (_statsKey < 0) return;
-        _statsKey = -1;
+        if (!_statsShown) return;
+        _statsShown = false;
         quenchStat.Hide();
         grindStat.Hide();
     }
@@ -181,12 +188,26 @@ public class InteractionHud : MonoBehaviour
         Corner("");
     }
 
-    void Corner(string text)
+    void Corner(string key)
     {
-        cornerPrompt.text = text;
-        if (_widthCost > 0 && text != widthEditText) { _widthCost = 0; widthCost.Hide(); }
-        if (text.Length == 0 || text != _inspectText) HideStats();   // 감상 안내가 아니면 수치도 숨김
-    }   // 같은 글자면 Text가 다시 그리지 않음
+        if (key == _cornerKey) return;
+        _cornerKey = key;
+        cornerPrompt.text = CornerText();
+        if (key != "corner.widthEdit") { _widthCost = 0; widthCost.Hide(); }
+        if (key != "corner.inspect") HideStats();   // 감상 안내가 아니면 수치도 숨김
+    }
+
+    string CornerText()
+    {
+        switch (_cornerKey)
+        {
+            case "corner.leave": return Loc.Get(_cornerKey, PlayKeys.Use);
+            case "corner.inspect": return Loc.Get(_cornerKey, PlayKeys.LampUp + "/" + PlayKeys.LampDown, Loc.Get("key.wheelClick"));
+            case "corner.placing": return Loc.Get(_cornerKey, Loc.Get("key.wheel"), PlayKeys.Use, PlayKeys.Place);
+            case "corner.widthEdit": return Loc.Get(_cornerKey, Loc.Get("key.wheelUp"), Loc.Get("key.wheelDown"), PlayKeys.Use);
+            default: return "";
+        }
+    }
 
     void ClearAim(bool aiming = false)
     {
@@ -194,6 +215,7 @@ public class InteractionHud : MonoBehaviour
         _action = AimAction.None;
         _station = null;
         _widthAim = _placeAim = false;
+        _promptKey = _promptArg = null;
         prompt.text = "";
         ShowState(null);
         ShowDesign(null);

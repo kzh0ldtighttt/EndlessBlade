@@ -3,10 +3,12 @@
 실행(프로젝트 루트):
   blender -b --factory-startup --python Tools/BlenderEdit/cut_opening.py -- <in.glb> <out.glb> <이름> --half W --bottom B --spring S --top T [--center C]
   값은 모델 단위(m, 씬 배율로 나눈 값). 두께 = glTF x, 높이 = y, 길이 = z. 반폭 W, 아래 B, 아치 시작 S, 아치 꼭대기 T, 길이 방향 중심 C(기본 0).
-  잘린 안쪽 면의 UV는 벽 앞면 가운데 돌 한 곳의 텍스처 밀도를 이어 쓴다. 끝에 열린 엣지 수를 출력한다.
+  잘린 안쪽 면의 UV는 벽 윗면 띠(돌 줄눈이 이어지는 한 조각)를 쓴다: 옆면 → 아치 → 옆면을 한 줄로 편 길이를 띠 길이에, 벽 두께를 띠 폭에 그대로 대응해
+  접히거나 끊기는 곳이 없다(이음매는 아래 두 모서리뿐). 바닥면은 같은 띠를 따로 쓴다. 끝에 띠 대비 늘어난 비율과 열린 엣지 수를 출력한다.
 """
 import math, sys
 import bpy, bmesh
+import numpy as np
 from mathutils import Vector
 
 a = sys.argv[sys.argv.index("--") + 1:]
@@ -22,13 +24,25 @@ ref = wall.copy(); ref.data = wall.data.copy(); bpy.context.scene.collection.obj
 bm = bmesh.new(); bm.from_mesh(wall.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
 open_before = sum(e.is_boundary for e in bm.edges)
 
-# 블렌더 좌표: x 두께, -y 길이(glTF z), z 높이. 앞면 가운데 근처 가장 큰 면에서 텍스처 밀도와 기준 UV를 잰다
+# 블렌더 좌표: x 두께, -y 길이(glTF z), z 높이. 윗면에서 UV로 이어진 가장 넓은 조각(띠)을 찾아 (x, y) → UV 일차식을 구한다
 uv = bm.loops.layers.uv.active
-near = [f for f in bm.faces if abs(f.normal.x) > 0.8 and (f.calc_center_median() - Vector((f.calc_center_median().x, -center, spring))).length < 0.25]
-f = max(near, key=lambda f: f.calc_area())
-l = f.loops
-du = (l[1][uv].uv - l[0][uv].uv).length / max(1e-6, (l[1].vert.co - l[0].vert.co).length)
-base = sum((x[uv].uv for x in l), Vector((0, 0))) / len(l)
+height = max(v.co.z for v in bm.verts)
+flat = {f for f in bm.faces if f.normal.z > 0.8 and f.calc_center_median().z > height * 0.9}
+strips = []
+while flat:
+    todo, strip = [flat.pop()], []
+    while todo:
+        f = todo.pop(); strip.append(f)
+        for l in f.loops:
+            o = l.link_loop_radial_next
+            if o.face in flat and (l[uv].uv - o.link_loop_next[uv].uv).length < 1e-4 and (l.link_loop_next[uv].uv - o[uv].uv).length < 1e-4:
+                flat.discard(o.face); todo.append(o.face)
+    strips.append(strip)
+strip = max(strips, key=lambda s: sum(f.calc_area() for f in s))
+pts = [(l.vert.co.x, l.vert.co.y, *l[uv].uv) for f in strip for l in f.loops]
+P = np.array(pts); M, _, _, _ = np.linalg.lstsq(np.c_[P[:, :2], np.ones(len(P))], P[:, 2:], rcond=None)
+strip_x, strip_y = (P[:, 0].min(), P[:, 0].max()), (P[:, 1].min(), P[:, 1].max())
+print("띠 x", strip_x, "y", strip_y, "일차식 오차", float(np.abs(np.c_[P[:, :2], np.ones(len(P))] @ M - P[:, 2:]).max()))
 bm.to_mesh(wall.data); bm.free()
 
 ring = [(-half, bottom), (half, bottom), (half, spring)]
@@ -47,14 +61,28 @@ bpy.ops.object.modifier_apply(modifier="b")
 bpy.data.objects.remove(cutter)
 
 bm = bmesh.new(); bm.from_mesh(wall.data); uv = bm.loops.layers.uv.active; old = bm.faces.layers.bool.get("old")
-fold = lambda v, r: abs((v + r) % (4 * r) - 2 * r) - r   # 돌 한 곳 안에서 왕복
 new = [f for f in bm.faces if not f[old]]
+path = [Vector((y - center, z)) for y, z in ring[1:] + ring[:1]]   # 오른쪽 아래 → 아치 → 왼쪽 아래
+steps = [(b - a).length for a, b in zip(path, path[1:])]
+total, mid = sum(steps), (strip_y[0] + strip_y[1]) / 2
+use = (strip_y[1] - strip_y[0]) * 0.97   # 띠 가장자리 번짐을 피함
+def along(p):
+    """편 길이(0~1): 가장 가까운 단면 선분 위의 점까지."""
+    best, at, done = 1e9, 0.0, 0.0
+    for a, b, s in zip(path, path[1:], steps):
+        t = max(0.0, min(1.0, (p - a).dot(b - a) / (s * s)))
+        d = (a + (b - a) * t - p).length
+        if d < best - 1e-7: best, at = d, done + s * t
+        done += s
+    return at / total
 for f in new:
-    up = abs(f.normal.z) > 0.7
+    floor = f.normal.z > 0.7 and abs(f.calc_center_median().z - bottom) < 1e-3
     f.smooth = False
     for x in f.loops:
         p = x.vert.co
-        x[uv].uv = base + Vector((fold(p.x, 0.04), fold(p.y if up else p.z, 0.04))) * du
+        y = mid + (p.y + center if floor else (along(Vector((p.y, p.z))) - 0.5) * use)
+        x[uv].uv = Vector(np.array((max(strip_x[0], min(strip_x[1], p.x)), y, 1.0)) @ M)
+print("띠 대비 길이 배율 %.2f, 단면 깊이 %.3f / 띠 폭 %.3f" % (total / use, max(l.vert.co.x for f in new for l in f.loops) - min(l.vert.co.x for f in new for l in f.loops), strip_x[1] - strip_x[0]))
 bmesh.ops.triangulate(bm, faces=bm.faces)
 print("안쪽 면", len(new), "열린 엣지", open_before, "->", sum(e.is_boundary for e in bm.edges), "삼각형", len(bm.faces))
 bm.to_mesh(wall.data); bm.free()

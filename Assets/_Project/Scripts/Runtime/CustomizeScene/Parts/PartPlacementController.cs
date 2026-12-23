@@ -1,11 +1,10 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
 using UnityEngine.UI;
 
 /// <summary>
-/// 파츠를 누르면 인벤토리에서 빠져 불투명한 모델이 커서(터치)를 따라온다(화면 x,y만 이동, 항상 검 앞쪽).
+/// 파츠를 누르면 인벤토리에서 빠져 불투명한 모델이 커서를 따라온다(화면 x,y만 이동, 항상 검 앞쪽).
 /// 받을 수 있는 소켓 근처에서는 그 자리에 반투명 미리보기를 따로 보여주며, 클릭하면 부착한다. 미리보기 밖 빈 곳을 누르거나 슬롯을 다시 누르면 인벤토리로 돌아간다.
 /// </summary>
 public class PartPlacementController : MonoBehaviour
@@ -36,12 +35,9 @@ public class PartPlacementController : MonoBehaviour
     GhostFade _ghost;
     readonly PartSlide _slide = new PartSlide();
     bool _near;
-    bool _byTouch, _pickDown, _dragged, _viewReset;   // 터치=길게 눌러 집고 떼면 놓기 / 마우스=클릭-클릭 또는 드래그 앤 드롭
+    bool _pickDown, _dragged, _viewReset;   // 클릭-클릭 또는 드래그 앤 드롭
     Vector2 _pickPos;
     Pointer _pointer;          // 집은 입력 장치. 놓을 때까지 이것만 따른다
-    int _touchId;              // 터치면 집은 손가락의 ID (마우스는 0)
-    bool _touchDown;
-    Vector2 _lastPos;
     [SerializeField] float dragThreshold = 20f;      // 마우스가 이만큼(px) 움직이면 드래그로 본다
 
     void Start()
@@ -53,7 +49,7 @@ public class PartPlacementController : MonoBehaviour
         foreach (var p in inventoryView.Parts) assembly.Detach(p.slot);
     }
 
-    public void OnSlotPressed(int index, InputDevice device, int touchId)
+    public void OnSlotPressed(int index, InputDevice device)
     {
         if (_slide.Active) FinishPlace();
         if (_held != null) { Cancel(); return; }
@@ -61,9 +57,7 @@ public class PartPlacementController : MonoBehaviour
         if (def == null) return;
         _held = def; _heldSlot = index; _pickFrame = Time.frameCount;
         _pointer = device as Pointer ?? Pointer.current;
-        _touchId = touchId; _touchDown = true;
-        bool byTouch = _pointer is Touchscreen;
-        _byTouch = byTouch; _pickDown = true; _dragged = false; _viewReset = false;
+        _pickDown = true; _dragged = false; _viewReset = false;
         _pickPos = Vector2.zero;
         if (_pointer != null) ReadPointer(out _pickPos, out _, out _);
         ShowCursorThumb(inventoryView.ThumbnailOf(def));
@@ -108,30 +102,21 @@ public class PartPlacementController : MonoBehaviour
             _preview.transform.SetPositionAndRotation(snap.position, snap.rotation);
         }
 
-        if (_pickDown && !_byTouch && Vector2.Distance(screen, _pickPos) > dragThreshold) _dragged = true;
+        if (_pickDown && Vector2.Distance(screen, _pickPos) > dragThreshold) _dragged = true;
         if (_pickDown && releasedNow && Time.frameCount != _pickFrame)
         {
-            if (_byTouch || _dragged) { if (_near) Place(); else Cancel(); return; }   // 드래그 앤 드롭: 놓는 자리가 부착 가능하면 부착, 아니면 인벤토리로
+            if (_dragged) { if (_near) Place(); else Cancel(); return; }   // 드래그 앤 드롭: 놓는 자리가 부착 가능하면 부착, 아니면 인벤토리로
             _pickDown = false;                                                         // 짧은 클릭: 클릭-클릭 모드로 계속 든다
         }
-        if (_byTouch || !pressedNow || Time.frameCount == _pickFrame) return;
+        if (!pressedNow || Time.frameCount == _pickFrame) return;
         if (_near) Place();
         else if (!inside && !EventSystem.current.IsPointerOverGameObject()) Cancel();
     }
 
-    // 집은 포인터(터치면 집은 그 손가락)의 위치와 이번 프레임 눌림/뗌. 다른 손가락·장치는 무시한다.
+    // 집은 포인터의 위치와 이번 프레임 눌림/뗌. 다른 장치는 무시한다.
     void ReadPointer(out Vector2 pos, out bool pressed, out bool released)
     {
-        if (_pointer is Touchscreen ts && _touchId != 0)
-        {
-            TouchControl t = null;
-            foreach (var c in ts.touches) if (c.touchId.ReadValue() == _touchId && c.press.isPressed) { t = c; break; }
-            if (t != null) _lastPos = t.position.ReadValue();
-            pos = _lastPos; pressed = false;
-            released = _touchDown && t == null; _touchDown = t != null;
-            return;
-        }
-        pos = _lastPos = _pointer.position.ReadValue();
+        pos = _pointer.position.ReadValue();
         pressed = _pointer.press.wasPressedThisFrame; released = _pointer.press.wasReleasedThisFrame;
     }
 

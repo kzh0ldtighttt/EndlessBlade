@@ -6,7 +6,7 @@ using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using Debug = UnityEngine.Debug;
 
-/// <summary>모바일 브라우저 테스트용 Web 빌드(RefinementScene만). 빌드 설정의 씬 목록·Android 설정은 건드리지 않고,
+/// <summary>재련 씬만 담는 Web 테스트 빌드(출시용은 ReleaseBuild). 빌드 설정의 씬 목록은 건드리지 않고,
 /// 끝나면 원래 활성 플랫폼으로 되돌린다. 결과 = Builds/WebTest/&lt;빌드 ID&gt;/ + build-id.txt (배포는 Tools/WebDeploy/deploy.mjs).</summary>
 public static class WebTestBuild
 {

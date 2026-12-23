@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-/// <summary>Esc나 오른쪽 위 일시 정지 버튼(씬에서 비우면 Esc만)으로 게임을 멈추고, 그 뒤의 새 키·클릭·터치로 다시 움직이게 한다.
+/// <summary>Esc나 오른쪽 위 일시 정지 버튼(씬에서 비우면 Esc만)으로 게임을 멈추고, 그 뒤의 새 키·클릭으로 다시 움직이게 한다.
 /// resumeButton이 있으면(재련 씬의 환경설정) Esc나 그 버튼으로만 재개해, 설정을 만지는 동안 정지가 풀리지 않는다.
 /// cursorOnlyWhenPaused면 하드웨어 커서를 일시 정지 화면이 열린 동안에만 보인다(씬 시작·재개·씬 종료 때 숨김, 입력 위치는 그대로 받음).
 /// 씬마다 하나(PauseOverlay 프리팹)이며 씬과 함께 사라진다. 멈춘 채 사라지면 시간·소리를 되돌린다.
@@ -86,10 +86,6 @@ public class GamePause : MonoBehaviour
 
     bool PressedOnButton()
     {
-        var touches = Touchscreen.current;
-        if (touches != null)
-            foreach (var t in touches.touches)
-                if (t.press.wasPressedThisFrame && OnButton(t.position.ReadValue())) return true;
         var mouse = Mouse.current;
         return mouse != null && Cursor.lockState != CursorLockMode.Locked && mouse.leftButton.wasPressedThisFrame && OnButton(mouse.position.ReadValue());
     }
@@ -103,10 +99,6 @@ public class GamePause : MonoBehaviour
         if (keyboard != null && keyboard.anyKey.wasPressedThisFrame) return true;
         var mouse = Mouse.current;
         if (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame)) return true;
-        var touches = Touchscreen.current;
-        if (touches != null)
-            foreach (var t in touches.touches)
-                if (t.press.wasPressedThisFrame) return true;
         return false;
     }
 
@@ -114,10 +106,6 @@ public class GamePause : MonoBehaviour
     {
         var mouse = Mouse.current;
         if (mouse != null && (Held(mouse.leftButton) || Held(mouse.rightButton) || Held(mouse.middleButton))) return true;
-        var touches = Touchscreen.current;
-        if (touches != null)
-            foreach (var t in touches.touches)
-                if (Held(t.press)) return true;
         return false;
     }
 

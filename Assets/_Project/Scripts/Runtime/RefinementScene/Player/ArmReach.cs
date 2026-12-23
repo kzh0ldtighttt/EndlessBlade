@@ -17,18 +17,15 @@ public class ArmReach : MonoBehaviour
     [Tooltip("집게를 들었을 때 더 닿는 거리(m)")]
     [SerializeField, Min(0f)] float tongs = 0.2f;
 
-    /// <summary>진열대의 도구 자리 둘 다(내려놓기·터치 집기).</summary>
+    /// <summary>진열대의 도구 자리 둘 다(내려놓기).</summary>
     public bool ToTools => Within(motions.LeftRest, 0f) && Within(motions.RightRest, 0f);
     /// <summary>놓인 도구를 지금 자리에서(조립대에 세워 둔 것 포함).</summary>
     public bool ToTongs => Within(motions.TongsPoint, 0f);
     public bool ToHammer => Within(motions.HammerPoint, 0f);
-    public bool ToOre => ToOreOf(ores.Current);
     /// <summary>놓인 광석 target의 쥐는 점까지 닿는지.</summary>
     public bool ToOreOf(OreView target) => Within(At(target, new Pose(target.transform.position, target.transform.rotation)), Extra(target));
     /// <summary>든 재료를 rest 자리(보관대·진열대 칼날 자리)에 놓을 때 닿는지.</summary>
     public bool ToRest(Pose rest) => Within(At(ores.Current, rest), Extra(ores.Current));
-    /// <summary>든 것을 진열대에 놓을 자리(재료가 없으면 도구 자리).</summary>
-    public bool ToBench => motions.Tongs.Holding || hand.Holding ? Within(At(ores.Current, motions.BenchRest), Extra(ores.Current)) : ToTools;
     /// <summary>모루는 넓은 옆면 쪽에 서 있을 때만.</summary>
     public bool ToAnvil => ToAnvilFrom(viewer.position);
     /// <summary>눈이 eye에 있을 때 모루에 닿는지(옮겨 설 자리 확인용).</summary>

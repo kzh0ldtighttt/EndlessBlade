@@ -17,11 +17,7 @@ public class HammerRig : MonoBehaviour
     [SerializeField] Collider touch;
     [Tooltip("1인칭 카메라")]
     [SerializeField] Transform viewer;
-    [Tooltip("들고 있을 때 카메라 기준 위치(m)")]
-    [SerializeField] Vector3 carryPosition = new Vector3(0.14f, -0.27f, 0.42f);
-    [Tooltip("들고 있을 때 카메라 기준 회전(도)")]
-    [SerializeField] Vector3 carryEuler;
-    [Tooltip("가로 화면(PC)에서 들고 있을 때 카메라 기준 위치(m)·회전(도). 위 값은 세로 화면용")]
+    [Tooltip("들고 있을 때 카메라 기준 위치(m)·회전(도)")]
     [SerializeField] Vector3 wideCarryPosition = new Vector3(0.174f, -0.128f, 0.645f);
     [SerializeField] Vector3 wideCarryEuler;
     [Tooltip("손잡이가 카메라 쪽에서 돌아간 각도(도, 위에서 볼 때 시계 방향 +)")]
@@ -176,14 +172,7 @@ public class HammerRig : MonoBehaviour
     }
 
     /// <summary>들고 있는 자세(카메라 기준).</summary>
-    public Pose CarryLocal
-    {
-        get
-        {
-            bool wide = Screen.width > Screen.height;
-            return new Pose(wide ? wideCarryPosition : carryPosition, Quaternion.Euler(wide ? wideCarryEuler : carryEuler));
-        }
-    }
+    public Pose CarryLocal => new Pose(wideCarryPosition, Quaternion.Euler(wideCarryEuler));
 
     Pose CarryPose()
     {

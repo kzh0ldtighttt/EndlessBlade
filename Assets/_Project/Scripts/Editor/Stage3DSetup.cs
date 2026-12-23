@@ -277,7 +277,7 @@ public static class Stage3DSetup
             light.shadows = LightShadows.None;   // 그림자 기능 일시 제거(다시 켜려면 Soft)
         }
         // 그림자 해상도: 장면이 작으므로 그림자 거리를 줄여 선명하게
-        foreach (var p in new[] { "Assets/Settings/Mobile_RPAsset.asset", "Assets/Settings/PC_RPAsset.asset" })
+        foreach (var p in new[] { "Assets/Settings/PC_RPAsset.asset" })
         {
             var a = AssetDatabase.LoadAssetAtPath<Object>(p); if (a == null) continue;
             var s = new SerializedObject(a);

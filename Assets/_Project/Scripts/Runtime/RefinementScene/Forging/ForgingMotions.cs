@@ -16,8 +16,6 @@ public class ForgingMotions : MonoBehaviour
     [SerializeField] OreSet ores;
     [Tooltip("모루 상판 가운데 원석을 놓을 지점(원석 바닥 가운데, +z = 칼끝 방향. 칼끝은 플레이어 오른쪽으로 맞춤)")]
     [SerializeField] Transform anvilSpot;
-    [Tooltip("칼날을 내려놓을 작업대 위 지점(칼날 피벗 위치·자세)")]
-    [SerializeField] Transform benchSpot;
     [Tooltip("연마대 위 칼날을 놓을 지점(칼날 피벗, +z = 칼끝 방향. 칼끝은 플레이어 오른쪽으로 맞춤)")]
     [SerializeField] Transform grindSpot;
     [Tooltip("기름 담금질 통(CoalBarrel)")]
@@ -33,7 +31,6 @@ public class ForgingMotions : MonoBehaviour
     public HammerRig Hammer => hammer;
     public QuenchBarrel Barrel => barrel;
     public Vector3 AnvilPosition => anvilSpot.position;
-    public Vector3 BenchPosition => benchSpot.position;
     public Vector3 GrindPosition => grindSpot.position;
 
     /// <summary>집게·망치가 작업대에 놓였을 때 왼손·오른손이 쥐는 점.</summary>
@@ -43,8 +40,6 @@ public class ForgingMotions : MonoBehaviour
     public Vector3 TongsPoint => tongs.Parked ? leftHand.ToolPoint : LeftRest;
     public Vector3 HammerPoint => hammer.Parked ? rightHand.ToolPoint : RightRest;
 
-    /// <summary>작업대에 재료를 둘 자리: 짧은 원석은 원래 자리, 길어진 소재·칼날은 칼날 자리.</summary>
-    public Pose BenchRest => ore.IsLong ? new Pose(benchSpot.position, benchSpot.rotation) : ore.Home;
     /// <summary>든 재료를 rest에 내려놓을 자세: 덩어리는 손안에서 돌지 않게 지금 향한 쪽 그대로 눕힌다.</summary>
     public Pose Rested(Pose rest) => ore.IsLong ? rest : new Pose(rest.position, Quaternion.LookRotation(Vector3.ProjectOnPlane(ore.transform.forward, Vector3.up), Vector3.up));
     /// <summary>모루에 놓을 자세: 왼쪽(집게) = 뿌리, 오른쪽 = 칼끝.</summary>
@@ -57,8 +52,6 @@ public class ForgingMotions : MonoBehaviour
     public Pose TipRight(Transform spot) =>
         new Pose(spot.position, Vector3.Dot(spot.forward, viewer.right) < 0f ? Quaternion.AngleAxis(180f, Vector3.up) * spot.rotation : spot.rotation);
 
-    /// <summary>왼손 집게, 오른손 망치를 각자 손을 뻗어 쥐고 든다(터치 흐름).</summary>
-    public IEnumerator TakeTools() => Both(TakeTongs(), TakeHammer());
     public IEnumerator TakeTongs() => Take(leftHand, () => tongs.Carry());
     public IEnumerator TakeHammer() => Take(rightHand, () => hammer.Carry());
 
@@ -125,9 +118,6 @@ public class ForgingMotions : MonoBehaviour
         yield return Both(tongs.Follow(ore), barrel.Dip(ore, viewer, onSurface, cooled));
         yield return tongs.Carry();
     }
-
-    /// <summary>작업대 위에 재료를 내려놓고 집게를 뗀다.</summary>
-    public IEnumerator OntoBench() => PlaceAndRelease(Rested(BenchRest));
 
     /// <summary>집게로 문 재료를 rest(보관대·진열대 칼날 자리 등)에 내려놓고 집게를 뗀다.</summary>
     public IEnumerator PlaceOn(Pose rest) => PlaceAndRelease(Rested(rest));

@@ -216,12 +216,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::PlayerRig
   head: {fileID: 1327036953}
-  walkSpeed: 1.6
   freeSpeed: 2.2
   lookDegrees: 150
   pitchLimits: {x: -25, y: 75}
-  focusSeconds: 0.45
-  pathSmoothing: 2
   handFrame: {fileID: 834845807}
   lookLimits: {x: 75, y: 50}
   assistant: {fileID: 1158519632}
@@ -256,7 +253,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8c0bc4135db78b446b853c639a32df18, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::DesktopControls
-  scheme: 0
   forging: {fileID: 938783879}
   player: {fileID: 12358284}
   work: {fileID: 938783883}
@@ -13656,8 +13652,6 @@ MonoBehaviour:
   touch: {fileID: 288906539}
   jaw: {fileID: 1005527154}
   viewer: {fileID: 834845807}
-  carryPosition: {x: -0.1, y: -0.171, z: 0.653}
-  carryEuler: {x: 349.56302, y: 17.8787, z: -0.00000010851714}
   wideCarryPosition: {x: -0.24, y: 0.04, z: 0.82}
   wideCarryEuler: {x: -53.79, y: 19.9, z: -12.38}
   pressYaw: 30
@@ -13668,7 +13662,7 @@ MonoBehaviour:
   longYaw: 15
   longAim: {x: 20, y: 60}
   hand: {fileID: 1102215086}
-  wristSide: {x: 0.254, y: 0.355}
+  wristLeft: 0.355
   mirrorHand: {fileID: 1450997181}
   hammer: {fileID: 2140477298}
   moveSeconds: 0.6
@@ -19576,18 +19570,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::ForgingController
   view: {fileID: 1327036952}
-  player: {fileID: 12358284}
   motions: {fileID: 938783884}
   ores: {fileID: 938783886}
   feedback: {fileID: 938783885}
   fire: {fileID: 756462806}
   reach: {fileID: 12358290}
   guide: {fileID: 938783882}
-  benchTouch: {fileID: 1696505815}
-  forgeTouch: {fileID: 1352753683}
   anvilTouch: {fileID: 1122216969}
-  benchStand: {fileID: 1364191511}
-  forgeStand: {fileID: 1086203620}
   anvilStand: {fileID: 1376984579}
   barrelStand: {fileID: 1780512785}
   grind: {fileID: 1647815590}
@@ -19604,7 +19593,6 @@ MonoBehaviour:
   minHeat: 0.25
   heatSeconds: 3
   finalCoolSeconds: 3
-  dragThreshold: 0.015
 --- !u!82 &938783880
 AudioSource:
   m_ObjectHideFlags: 0
@@ -19798,7 +19786,6 @@ MonoBehaviour:
   rightHand: {fileID: 1450997182}
   ores: {fileID: 938783886}
   anvilSpot: {fileID: 617206649}
-  benchSpot: {fileID: 926850022}
   grindSpot: {fileID: 793521662}
   barrel: {fileID: 1509227711}
   placeSeconds: 0.5
@@ -22499,8 +22486,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::HandReach
   fingers: {fileID: 1102215085}
   viewer: {fileID: 834845807}
-  idlePosition: {x: -0.085, y: -0.26, z: 0.3}
-  idleEuler: {x: 30, y: 180, z: -70}
   anchor: {fileID: 751758959}
   handleAxis: {x: 0, y: 0, z: 1}
   elbow: {x: -0.45, y: -0.6, z: 0.1}
@@ -36760,8 +36745,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::HandReach
   fingers: {fileID: 1450997183}
   viewer: {fileID: 834845807}
-  idlePosition: {x: 0.085, y: -0.26, z: 0.3}
-  idleEuler: {x: 30, y: 180, z: 70}
   anchor: {fileID: 30571951}
   handleAxis: {x: 0.03084632, y: 0.004720558, z: 0.99951303}
   elbow: {x: 0.45, y: -0.6, z: 0.1}
@@ -39459,7 +39442,6 @@ MonoBehaviour:
   viewer: {fileID: 834845807}
   wristPosition: {x: 0.212, y: -0.169, z: 0.422}
   oreGripShift: 0
-  oreEuler: {x: 23.52, y: -107.61, z: -27.29}
   bladePosition: {x: 0.28, y: -0.35, z: 0.5}
   bladeEuler: {x: -50, y: -25, z: 0}
   holdInset: 0.08
@@ -43086,14 +43068,6 @@ PrefabInstance:
       value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 8720219766307749289, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 600
-      objectReference: {fileID: 0}
-    - target: {fileID: 8720219766307749289, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 370
-      objectReference: {fileID: 0}
-    - target: {fileID: 8720219766307749289, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
@@ -44188,8 +44162,6 @@ MonoBehaviour:
   face: {fileID: 409555409}
   touch: {fileID: 1158966026}
   viewer: {fileID: 834845807}
-  carryPosition: {x: 0.20446339, y: -0.34125412, z: 0.28074285}
-  carryEuler: {x: 326.62982, y: 187.10251, z: 77.23629}
   wideCarryPosition: {x: 0.20134075, y: -0.15160842, z: 0.6716963}
   wideCarryEuler: {x: 331.2, y: 185.2, z: 69.1}
   handleYaw: -45

@@ -17,11 +17,7 @@ public class TongsRig : MonoBehaviour
     [SerializeField] TongsJaw jaw;
     [Tooltip("1인칭 카메라")]
     [SerializeField] Transform viewer;
-    [Tooltip("들고 있을 때 카메라 기준 위치(m)")]
-    [SerializeField] Vector3 carryPosition = new Vector3(-0.13f, -0.26f, 0.42f);
-    [Tooltip("들고 있을 때 카메라 기준 회전(도)")]
-    [SerializeField] Vector3 carryEuler = new Vector3(25f, 12f, 0f);
-    [Tooltip("가로 화면(PC)에서 들고 있을 때 카메라 기준 위치(m)·회전(도). 위 값은 세로 화면용")]
+    [Tooltip("들고 있을 때 카메라 기준 위치(m)·회전(도)")]
     [SerializeField] Vector3 wideCarryPosition = new Vector3(-0.116f, -0.15f, 0.803f);
     [SerializeField] Vector3 wideCarryEuler;
     [Tooltip("원석을 누를 때 집게가 시선보다 오른쪽으로 향하는 각도(도). 손잡이는 왼쪽 아래로 빠진다")]
@@ -30,7 +26,7 @@ public class TongsRig : MonoBehaviour
     [SerializeField, Range(0f, 80f)] float pressPitch = 40f;
     [Tooltip("놓인 재료를 집어 들 때 집게가 시선보다 오른쪽으로 향하는 각도(x)·아래로 숙인 각도(y)(도). 왼쪽에서 다가가 재료가 집게의 오른쪽(몸 안쪽)에 물리고, 이 각도 그대로 들고 다님")]
     [SerializeField, FormerlySerializedAs("forgeAim")] Vector2 liftAim = new Vector2(40f, 5f);
-    [Tooltip("재료를 들고 다닐 때 무는 점의 몸 기준 높이(y)·앞(z) 거리(m). 좌우는 손목 자리(wristSide)가 정함")]
+    [Tooltip("재료를 들고 다닐 때 무는 점의 몸 기준 높이(y)·앞(z) 거리(m). 좌우는 손목 자리(wristLeft)가 정함")]
     [SerializeField] Vector3 oreHoldPosition = new Vector3(0f, -0.3f, 0.85f);
     [Tooltip("고개를 숙일 때 든 재료가 따라 내려가는 최대 각도(도). 더 숙여도 작업대·모루 위에 떠 있게")]
     [SerializeField, Range(0f, 75f)] float oreHoldPitch = 20f;
@@ -41,8 +37,8 @@ public class TongsRig : MonoBehaviour
     [Header("움직임")]
     [Tooltip("집게를 쥔 왼손")]
     [SerializeField] HandReach hand;
-    [Tooltip("들고 다닐 때 왼손목이 몸 가운데에서 왼쪽으로 떨어진 거리(m): 세로 화면(x), 가로 화면(y). 빈 집게·광석·칼날 모두 같음")]
-    [SerializeField] Vector2 wristSide = new Vector2(0.254f, 0.355f);
+    [Tooltip("들고 다닐 때 왼손목이 몸 가운데에서 왼쪽으로 떨어진 거리(m). 빈 집게·광석·칼날 모두 같음")]
+    [SerializeField] float wristLeft = 0.355f;
     [Tooltip("오른손 장갑. 덩어리 재료를 물고 들 때 왼손을 이 손의 좌우 반전 자세(손목 높이·앞뒤·각도)에 맞춤. 비우면 oreHoldPosition 기준")]
     [SerializeField] Transform mirrorHand;
     [Tooltip("망치. 있으면 덩어리를 들 때 망치를 들었든 안 들었든 '망치를 든 오른손'의 반전 자세를 써서 구도가 같음")]
@@ -232,7 +228,7 @@ public class TongsRig : MonoBehaviour
 
     /// <summary>왼손목을 정해진 좌우 자리에 두려면 집게를 오른쪽으로 옮길 거리(m).</summary>
     float WristShift() =>
-        -(Screen.width > Screen.height ? wristSide.y : wristSide.x) - (Quaternion.Inverse(Body) * (hand.HeldWrist - viewer.position)).x;
+        -wristLeft - (Quaternion.Inverse(Body) * (hand.HeldWrist - viewer.position)).x;
 
     /// <summary>덩어리 재료를 물고 들 때 왼손을 오른손의 좌우 반전 자세에 맞춤(긴 소재·칼날은 기존 운반 자세).</summary>
     bool MirrorsHand => _ore && !_ore.IsLong && mirrorHand && hand;
@@ -249,8 +245,7 @@ public class TongsRig : MonoBehaviour
         }
         if (!_ore)
         {
-            bool wide = Screen.width > Screen.height;
-            return new Pose(viewer.TransformPoint(wide ? wideCarryPosition : carryPosition), viewer.rotation * Quaternion.Euler(wide ? wideCarryEuler : carryEuler));
+            return new Pose(viewer.TransformPoint(wideCarryPosition), viewer.rotation * Quaternion.Euler(wideCarryEuler));
         }
         var held = Body * _heading;
         float pitch = Mathf.Min(oreHoldPitch, Mathf.DeltaAngle(0f, viewer.eulerAngles.x));

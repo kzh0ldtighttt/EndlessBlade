@@ -2,14 +2,10 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 설비 조준 Q = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
-/// 일시 정지를 풀면 직전 모드로 그대로 이어진다. 모바일에서는 꺼져 ForgingController의 터치 흐름이 그대로 쓰인다.</summary>
+/// 일시 정지를 풀면 직전 모드로 그대로 이어진다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
 {
-    enum Scheme { Auto, Desktop, Touch }
-
-    [Tooltip("Auto = 모바일 기기(모바일 브라우저 포함)면 터치, 아니면 PC 조작")]
-    [SerializeField] Scheme scheme = Scheme.Auto;
     [SerializeField] ForgingController forging;
     [SerializeField] PlayerRig player;
     [SerializeField] WorkMode work;
@@ -36,14 +32,6 @@ public class DesktopControls : MonoBehaviour
     bool _pendingPress, _pendingUse, _pendingRoll;
     bool _muteWS;   // 감상 중 누른 W/S를 뗄 때까지 이동·연마로 넘기지 않음
     Ray _pendingRay;
-
-    void Awake()
-    {
-        bool desktop = scheme == Scheme.Desktop || (scheme == Scheme.Auto && !Application.isMobilePlatform);
-        hud.gameObject.SetActive(desktop);
-        enabled = desktop;
-        if (desktop) forging.TouchInput = false;
-    }
 
     void OnDisable() => Cursor.lockState = CursorLockMode.None;
 
@@ -214,7 +202,7 @@ public class DesktopControls : MonoBehaviour
 
     void OnApplicationFocus(bool focused)
     {
-        if (!focused && enabled) GamePause.Request();   // 창 전환: 잠금이 풀리기 전에 포커스부터 잃는 플랫폼
+        if (!focused) GamePause.Request();   // 창 전환: 잠금이 풀리기 전에 포커스부터 잃는 플랫폼
     }
 
     static float Axis(UnityEngine.InputSystem.Controls.KeyControl plus, UnityEngine.InputSystem.Controls.KeyControl minus)

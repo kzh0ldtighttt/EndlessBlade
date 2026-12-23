@@ -14,8 +14,6 @@ public class HandCarry : MonoBehaviour
     [SerializeField] Vector3 wristPosition = new Vector3(0.212f, -0.169f, 0.422f);
     [Tooltip("광석을 쥐는 위치(m): 0 = 광석 중앙, + = 손이 엄지 쪽으로. 플레이 중에 바꿔도 바로 반영됨")]
     [SerializeField] float oreGripShift;
-    [Tooltip("세로 화면의 광석 회전(도). PC에서는 씬의 오른손 회전을 따른다.")]
-    [SerializeField] Vector3 oreEuler = new Vector3(-50f, -80f, 0f);
     [Tooltip("긴 소재·칼날을 쥐는 손 각도를 정하는 쥔 점(몸 기준, m). 이 자리에서 손목이 팔꿈치를 향하는 각도로 쥠. 실제로 드는 위치는 wristPosition")]
     [SerializeField] Vector3 bladePosition = new Vector3(0.28f, -0.35f, 0.5f);
     [Tooltip("긴 소재·칼날을 들 때 몸 기준 회전(도, +z = 칼끝)")]
@@ -33,8 +31,6 @@ public class HandCarry : MonoBehaviour
     bool _lifted;
 
     public bool Holding => _ore;
-
-    void Start() => hand.ConfigureOrePose(Quaternion.Euler(oreEuler));
 
     public IEnumerator Take(OreView ore)
     {

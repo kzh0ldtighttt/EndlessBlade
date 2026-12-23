@@ -13,11 +13,7 @@ public class HandReach : MonoBehaviour
     [SerializeField] GloveFingers fingers;
     [Tooltip("1인칭 카메라")]
     [SerializeField] Transform viewer;
-    [Tooltip("빈손 자세: 카메라 기준 위치(m)")]
-    [SerializeField] Vector3 idlePosition = new Vector3(-0.2f, -0.3f, 0.25f);
-    [Tooltip("빈손 자세: 카메라 기준 회전(도)")]
-    [SerializeField] Vector3 idleEuler = new Vector3(15f, 180f, 0f);
-    Pose _wideIdle;
+    Pose _idle;   // 빈손 자세(카메라 기준): 씬에 배치한 장갑의 자리
 
     [Header("파지")]
     [Tooltip("도구의 손잡이 점(원점 = 손잡이 축 위, 도구를 따라 움직임)")]
@@ -57,7 +53,6 @@ public class HandReach : MonoBehaviour
     HammerRig _hammer;
     TongsJaw _jaw;
     Quaternion _toolGrip, _restGrip;   // 손잡이 점 기준 손 회전: 든 뒤, 작업대에 놓였을 때
-    Quaternion _portraitOrePose;
     bool _holdingOre, _approach;   // _approach: 광석에 다가가는 중(손은 들고 다닐 각도, 닿으면 그 각도로 고정)
     Vector3 _axis;
     float _radius;
@@ -101,16 +96,12 @@ public class HandReach : MonoBehaviour
     void Awake()
     {
         RestPoint = ToolPoint;
-        // PC 기본 자세는 씬에서 직접 배치한 장갑의 Transform을 따른다.
-        _wideIdle = new Pose(viewer.InverseTransformPoint(transform.position),
+        _idle = new Pose(viewer.InverseTransformPoint(transform.position),
             Quaternion.Inverse(viewer.rotation) * transform.rotation);
     }
 
-    public void ConfigureOrePose(Quaternion portraitRotation) =>
-        _portraitOrePose = portraitRotation * GripRotation(Vector3.forward, (Vector3.left + Vector3.down).normalized);
-
     /// <summary>광석을 든 손의 회전(월드).</summary>
-    public Quaternion OreRotation => viewer.rotation * (Screen.width > Screen.height ? _wideIdle.rotation : _portraitOrePose);
+    public Quaternion OreRotation => viewer.rotation * _idle.rotation;
     /// <summary>쥔 것 기준 손 회전. 쥔 뒤에는 바뀌지 않는다.</summary>
     public Quaternion InHand => _toolGrip;
     /// <summary>쥔 것을 따라간 손목 위치(월드).</summary>
@@ -232,11 +223,9 @@ public class HandReach : MonoBehaviour
 
     void LateUpdate()
     {
-        bool wide = Screen.width > Screen.height;
-        var idle = wide ? _wideIdle : new Pose(idlePosition, Quaternion.Euler(idleEuler));
         var to = _mode == Mode.Held
             ? GripPose()
-            : new Pose(viewer.TransformPoint(idle.position), viewer.rotation * idle.rotation);
+            : RestPose;
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / reachSeconds);
@@ -274,14 +263,7 @@ public class HandReach : MonoBehaviour
     public bool Resting => _mode == Mode.Idle && _blend >= 1f;
 
     /// <summary>이번 프레임 카메라 기준의 빈손 자세(월드). 아직 갱신 전인 transform보다 한 프레임 앞선다.</summary>
-    public Pose RestPose
-    {
-        get
-        {
-            var idle = Screen.width > Screen.height ? _wideIdle : new Pose(idlePosition, Quaternion.Euler(idleEuler));
-            return new Pose(viewer.TransformPoint(idle.position), viewer.rotation * idle.rotation);
-        }
-    }
+    public Pose RestPose => new Pose(viewer.TransformPoint(_idle.position), viewer.rotation * _idle.rotation);
 
     /// <summary>손바닥에 댈 손잡이 점. 집게가 벌어지면 손목 쪽 손잡이를 따라가, 손가락만 펴지고 손바닥은 붙어 있다.</summary>
     Vector3 GripPoint() => _jaw ? _anchor.position + _anchor.rotation * Vector3.right * ((_jaw.HandleGap - _jaw.ClosedHandleGap) * 0.5f) : _anchor.position;

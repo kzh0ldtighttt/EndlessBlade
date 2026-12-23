@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-/// <summary>누른 자리(마우스 클릭·손가락마다)에 반투명 링이 작게 퍼지며 사라지는 효과를 띄운다.
+/// <summary>클릭한 자리에 반투명 링이 작게 퍼지며 사라지는 효과를 띄운다.
 /// 링 모양·색·시작 투명도는 템플릿 Image에서, 크기·시간은 인스펙터(Canvas Scaler 기준 픽셀)에서 조절한다.</summary>
 public class TouchRipple : MonoBehaviour
 {
@@ -37,19 +37,8 @@ public class TouchRipple : MonoBehaviour
 
     void Update()
     {
-        bool touched = false;
-        var screen = Touchscreen.current;
-        if (screen != null)
-            for (int i = 0; i < screen.touches.Count; i++)
-            {
-                var touch = screen.touches[i];
-                if (!touch.press.wasPressedThisFrame) continue;
-                Spawn(touch.position.ReadValue());
-                touched = true;
-            }
-        // 터치 노트북처럼 같은 누름이 마우스로도 들어오는 기기에서 링이 두 번 뜨지 않게
         var mouse = Mouse.current;
-        if (!touched && mouse != null && Cursor.lockState != CursorLockMode.Locked && mouse.leftButton.wasPressedThisFrame) Spawn(mouse.position.ReadValue());
+        if (mouse != null && Cursor.lockState != CursorLockMode.Locked && mouse.leftButton.wasPressedThisFrame) Spawn(mouse.position.ReadValue());
 
         for (int i = 0; i < _rings.Length; i++)
         {

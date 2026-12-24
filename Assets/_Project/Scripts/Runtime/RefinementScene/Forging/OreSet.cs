@@ -144,8 +144,9 @@ public class OreSet : MonoBehaviour
     public bool FreeSlot(WorkStation station, out Pose pose)
     {
         var slots = station == storage ? storeSlots : displaySlots;
-        foreach (var s in slots)
+        for (int i = 0; i < slots.Length; i++)
         {
+            var s = slots[station == home && OnLoan ? slots.Length - 1 - i : i];   // 손님 검은 끝자리부터: 앞자리는 손잡이가 작업대 원석 자리와 겹침
             if (Array.IndexOf(_slot, s) >= 0) continue;
             pose = new Pose(s.position, s.rotation);
             return true;

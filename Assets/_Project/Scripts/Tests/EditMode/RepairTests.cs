@@ -153,6 +153,7 @@ public class RepairTests
                 set.Lift();
                 Assert.IsTrue(set.FreeSlot(bench, out var pose));
                 Assert.IsTrue(used.Add(pose.position), "겹치지 않는 자리");
+                Assert.AreEqual(slots[i == 3 ? 2 : i].position, pose.position, "손님 검은 끝자리, 제작 검은 앞자리부터");
                 set.Place(bench, pose);
             }
             Assert.IsTrue(set.Select(ores[2]));

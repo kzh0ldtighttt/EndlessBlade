@@ -12,9 +12,14 @@ public class SettingsPanel : MonoBehaviour
     [SerializeField] Row[] rows;
     [Tooltip("언어 버튼(Setting.Language 순서). 글꼴은 지금 언어와 상관없이 버튼마다 고정")]
     [SerializeField] Toggle[] languages;
+    [Tooltip("효과음 볼륨을 바꿀 때 들려주는 소리(숫돌 폭 딸깍). 버튼 클릭음과 섞이지 않게 전용")]
+    [SerializeField] AudioSource sfxPreview;
+    [Tooltip("효과음 100%일 때 크기(숫돌 폭: 딸깍 0.5 × AudioSource 0.8)")]
+    [SerializeField, Range(0f, 1f)] float sfxPreviewVolume = 0.4f;
 
     void Awake()
     {
+        sfxPreview.ignoreListenerPause = true;   // 일시 정지 중에도 들리게
         foreach (var row in rows)
         {
             row.slider.wholeNumbers = true;
@@ -22,13 +27,23 @@ public class SettingsPanel : MonoBehaviour
             row.slider.maxValue = SettingOptions.Count(row.setting) - 1;
             AddTicks(row.tick, Mathf.Min(MaxTicks, SettingOptions.Count(row.setting)));
             Show(row);
-            row.slider.onValueChanged.AddListener(v => { GameSettings.Set(row.setting, Mathf.RoundToInt(v)); Show(row); });
+            row.slider.onValueChanged.AddListener(v => Change(row, Mathf.RoundToInt(v)));
         }
         for (int i = 0; i < languages.Length; i++)
         {
             int language = i;
             languages[i].onValueChanged.AddListener(on => { if (on) GameSettings.Set(Setting.Language, language); });
         }
+    }
+
+    void Change(Row row, int index)
+    {
+        bool changed = index != GameSettings.Index(row.setting);
+        GameSettings.Set(row.setting, index);
+        Show(row);
+        if (!changed || row.setting != Setting.Sfx) return;
+        sfxPreview.volume = sfxPreviewVolume * GameSettings.Sfx;
+        sfxPreview.Play();   // PlayOneShot과 달리 앞 소리를 끊고 처음부터: 겹치거나 이전 볼륨이 남지 않음
     }
 
     void OnEnable()

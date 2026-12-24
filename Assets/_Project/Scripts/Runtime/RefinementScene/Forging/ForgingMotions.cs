@@ -53,7 +53,9 @@ public class ForgingMotions : MonoBehaviour
 
     /// <summary>spot 자리에서 칼끝(+z)이 플레이어 오른쪽을 향하게(어느 쪽에서 와도 같은 구도) spot을 수직축으로 뒤집은 자세.</summary>
     public Pose TipRight(Transform spot) =>
-        new Pose(spot.position, Vector3.Dot(spot.forward, viewer.right) < 0f ? Quaternion.AngleAxis(180f, Vector3.up) * spot.rotation : spot.rotation);
+        new Pose(spot.position, WorkSpot.TipRight(spot.rotation, viewer.right));
+    /// <summary>작업자가 stand 자세로 섰을 때 모루에 놓일 재료의 뿌리(손잡이) 방향(월드).</summary>
+    public Vector3 AnvilRootFrom(Pose stand) => WorkSpot.TipRight(anvilSpot.rotation, stand.right) * Vector3.back;
 
     public IEnumerator TakeTongs() => Take(leftHand, () => tongs.Carry());
     public IEnumerator TakeHammer() => Take(rightHand, () => hammer.Carry());

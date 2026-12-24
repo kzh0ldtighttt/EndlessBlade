@@ -15391,6 +15391,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: c85c4262f3989ac4398e2724dc536793, type: 3}
   sparks: {fileID: 2046223354}
   bonusSparks: 3
+  hitSparkColor: {r: 1, g: 0.32, b: 0.08, a: 1}
   tongsHand: {fileID: 0}
 --- !u!114 &938783886
 MonoBehaviour:
@@ -40011,7 +40012,7 @@ MonoBehaviour:
   m_Area: 1
   m_OverrideGenerateLinks: 0
   m_GenerateLinks: 0
-  m_IgnoreFromBuild: 0
+  m_IgnoreFromBuild: 1
   m_ApplyToChildren: 1
   m_AffectedAgents: ffffffff
 --- !u!1001 &2141727408

@@ -4,7 +4,7 @@ using UnityEngine.AI;
 
 /// <summary>작업 모드 진입·종료와 자유 이동 중 집기·내려놓기. 입력 장치를 모르고, DesktopControls가 Enter·Leave·Handle을 부른다.
 /// 모루는 들어온 쪽 넓은 면의 상판 가운데 앞으로 짧게 옮겨 서며 좌우축을 모루의 긴 축에 맞추고(설 자리가 없으면 들어가지 않음), 다른 작업대와 종료는 선 자리 그대로다.
-/// 모루는 단조가 남았으면 망치를 든 때만 쓴다. 연마대는 숫돌·크랭크가 오른쪽에 오는 넓은 면에서, 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만 쓴다.
+/// 모루는 단조가 남았으면 망치를 든 때만 쓰고, 손님 검은 손잡이가 뿔 쪽에 놓이는 면에서는 쓰지 않는다. 연마대는 숫돌·크랭크가 오른쪽에 오는 넓은 면에서, 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만 쓴다.
 /// 연마대 앞 자리로 옮겨 서서(취소되면 든 것 그대로), 오른손에 망치가 있으면 연마대 왼쪽(grindHammerRest)에 기대어 두고, 집게로 문 칼날을 숫돌 위로 옮기고 연마(GrindingStation)를 받으며,
 /// 마치면 집게에 문 채 들어 올리고 크랭크를 놓은 뒤 기대어 둔 망치를 다시 든다.
 /// 집게(왼손)·망치(오른손)는 하나씩 집고, 내려놓기는 한 번에 든 것을 모두 원래 자리에 둔다.
@@ -122,10 +122,13 @@ public class WorkMode : MonoBehaviour
         return (forging.CanComplete || forging.IsDone) && ores.FreeSlot(bench, out pose);
     }
 
-    /// <summary>모루: 단조가 남았으면 망치를 들었을 때만. 연마대: 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만(망치는 진입 뒤 기대어 둠).</summary>
+    /// <summary>모루에 올릴(또는 둔) 손님 검의 손잡이가 지금 선 쪽에서는 뿔을 향함(가드·손잡이가 모루를 뚫음).</summary>
+    bool HiltOverHorn => ores.OnLoan && (HeldItem || OreAt == anvil) && anvil.TryFacing(player.transform.position, out var stand) && anvil.TowardHorn(motions.AnvilRootFrom(stand));
+
+    /// <summary>모루: 단조가 남았으면 망치를 들었을 때만, 손님 검은 손잡이가 뿔 반대쪽에 놓이는 면에서만. 연마대: 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만(망치는 진입 뒤 기대어 둠).</summary>
     bool Usable(WorkStation station)
     {
-        if (station == anvil) return motions.Hammer.InHand || !forging.NeedsHammer;
+        if (station == anvil) return (motions.Hammer.InHand || !forging.NeedsHammer) && !HiltOverHorn;
         if (station == barrel) return motions.Tongs.Holding && forging.CanQuench;   // 담금질할 차례의 칼날을 물었을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding;

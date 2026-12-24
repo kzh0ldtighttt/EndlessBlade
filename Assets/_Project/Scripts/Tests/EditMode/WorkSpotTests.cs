@@ -29,6 +29,23 @@ public class WorkSpotTests
     }
 
     [Test]
+    public void TipRight_RootPointsAtHornFromExactlyOneSide([Values(0f, 60f, 135f, 270f)] float yaw)
+    {
+        var turn = Quaternion.Euler(0f, yaw, 0f);   // 배치로 모루를 돌린 각도
+        var axis = turn * Axis;
+        var spot = turn * Quaternion.LookRotation(-Axis);
+        Vector3 top = turn * Center, normal = new Vector3(-axis.z, 0f, axis.x);
+        bool OverHorn(float side)
+        {
+            var stand = WorkSpot.Facing(top, axis, turn * Stand, top + normal * side);
+            var placed = WorkSpot.TipRight(spot, stand.right);
+            Assert.Greater(Vector3.Dot(placed * Vector3.forward, stand.right), 0.99f, "칼끝 = 작업자 오른쪽");
+            return Vector3.Dot(placed * Vector3.back, axis) > 0f;
+        }
+        Assert.AreNotEqual(OverHorn(1f), OverHorn(-1f));
+    }
+
+    [Test]
     public void HandMirror_FlipsSideAndIsItsOwnInverse()
     {
         var body = Quaternion.Euler(0f, 37f, 0f);

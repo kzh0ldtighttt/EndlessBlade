@@ -23,6 +23,7 @@ public class StrikeSparks : MonoBehaviour
 
     ParticleSystem _fx;
     float _size, _speed;
+    ParticleSystem.MinMaxGradient _color;   // 프리팹 원래 시작 색
 
     void Awake()
     {
@@ -34,6 +35,7 @@ public class StrikeSparks : MonoBehaviour
         main.startSpeedMultiplier *= speedScale;
         _size = main.startSizeMultiplier;
         _speed = main.startSpeedMultiplier;
+        _color = main.startColor;
         var shape = _fx.shape;
         shape.shapeType = ParticleSystemShapeType.Hemisphere;   // 소재 위쪽(+z)으로만
         var collision = _fx.collision;
@@ -41,14 +43,15 @@ public class StrikeSparks : MonoBehaviour
         _fx.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
     }
 
-    /// <summary>at(망치가 닿은 점)에서 강도(0~1)만큼 한 번 튀긴다. boost = 입자 수 배율.</summary>
-    public void Play(Vector3 at, float strength, float boost = 1f)
+    /// <summary>at(망치가 닿은 점)에서 강도(0~1)만큼 한 번 튀긴다. boost = 입자 수 배율, color = 이번 불똥의 시작 색(없으면 프리팹 원래 색).</summary>
+    public void Play(Vector3 at, float strength, float boost = 1f, Color? color = null)
     {
         var up = Quaternion.Euler(Random.Range(-tiltJitter, tiltJitter), 0f, Random.Range(-tiltJitter, tiltJitter)) * Vector3.up;
         var offset = Random.insideUnitSphere * positionJitter;
         offset.y = Mathf.Abs(offset.y) * 0.3f;
         _fx.transform.SetPositionAndRotation(at + offset, Quaternion.LookRotation(up, Vector3.forward));
         var main = _fx.main;
+        main.startColor = color ?? _color;
         main.startSizeMultiplier = _size * Random.Range(variation.x, variation.y);
         main.startSpeedMultiplier = _speed * Random.Range(variation.x, variation.y) * Mathf.Lerp(0.8f, 1.2f, strength);
         int n = Mathf.RoundToInt(Mathf.Lerp(count.x, count.y, strength) * boost * Random.Range(variation.x, variation.y));

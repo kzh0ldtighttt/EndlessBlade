@@ -34,6 +34,9 @@ public class WorkStation : MonoBehaviour
         return true;
     }
 
+    /// <summary>direction이 본체의 뿔(로컬 +x 끝) 쪽을 향함.</summary>
+    public bool TowardHorn(Vector3 direction) => body && Vector3.Dot(direction, body.right) > 0f;
+
     /// <summary>viewer가 본체의 (쓸 수 있는) 넓은 옆면 쪽에 서 있는지. 좁은 끝·반대 면이면 false.</summary>
     public bool Beside(Vector3 viewer)
     {

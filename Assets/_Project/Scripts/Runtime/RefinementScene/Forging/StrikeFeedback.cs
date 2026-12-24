@@ -3,7 +3,7 @@ using UnityEngine;
 using Random = UnityEngine.Random;
 
 /// <summary>망치가 소재에 닿은 프레임의 반응: 금속음·불꽃·소재 떨림. 보너스 타격은 더 맑은 소리와 많은 불꽃(손·집게 떨림 없음),
-/// 일반 타격은 집게를 쥔 왼손만 짧고 약하게 떤다(집게는 소재에 문 채). 담금질 준비 타격은 진행도(clarity)만큼 일반음에서 맑은 소리로 섞여 간다.
+/// 일반 타격은 더 주황빛 불꽃에 집게를 쥔 왼손만 짧고 약하게 떤다(집게는 소재에 문 채). 담금질 준비 타격은 진행도(clarity)만큼 일반음에서 맑은 소리로 섞여 간다.
 /// 소리는 지금 치는 광석의 묶음에서 무작위로 고르되 바로 앞에 쓴 것은 피한다.</summary>
 public class StrikeFeedback : MonoBehaviour
 {
@@ -24,6 +24,8 @@ public class StrikeFeedback : MonoBehaviour
     [SerializeField] StrikeSparks sparks;
     [Tooltip("보너스 타격의 불꽃 입자 수 배율")]
     [SerializeField, Min(1f)] float bonusSparks = 3f;
+    [Tooltip("일반 타격의 불똥 시작 색(수명별 색·재질 밝기는 프리팹 그대로 곱해짐). 보너스 타격은 프리팹 원래 색")]
+    [SerializeField] Color hitSparkColor = new Color(1f, 0.32f, 0.08f);
     [Tooltip("집게를 쥔 왼손(일반 타격 때만 짧게 떪)")]
     [SerializeField] HandReach tongsHand;
 
@@ -36,7 +38,7 @@ public class StrikeFeedback : MonoBehaviour
         var set = oreSounds[oreIndex];
         if (clear < 1f) Sound(set.hits, ref set.lastHit, volume * (1f - clear));
         if (clear > 0f) Sound(set.bonuses, ref set.lastBonus, volume * clear);
-        sparks.Play(at, strength, bonus ? bonusSparks : 1f);
+        sparks.Play(at, strength, bonus ? bonusSparks : 1f, bonus ? null : hitSparkColor);
         if (oreShake) oreShake.Kick(strength);
         if (!bonus && tongsHand) tongsHand.Jolt();
     }

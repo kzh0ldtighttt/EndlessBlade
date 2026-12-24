@@ -18,4 +18,8 @@ public static class WorkSpot
         position.y = feet.y;
         return new Pose(position, Quaternion.LookRotation(-normal * side, Vector3.up));
     }
+
+    /// <summary>놓을 자리 자세 spot(+z = 칼끝)을, 칼끝이 right(작업자 오른쪽)를 향하게 필요하면 수직축으로 뒤집은 회전.</summary>
+    public static Quaternion TipRight(Quaternion spot, Vector3 right) =>
+        Vector3.Dot(spot * Vector3.forward, right) < 0f ? Quaternion.AngleAxis(180f, Vector3.up) * spot : spot;
 }

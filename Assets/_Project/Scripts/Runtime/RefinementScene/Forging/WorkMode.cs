@@ -293,7 +293,7 @@ public class WorkMode : MonoBehaviour
         {
             if (forging.StageDone)   // 이번 단조를 마침: 집게로 들고 나감
             {
-                while (!ore.IsFinished) yield return null;   // 마지막 변형이 끝나 완성 칼날을 문 뒤
+                while (!ore.IsFinished || ore.Shake.Shaking) yield return null;   // 마지막 변형이 끝나 완성 칼날을 문 뒤, 떨림이 자리를 되돌리지 않게 멎은 뒤
                 forging.OreLifted();
                 yield return motions.LiftFromAnvil();
                 ores.Lift();

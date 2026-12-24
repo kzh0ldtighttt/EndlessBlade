@@ -70,6 +70,107 @@ public class RepairTests
     }
 
     [Test]
+    public void RestingAtAnyStage_KeepsProgress_AndNeverCompletes()
+    {
+        var s = Repair(5, 1, 0.4f);
+        void Rest(ForgeTarget next)   // 진열대에 놓았다 다시 집음
+        {
+            var before = (s.Step, s.Heat, s.TemperHits, s.Durability, s.Grind);
+            Assert.IsFalse(s.TryBegin(ForgeTarget.Complete), "임시 배치는 완료가 아님");
+            s.Lift();
+            Assert.AreEqual(before, (s.Step, s.Heat, s.TemperHits, s.Durability, s.Grind));
+            Assert.AreEqual(next, s.Next);
+        }
+        Rest(ForgeTarget.None);   // 달구기 전
+        Heat(s);
+        Rest(ForgeTarget.Anvil);
+        Do(s, ForgeTarget.Anvil);
+        for (int i = 0; i < 5; i++)
+        {
+            if (i == 2) { s.Lift(); Rest(ForgeTarget.Anvil); Do(s, ForgeTarget.Anvil); }   // 타격 도중
+            Assert.IsTrue(s.TryBegin(ForgeTarget.Ore));
+            Assert.IsTrue(s.RegisterHit());
+            s.Finish();
+        }
+        s.Lift();
+        Rest(ForgeTarget.Quench);
+        Quench(s);
+        Rest(ForgeTarget.Grind);
+        Do(s, ForgeTarget.Grind);
+        s.SetGrind(0.6f);
+        s.Lift();
+        Rest(ForgeTarget.Grind);
+        Do(s, ForgeTarget.Grind);
+        s.SetGrind(1f);
+        s.Lift();
+        Assert.AreEqual(ForgeStep.Ground, s.Step);
+        Rest(ForgeTarget.None);
+        Assert.IsFalse(s.IsDone);
+    }
+
+    [Test]
+    public void DisplaySlots_HoldLoanAndOwnSwords_WithoutOverlap_AndFreeOnPickOrReturn()
+    {
+        var root = new GameObject("OreSetTest");
+        try
+        {
+            T Child<T>(string name, float x) where T : Component
+            {
+                var go = new GameObject(name);
+                go.transform.SetParent(root.transform);
+                go.transform.position = new Vector3(x, 0f, 0f);
+                return typeof(T) == typeof(Transform) ? (T)(Component)go.transform : go.AddComponent<T>();
+            }
+            WorkStation bench = Child<WorkStation>("bench", 0f), storage = Child<WorkStation>("storage", 0f), desk = Child<WorkStation>("desk", 0f);
+            var ores = new OreView[4];
+            for (int i = 0; i < 4; i++) ores[i] = Child<OreView>("ore" + i, 0f);
+            var slots = new Transform[3];
+            for (int i = 0; i < 3; i++) slots[i] = Child<Transform>("slot" + i, i + 1f);
+            var set = root.AddComponent<OreSet>();
+            var so = new UnityEditor.SerializedObject(set);
+            void Fill(string name, Object[] items)
+            {
+                var p = so.FindProperty(name);
+                p.arraySize = items.Length;
+                for (int i = 0; i < items.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
+            }
+            Fill("ores", ores);
+            Fill("displaySlots", slots);
+            so.FindProperty("home").objectReferenceValue = bench;
+            so.FindProperty("storage").objectReferenceValue = storage;
+            so.FindProperty("loan").objectReferenceValue = ores[3];
+            so.FindProperty("loanDesk").objectReferenceValue = desk;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            typeof(OreSet).GetMethod("Awake", flags).Invoke(set, null);
+            ((bool[])typeof(OreSet).GetField("_sold", flags).GetValue(set))[3] = false;   // 손님 검을 맡음
+            set.Restock(3);
+
+            var used = new System.Collections.Generic.HashSet<Vector3>();
+            foreach (int i in new[] { 3, 0, 1 })
+            {
+                Assert.IsTrue(set.Current == ores[i] || set.Select(ores[i]));
+                set.Lift();
+                Assert.IsTrue(set.FreeSlot(bench, out var pose));
+                Assert.IsTrue(used.Add(pose.position), "겹치지 않는 자리");
+                set.Place(bench, pose);
+            }
+            Assert.IsTrue(set.Select(ores[2]));
+            Assert.IsFalse(set.FreeSlot(bench, out _), "가득 참");
+            Assert.IsTrue(set.Select(ores[3]), "다른 검을 다룬 뒤에도 손님 검을 다시 고름");
+            Assert.IsTrue(set.OnLoan);
+            set.Lift();
+            Assert.IsTrue(set.FreeSlot(bench, out var freed), "집으면 비워짐");
+            set.Place(bench, freed);
+            Assert.IsFalse(set.FreeSlot(bench, out _));
+            set.Sell();
+            Assert.IsTrue(set.FreeSlot(bench, out _), "돌려주면 비워짐");
+            Assert.AreEqual(-1, set.FirstSold(), "손님 검은 구매할 빈 광석 자리가 아님");
+        }
+        finally { Object.DestroyImmediate(root); }
+    }
+
+    [Test]
     public void Check_ReportsMissingConditions()
     {
         var a = ScriptableObject.CreateInstance<PartDefinition>();

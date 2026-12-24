@@ -14,6 +14,7 @@ public sealed class ForgingSession
     readonly float _coolSeconds, _minHeat, _heatSeconds, _finalSeconds;
     readonly int _temperHits, _maxQuenches;
     int _grindFrom = 1;   // 이만큼 담금질해야 연마할 수 있음(수리 의뢰는 맡은 횟수를 다 해야 함: 연마를 시작하면 다시 달굴 수 없음)
+    bool _repair;   // 손님 검: 진열대에 놓아도 완료되지 않음(납품 창구에서 돌려줄 때까지 이어 감)
     bool _cooling;
     float _finalFrom, _finalTime;   // 기름 속 냉각: 시작 열량, 지난 시간
     ForgeTarget _pending;
@@ -46,8 +47,8 @@ public sealed class ForgingSession
     public bool StageDone { get; private set; }
     /// <summary>마지막 타격까지 끝나 칼날 형태가 됨.</summary>
     public bool IsShaped => Hits >= TargetHits;
-    /// <summary>연마까지 마친 칼날을 진열대에 내려놓아 완료할 수 있음.</summary>
-    public bool CanComplete => !Busy && !OnGrinder && Step == ForgeStep.Ground;
+    /// <summary>연마까지 마친 칼날을 진열대에 내려놓아 완료할 수 있음(손님 검은 아님).</summary>
+    public bool CanComplete => !_repair && !Busy && !OnGrinder && Step == ForgeStep.Ground;
     /// <summary>진열대에 놓아 이 흐름이 끝남.</summary>
     public bool IsDone => Step == ForgeStep.Done;
     /// <summary>조립대에 올릴 수 있음: 담금질을 한 번 이상 마쳤고(연마율과 무관) 다른 동작·연마대 위가 아님. 연마 완료(CanComplete)와 별개이고 연마율은 바꾸지 않는다.</summary>
@@ -174,6 +175,7 @@ public sealed class ForgingSession
     /// <summary>수리 의뢰로 맡은 완성 칼날에서 시작한다. quench = 담금질부터(최대 횟수까지), 아니면 바로 연마. grind = 맡을 때 연마율(0~1).</summary>
     public void BeginRepair(bool quench, float grind)
     {
+        _repair = true;
         Hits = TargetHits;
         Durability = quench ? 0 : _maxQuenches;
         _grindFrom = _maxQuenches;

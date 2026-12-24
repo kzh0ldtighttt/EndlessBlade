@@ -13,7 +13,7 @@ using UnityEngine.AI;
 /// 종료(E)하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.
 /// 단조 한 단계를 마치거나 연마율이 100%가 되면(ForgingController.StageDone) 집게로 칼날을 들고 스스로 종료한다. 조립대는 E로 나올 때 칼날(집게)·검(오른손)을 들고 나오며,
 /// 손잡이가 달린 검이면 세워 둔 도구는 조립대에 남아 따로 집는다. 자동 종료와 E는 같은 Leave를 쓰므로 회수는 한 번이다.
-/// 광석은 여러 개(OreSet)이고, 작업 중인 재료는 보관대 칼날 자리에, 손대지 않은 광석은 작업대 원래 자리에, 완성 칼날은 진열대 칼날 자리(최대 3개)에 놓는다.
+/// 광석은 여러 개(OreSet)이고, 작업 중인 재료는 보관대 칼날 자리에, 손대지 않은 광석은 작업대 원래 자리에, 완성 칼날과 수리 중인 손님 검(임시)은 진열대 칼날 자리(최대 3개)에 놓는다.
 /// 손님이 맡긴 완제품은 맨손으로도 집게로도 손잡이를 쥐고(제작 검은 손잡이가 달리면 맨손만), 맨손으로 든 채 집게를 집으면 집게로 넘긴다.
 /// 지금 재료를 작업대·보관대에 내려놓았을 때만 다른 광석·칼날을 집어 이어 간다(재료마다 진행 상태 따로).</summary>
 public class WorkMode : MonoBehaviour
@@ -110,13 +110,14 @@ public class WorkMode : MonoBehaviour
         return Reaches(action, station, target) ? action : AimAction.None;
     }
 
-    /// <summary>든 재료를 station(작업대·보관대)에 놓을 자리. 보관대 = 완료 전 재료, 작업대 = 손대지 않은 덩어리(원래 자리)나 완성 칼날(진열 자리). 없으면 false.</summary>
+    /// <summary>든 재료를 station(작업대·보관대)에 놓을 자리. 보관대 = 완료 전 재료, 작업대 = 손대지 않은 덩어리(원래 자리)나 완성 칼날·손님 검(진열 자리). 없으면 false.</summary>
     bool PutPose(WorkStation station, out Pose pose, out bool slot)
     {
         pose = default;
         slot = true;
         if (station == Storage) return !forging.IsDone && ores.FreeSlot(Storage, out pose);
-        if (station != bench || ores.OnLoan) return false;   // 손님 검은 진열하지 않음
+        if (station != bench) return false;
+        if (ores.OnLoan) return ores.FreeSlot(bench, out pose);   // 손님 검은 수리 중 언제든 임시로(완료 아님: ForgingSession.CanComplete)
         if (forging.Pristine && !ore.IsLong) { pose = ore.Home; slot = false; return true; }
         return (forging.CanComplete || forging.IsDone) && ores.FreeSlot(bench, out pose);
     }

@@ -37,6 +37,8 @@ public class HandReach : MonoBehaviour
 
     [Header("움직임")]
     [SerializeField, Min(0.05f)] float reachSeconds = 0.35f;
+    [Tooltip("도구·광석·검을 집고 놓을 때만 뻗기·쥐기·풀기·회수 시간에 곱하는 배율(1 = 그대로). 크랭크·조립 파츠·조수 볼에는 적용하지 않음")]
+    [SerializeField, Range(0.3f, 1f)] float pickPace = 1f;
     [Header("일반 타격 떨림(이 손만, 쥔 도구는 그대로)")]
     [SerializeField, Min(0f)] float joltDistance = 0.003f;
     [Tooltip("떨림 횟수(초당)")]
@@ -74,6 +76,7 @@ public class HandReach : MonoBehaviour
     float _radius;
     Pose _from;
     float _blend = 1f, _bend, _bendFrom;   // 손목 꺾임 정도(0 = 편 손목)
+    float _pace = 1f;   // 지금 쥔 것의 시간 배율: 쥘 때 정하고 놓을 때도 같은 값
     float _jolt = -1f;   // 일반 타격 떨림 경과(초, 음수 = 없음)
     float _backUp;   // 손등 하늘 맞춤 정도(0~1)
     Pose _loosePose;   // 잠깐 놓은 손이 머무는 자세(월드)
@@ -89,6 +92,7 @@ public class HandReach : MonoBehaviour
     /// <summary>빈손으로 point까지 뻗어 엄지·검지로 집는다. 손가락은 fingerDir, 손등은 backDir 쪽. 이후 point를 따라가고 Release로 놓는다.</summary>
     public IEnumerator Pinch(Transform point, Vector3 fingerDir, Vector3 backDir, float radius = 0.006f)
     {
+        Pace(1f);
         _pinch = point;
         _anchor = null; _jaw = null; _hammer = null;
         _holdingOre = _approach = false;
@@ -127,19 +131,26 @@ public class HandReach : MonoBehaviour
         rot * Vector3.Scale(fingers.PalmLocal + fingers.FingerLocal * fingerShift, transform.lossyScale) - rot * fingers.BackLocal * (_radius + palmGap);
 
     /// <summary>빈손으로 손잡이까지 뻗은 뒤 손가락을 오므려 쥔다. 이후 도구를 따라간다.</summary>
-    public IEnumerator Grab() => Grab(anchor, handleAxis, handleRadius);
+    public IEnumerator Grab() => Grab(anchor, handleAxis, handleRadius, pickPace);
 
-    /// <summary>손으로 재료의 grip 점(축 = 로컬 z, 반지름 radius)을 쥔다. held = 들고 다닐 쥔 점의 자세(몸 기준), 덩어리는 null(손이 OreRotation 그대로 감싸 쥠).</summary>
-    public IEnumerator Grab(Transform grip, float radius, Pose? held)
+    /// <summary>손으로 재료의 grip 점(축 = 로컬 z, 반지름 radius)을 쥔다. held = 들고 다닐 쥔 점의 자세(몸 기준), 덩어리는 null(손이 OreRotation 그대로 감싸 쥠). pick = 재료를 집음(집기 배율 적용), 크랭크는 false.</summary>
+    public IEnumerator Grab(Transform grip, float radius, Pose? held, bool pick = true)
     {
         _anchor = grip;
         _holdingOre = _approach = held == null;
         if (held is Pose p) _toolGrip = Quaternion.Inverse(p.rotation) * GripRotation(p.rotation * Vector3.forward, Vector3.ProjectOnPlane(elbow - p.position, p.rotation * Vector3.forward));
-        return Grab(grip, Vector3.forward, radius);
+        return Grab(grip, Vector3.forward, radius, pick ? pickPace : 1f);
     }
 
-    IEnumerator Grab(Transform grip, Vector3 axis, float radius)
+    void Pace(float pace)
     {
+        _pace = pace;
+        fingers.Haste = 1f / pace;
+    }
+
+    IEnumerator Grab(Transform grip, Vector3 axis, float radius, float pace)
+    {
+        Pace(pace);
         _anchor = grip;
         if (grip == anchor) _holdingOre = _approach = false;
         // 집게는 두 손잡이가 늘어선 방향(모델 로컬 x)을 손목 쪽으로 고정한다. 손잡이 점이 모델과 함께 돌아 쥔 뒤에는 손이 손잡이 위에서 돌지 않는다.
@@ -221,6 +232,7 @@ public class HandReach : MonoBehaviour
     /// <summary>손가락을 풀어 놓고, 손목이 돌아오는 동안 빈손 자세로 바뀐다.</summary>
     public IEnumerator Release()
     {
+        Pace(_pace);   // 뒤집기(Regrip)가 되돌린 손가락 빠르기를 쥘 때 값으로
         fingers.Loosen();
         while (fingers.Moving) yield return null;
         fingers.Relax();
@@ -246,7 +258,7 @@ public class HandReach : MonoBehaviour
             : RestPose;
         if (_blend < 1f)
         {
-            _blend = Mathf.Min(1f, _blend + Time.deltaTime / reachSeconds);
+            _blend = Mathf.Min(1f, _blend + Time.deltaTime / (reachSeconds * _pace));
             float s = _blend * _blend * (3f - 2f * _blend);
             var position = Vector3.Lerp(_from.position, to.position, s);
             if (!_holdingOre) position += Vector3.up * (reachArc * 4f * s * (1f - s));

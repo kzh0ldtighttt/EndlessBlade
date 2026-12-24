@@ -35,6 +35,9 @@ public class TongsJaw : MonoBehaviour
     float _angle, _targetAngle, _roll, _targetRoll, _rollOffset;
     bool _held;
 
+    /// <summary>개폐·회전 빠르기 배율(1 = degreesPerSecond).</summary>
+    public float Haste { get; set; } = 1f;
+
     /// <summary>손이 쥐는 자리의 지금 손잡이 중심 간격(m)과 닫혔을 때 간격.</summary>
     public float HandleGap => Mathf.Lerp(handleGap.x, handleGap.y, _angle / openAngle);
     public float ClosedHandleGap => handleGap.x;
@@ -92,7 +95,7 @@ public class TongsJaw : MonoBehaviour
 
     void Update()
     {
-        float step = degreesPerSecond * Time.deltaTime;
+        float step = degreesPerSecond * Haste * Time.deltaTime;
         _roll = Mathf.MoveTowards(_roll, _targetRoll, step);
         transform.localRotation = _baseModel * Quaternion.AngleAxis(_roll, Vector3.forward);
         if (_angle != _targetAngle)

@@ -188,7 +188,7 @@ public class GrindingStation : MonoBehaviour
         rightHand.KeepBackUp = leftHand.KeepBackUp = true;
         var eye = view.transform;
         var body = Quaternion.Inverse(Quaternion.Euler(0f, eye.eulerAngles.y, 0f));
-        StartCoroutine(rightHand.Grab(crankGrip, handleRadius, new Pose(body * (crankGrip.position - eye.position), body * crankGrip.rotation)));
+        StartCoroutine(rightHand.Grab(crankGrip, handleRadius, new Pose(body * (crankGrip.position - eye.position), body * crankGrip.rotation), pick: false));
     }
 
     void End()

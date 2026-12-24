@@ -44,6 +44,8 @@ public class TongsRig : MonoBehaviour
     [Tooltip("망치. 있으면 덩어리를 들 때 망치를 들었든 안 들었든 '망치를 든 오른손'의 반전 자세를 써서 구도가 같음")]
     [SerializeField] HammerRig hammer;
     [SerializeField, Min(0.05f)] float moveSeconds = 0.45f;
+    [Tooltip("도구·재료를 집고 놓을 때만 moveSeconds와 집게 개폐 시간에 곱하는 배율(1 = 그대로). 담금질에는 적용하지 않음")]
+    [SerializeField, Range(0.3f, 1f)] float pickPace = 1f;
 
     Mode _mode;
     OreView _ore;
@@ -57,6 +59,7 @@ public class TongsRig : MonoBehaviour
     bool _attached;        // Follow: 이미 잡고 있던 원석(옮기는 동안 집게 끝을 붙인 채 돌기만)
     Pose _from, _rest, _park;
     float _blend = 1f, _gripped = -1f, _biteRoll;
+    float _pace = 1f;      // 지금 이동의 시간 배율
     Pose _handLocal;          // 집게 기준 왼손 자세(들기 시작할 때 한 번 읽음: 매 프레임 읽으면 손↔집게가 서로 따라가며 떨림)
     HandReach _mirrorReach;   // 오른손(쉬는 중이면 이번 프레임 자세를 직접 계산: 갱신 전 transform은 한 프레임 늦음)
 
@@ -75,8 +78,8 @@ public class TongsRig : MonoBehaviour
     }
 
     /// <summary>손에 든다. 재료를 물고 있으면 지금 문 각도 그대로 함께 든다.
-    /// 긴 소재는 물린 점을 축으로 집게 방향에 맞춰 돌려 든다(집게째 돌리면 왼손목이 꺾임).</summary>
-    public IEnumerator Carry(float floor = float.NegativeInfinity)
+    /// 긴 소재는 물린 점을 축으로 집게 방향에 맞춰 돌려 든다(집게째 돌리면 왼손목이 꺾임). pick = 집기·놓기(배율 적용), 담금질은 false.</summary>
+    public IEnumerator Carry(float floor = float.NegativeInfinity, bool pick = true)
     {
         _carryFloor = floor;
         if (_ore)
@@ -91,7 +94,7 @@ public class TongsRig : MonoBehaviour
             var local = Quaternion.Inverse(transform.rotation);
             _handLocal = new Pose(local * (hand.transform.position - transform.position), local * hand.transform.rotation);
         }
-        return Blend(Mode.Carry);
+        return Blend(Mode.Carry, pick);
     }
 
     /// <summary>놓인 재료를 왼쪽에서 다가가 문다. 재료는 그대로 두고 집게 각도와 무는 점을 맞춘다.</summary>
@@ -106,11 +109,11 @@ public class TongsRig : MonoBehaviour
     }
 
     /// <summary>원석의 잡는 점을 따라가며 누른다(원석은 다른 쪽에서 움직인다).</summary>
-    public IEnumerator Follow(OreView ore)
+    public IEnumerator Follow(OreView ore, bool pick = true)
     {
         _biteFrom = ore == _ore ? _bite : ore.HoldInner;
         _thickness = ore.HoldThickness;
-        return Attach(ore, true);
+        return Attach(ore, true, pick);
     }
 
     /// <summary>문 각도 그대로 재료를 따라간다(재료는 다른 쪽에서 움직인다).</summary>
@@ -140,7 +143,7 @@ public class TongsRig : MonoBehaviour
     /// <summary>세워 둔 작업대를 옮김.</summary>
     public void MovePark(RigidMove move) => _park = move.Of(_park);
 
-    IEnumerator Attach(OreView ore, bool press)
+    IEnumerator Attach(OreView ore, bool press, bool pick = true)
     {
         _press = press;
         _attached = ore == _ore;
@@ -150,7 +153,7 @@ public class TongsRig : MonoBehaviour
             jaw.SetHeld(true);
             if (!_attached) { Bite(_thickness); jaw.Open(_thickness); _gripped = -1f; _biteRoll = -45f; }   // 물기 직전에 두께만큼만 벌림
         }
-        return Blend(Mode.Follow);
+        return Blend(Mode.Follow, pick);
     }
 
     /// <summary>문 재료의 형상이 바뀌었을 때(테스트 단축키) 무는 점·두께를 새 형상에 맞추고, 긴 소재가 되면 들고 다니는 각도도 긴 소재용으로.</summary>
@@ -188,18 +191,21 @@ public class TongsRig : MonoBehaviour
         return Blend(Mode.Parked);
     }
 
-    IEnumerator Blend(Mode mode)
+    IEnumerator Blend(Mode mode, bool pick = true)
     {
+        _pace = pick ? pickPace : 1f;
+        if (jaw) jaw.Haste = 1f / _pace;
         _from = new Pose(transform.position, transform.rotation);
         _mode = mode;
         _blend = 0f;
         while (_blend < 1f) yield return null;
+        if (jaw) jaw.Haste = 1f;
         if (_mode == Mode.Follow) _attached = true;   // 닿음 → 이제부터 문 채로 따라감
     }
 
     void LateUpdate()
     {
-        _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);
+        _blend = Mathf.Min(1f, _blend + Time.deltaTime / (moveSeconds * _pace));
         float s = _blend * _blend * (3f - 2f * _blend);
         if (_ore && _press && _mode == Mode.Follow)
         {

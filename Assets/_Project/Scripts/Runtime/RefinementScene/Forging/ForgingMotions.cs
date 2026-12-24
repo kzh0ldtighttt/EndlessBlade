@@ -125,8 +125,8 @@ public class ForgingMotions : MonoBehaviour
     /// <summary>통 입구 위로 옮겨 칼끝부터 수직으로 담그고, 다 식으면 입구 위까지 수직으로 꺼낸 뒤 든다.</summary>
     public IEnumerator Quench(Action onSurface, Func<bool> cooled)
     {
-        yield return Both(tongs.Follow(ore), barrel.Dip(ore, viewer, onSurface, cooled));
-        yield return tongs.Carry();
+        yield return Both(tongs.Follow(ore, pick: false), barrel.Dip(ore, viewer, onSurface, cooled));
+        yield return tongs.Carry(pick: false);
     }
 
     /// <summary>집게로 문 재료를 rest(보관대·진열대 칼날 자리 등)에 내려놓고 집게를 뗀다.</summary>

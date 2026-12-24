@@ -4832,7 +4832,7 @@ MonoBehaviour:
   ghostTint: {r: 0.7, g: 1, b: 0.9, a: 0.5}
   ghostFade: 0.15
   selectLift: 0.03
-  flipSeconds: 0.3
+  flipSeconds: 0.45
   flipLift: 0.2
   attachFx: {fileID: 1410601038}
   attachSound: {fileID: 1410601034}
@@ -4871,7 +4871,7 @@ MonoBehaviour:
   left: {fileID: 1102215086}
   right: {fileID: 1450997182}
   viewer: {fileID: 834845807}
-  carrySeconds: 0.3
+  carrySeconds: 0.45
   carryArc: 0.1
   fingerPitch: 8
   pinchRadius: {x: 0.006, y: 0.025}
@@ -9214,7 +9214,8 @@ MonoBehaviour:
   wristLeft: 0.355
   mirrorHand: {fileID: 1450997181}
   hammer: {fileID: 2140477298}
-  moveSeconds: 0.4
+  moveSeconds: 0.6
+  pickPace: 0.6667
 --- !u!4 &837228363
 Transform:
   m_ObjectHideFlags: 0
@@ -16613,7 +16614,7 @@ MonoBehaviour:
   closedHalfGap: 0.0188
   tipRadius: 0.19
   flip: 0
-  degreesPerSecond: 240
+  degreesPerSecond: 160
   handleGap: {x: 0.024, y: 0.044}
   handleDistance: 0.39
   reinBend: {x: 0.05, y: 0.3}
@@ -18052,8 +18053,8 @@ MonoBehaviour:
   idleCurl: {x: 0.24, y: 0.42}
   idleThumb: {x: 28, y: -14}
   idleThumbCurl: 0.25
-  relaxSeconds: 0.2667
-  closeSeconds: 0.2
+  relaxSeconds: 0.4
+  closeSeconds: 0.3
   thumbDelay: 0.2
   pinchOffset: {x: 0.075, y: 0.03}
   pinchFold: 0.7
@@ -18080,7 +18081,8 @@ MonoBehaviour:
   gripTilt: 12
   maxWristBend: 55
   slide: 0
-  reachSeconds: 0.2333
+  reachSeconds: 0.35
+  pickPace: 0.6667
   joltDistance: 0.003
   joltFrequency: 24
   joltDecay: 0.03
@@ -32402,7 +32404,8 @@ MonoBehaviour:
   gripTilt: 12
   maxWristBend: 55
   slide: 0.072
-  reachSeconds: 0.2333
+  reachSeconds: 0.35
+  pickPace: 0.6667
   joltDistance: 0.003
   joltFrequency: 24
   joltDecay: 0.03
@@ -32438,8 +32441,8 @@ MonoBehaviour:
   idleCurl: {x: 0.24, y: 0.42}
   idleThumb: {x: 28, y: -14}
   idleThumbCurl: 0.25
-  relaxSeconds: 0.2667
-  closeSeconds: 0.2
+  relaxSeconds: 0.4
+  closeSeconds: 0.3
   thumbDelay: 0.2
   pinchOffset: {x: 0.075, y: 0.03}
   pinchFold: 0.7
@@ -32979,8 +32982,8 @@ MonoBehaviour:
   rimClearance: 0.06
   sizzleVolume: 1
   tipOffset: 0.05
-  moveSeconds: 0.4
-  dipSeconds: 0.4667
+  moveSeconds: 0.6
+  dipSeconds: 0.7
 --- !u!82 &1509227712
 AudioSource:
   m_ObjectHideFlags: 0
@@ -34874,8 +34877,8 @@ MonoBehaviour:
   accelTop: 1
   logCrank: 0
   slideSpeed: 0.35
-  rollSeconds: 0.12
-  looseSeconds: 0.08
+  rollSeconds: 0.18
+  looseSeconds: 0.12
   hoverGap: 0.04
   lowerSpeed: 0.3
   follow: 14
@@ -39983,16 +39986,16 @@ MonoBehaviour:
   readyAngle: 25
   raiseAngle: {x: 80, y: 115}
   pullBack: 0.12
-  windupSeconds: 0.16
-  downSeconds: {x: 0.0667, y: 0.04}
+  windupSeconds: 0.24
+  downSeconds: {x: 0.1, y: 0.06}
   recoilAngle: 10
-  recoilSeconds: 0.0467
+  recoilSeconds: 0.07
   recoilLift: 0.03
   shakeAngle: 3
   shakeFrequency: 24
-  shakeDecay: 0.0333
+  shakeDecay: 0.05
   trail: {fileID: 1185878139}
-  settleSeconds: 0.1333
+  settleSeconds: 0.2
   minStrength: 0.55
   moveSeconds: 0.4
 --- !u!114 &2140477299

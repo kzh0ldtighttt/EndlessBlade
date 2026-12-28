@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 염색대·보조 화면은 마우스로 고름, 설비 조준 Q = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 염색대·보조·상점 화면은 마우스로 고름, 설비 조준 Q = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -22,6 +22,8 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] DesignLectern lectern;
     [Tooltip("수주·납품 창구(조준하면 작업 모드 대신 창구 안내·E). 비우면 없음")]
     [SerializeField] TradeCounter trade;
+    [Tooltip("상점 창구. 비우면 없음")]
+    [SerializeField] ShopCounter shop;
     [Tooltip("보조에게 일을 시키는 화면")]
     [SerializeField] AssistantMenu assistantMenu;
     [Tooltip("종에 손이 닿는지")]
@@ -35,8 +37,8 @@ public class DesktopControls : MonoBehaviour
     bool _muteWS;   // 감상 중 누른 W/S를 뗄 때까지 이동·연마로 넘기지 않음
     Ray _pendingRay;
 
-    /// <summary>마우스로 고르는 화면(게시판·보조)이 떠 있음.</summary>
-    bool PickingScreen => (trade && trade.BoardOpen) || (assistantMenu && assistantMenu.IsOpen);
+    /// <summary>마우스로 고르는 화면(게시판·상점·보조)이 떠 있음.</summary>
+    bool PickingScreen => (trade && trade.BoardOpen) || (shop && shop.IsOpen) || (assistantMenu && assistantMenu.IsOpen);
 
     void OnDisable() => Cursor.lockState = CursorLockMode.None;
 
@@ -60,6 +62,11 @@ public class DesktopControls : MonoBehaviour
         if (trade && trade.BoardOpen)   // 게시판 화면: 마우스로 고르고 E로 닫음(이동·시점 없음)
         {
             if (use) trade.CloseBoard(); else hud.ShowScreen();
+            return;
+        }
+        if (shop && shop.IsOpen)   // 상점 화면: 게시판과 같은 방식
+        {
+            if (use) shop.Close(); else hud.ShowScreen();
             return;
         }
         if (assistantMenu && assistantMenu.IsOpen)   // 보조 화면: 게시판과 같은 방식
@@ -120,6 +127,7 @@ public class DesktopControls : MonoBehaviour
             return;
         }
         if (trade && aimed == AimKind.Station && trade.Owns(station)) { trade.Aim(station, use); return; }
+        if (shop && aimed == AimKind.Station && shop.Owns(station)) { shop.Aim(use); return; }
         bool canEdit = widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.CanBegin();
         if (canEdit && keyboard[PlayKeys.WidthEdit].wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
         var movable = placement ? placement.Candidate(aim.Nearest) : null;

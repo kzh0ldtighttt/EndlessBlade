@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>북쪽 벽 두 창구와 게시판. 접수 창구 = 주문 한 건 받기(받는 순간 도안·요구 수치를 뽑아 납품까지 유지, 이미 있으면 안내 없이 E 무시). 납품·판매 창구 = 든 칼날·검을 주문과 비교해 판매(거절이면 검·계약 그대로),
-/// 아무것도 들지 않았으면 판매로 빈 광석 자리 하나를 구매. 조준·E는 DesktopControls가 넘기고, 판정은 ContractJudge, 돈은 Purse, 표시는 TradeHud·InteractionHud.
+/// 빈손이면 안내도 동작도 없음(광석 구매는 상점 ShopCounter). 조준·E는 DesktopControls가 넘기고, 판정은 ContractJudge, 돈은 Purse, 표시는 TradeHud·InteractionHud.
 /// 게시판 = 수리 의뢰(RepairDesk) 고르기. 제작 주문과 수리는 합쳐 한 번에 한 건이고, 맡은 검은 납품 창구에서 돌려주고 보수를 받는다(조건 미달이면 검·의뢰 그대로).
 /// 판매는 확정 순간 잠가(_selling) 검 인도와 보상 지급을 한 번만 한다.</summary>
 public class TradeCounter : MonoBehaviour
@@ -16,15 +16,11 @@ public class TradeCounter : MonoBehaviour
     [Tooltip("도안서(여기서 고를 수 있는 칼날 중에서 주문 도안을 뽑음)")]
     [SerializeField] DesignLectern lectern;
     [SerializeField, Min(0)] int startMoney = 30;
-    [Tooltip("광석 순서(OreSet)대로 표시 이름(번역 표 key)")]
-    [SerializeField] string[] oreKeys = { "ore.copper", "ore.silver", "ore.gold" };
-    [Tooltip("광석 순서대로 구매 가격(G)")]
-    [SerializeField] int[] orePrices = { 20, 30, 40 };
-    [Tooltip("판매 대금이 지급되는 순간 한 번(금전등록기 결제음). 거절·광석 구매엔 없음")]
+    [Tooltip("판매 대금이 지급되는 순간 한 번(금전등록기 결제음). 거절엔 없음")]
     [SerializeField] AudioSource saleSource;
     [SerializeField] AudioClip saleClip;
     [SerializeField, Range(0f, 1f)] float saleVolume = 0.8f;
-    [Tooltip("수주가 성립하면 한 번 울릴 접수 창구 종, 납품이 정산되면 한 번 울릴 판매 창구 종. 거절·광석 구매엔 없음")]
+    [Tooltip("수주가 성립하면 한 번 울릴 접수 창구 종, 납품이 정산되면 한 번 울릴 판매 창구 종. 거절엔 없음")]
     [SerializeField] ServiceBell orderBell, saleBell;
     [Tooltip("게시판 수리 의뢰")]
     [SerializeField] RepairDesk repair;
@@ -94,7 +90,7 @@ public class TradeCounter : MonoBehaviour
 
     void AimDelivery(bool use)
     {
-        if (!work.HeldItem) { AimBuy(use); return; }
+        if (!work.HeldItem) { hud.ShowPrompt(""); return; }
         var sword = ores.Current;
         var rest = new Pose(deliveryRest.position, deliveryRest.rotation);
         if (ores.OnLoan) { AimReturn(use, rest); return; }
@@ -139,19 +135,6 @@ public class TradeCounter : MonoBehaviour
         ores.Sell();
         forging.SelectNext();
         _selling = false;
-    }
-
-    void AimBuy(bool use)
-    {
-        int i = ores.FirstSold();
-        bool can = i >= 0 && i < orePrices.Length && _purse.Money >= orePrices[i];
-        if (can) hud.ShowPrompt("prompt.buy", oreKeys[i], tradeHud.Price(orePrices[i]));
-        else hud.ShowPrompt("");
-        if (!use || !can || !_purse.Spend(orePrices[i])) return;
-        ores[i].Restore();
-        forging.Renew(i);
-        ores.Restock(i);
-        if (ores.IsSold(ores.Index)) forging.Select(ores[i]);   // 지금 광석이 팔린 상태면 산 광석으로
     }
 
     SwordFacts Facts(OreView sword)

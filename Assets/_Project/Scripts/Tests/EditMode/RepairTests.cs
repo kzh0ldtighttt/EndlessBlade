@@ -166,7 +166,7 @@ public class RepairTests
             Assert.IsFalse(set.FreeSlot(bench, out _));
             set.Sell();
             Assert.IsTrue(set.FreeSlot(bench, out _), "돌려주면 비워짐");
-            Assert.AreEqual(-1, set.FirstSold(), "손님 검은 구매할 빈 광석 자리가 아님");
+            for (int i = 0; i < 4; i++) Assert.IsFalse(set.CanRestock(i), "손님 검은 구매할 빈 광석 자리가 아님");
         }
         finally { Object.DestroyImmediate(root); }
     }

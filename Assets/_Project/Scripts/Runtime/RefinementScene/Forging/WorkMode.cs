@@ -121,6 +121,7 @@ public class WorkMode : MonoBehaviour
         if (aimed == AimKind.Material && !ores.CanSelect(target)) return AimAction.None;   // 지금 재료를 모루·연마대에 둔 채로는 다른 광석을 집지 않음
         var action = AimRules.Decide(aimed, Hands, target == ore ? OreHot : forging.IsHotOre(target), aimed == AimKind.Material && target.HandOnly);
         if (action == AimAction.AddFuel && !fuel.State.CanAdd) return AimAction.None;   // 가득
+        if (action == AimAction.PickLog && !logs.Stocked) return AimAction.None;   // 빈 더미
         if (action == AimAction.Use && !Usable(station)) return AimAction.None;   // 도구·칼날이 갖춰지지 않으면 안내도 없음
         return Reaches(action, station, target) ? action : AimAction.None;
     }

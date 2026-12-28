@@ -27,7 +27,7 @@ public class InteractionHud : MonoBehaviour
     bool _widthAim, _placeAim;
     string _promptKey, _promptArg;   // 조준 안내 대신 띄운 문구(번역 표 key). null = 조준 안내
     string _cornerKey = "";
-    GameObject _state;   // 조준 안내와 함께 켜 둔 상태 칸(창구 확인표·가격)
+    GameObject _state;   // 조준 안내와 함께 켜 둔 상태 칸(창구 확인표)
 
     void Awake()
     {

@@ -78,7 +78,7 @@ public class LocalizationTests
         var hud = new SerializedObject(Load("InteractionHud").GetComponentInChildren<InteractionHud>(true));
         var prompt = (Text)hud.FindProperty("prompt").objectReferenceValue;
         var corner = (Text)hud.FindProperty("cornerPrompt").objectReferenceValue;
-        var names = table.Keys.Where(k => k.StartsWith("station.") || k.StartsWith("ore.")).Select(get).ToArray();
+        var names = table.Keys.Where(k => k.StartsWith("station.")).Select(get).ToArray();
         foreach (var key in table.Keys.Where(k => k.StartsWith("prompt.")))
             foreach (var text in names.Select(n => string.Format(get(key), "E", n)).Distinct()) Measure(prompt, text, font, bad);
         Measure(corner, string.Format(get("corner.leave"), "E"), font, bad);
@@ -87,7 +87,7 @@ public class LocalizationTests
         Measure(corner, string.Format(get("corner.widthEdit"), get("key.wheelUp"), get("key.wheelDown"), "E"), font, bad);
         Measure(corner, string.Format(get("corner.dye"), "E", "Q"), font, bad);
         Measure(corner, string.Format(get("corner.confirm"), "E"), font, bad);
-        foreach (var prefab in new[] { "DyeScreen", "AssistantScreen" })
+        foreach (var prefab in new[] { "DyeScreen", "AssistantScreen", "ShopScreen" })
             foreach (var label in Load(prefab).GetComponentsInChildren<LocalizedText>(true))
                 Measure(label.GetComponent<Text>(), get(new SerializedObject(label).FindProperty("key").stringValue), font, bad);
         var board = Load("RepairBoard");

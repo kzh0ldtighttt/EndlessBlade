@@ -21,12 +21,14 @@ for w, tris in patch.items():
     m = mask(tris); todo = arr(grow(m, 3)) & ~(used & ~arr(m))
     same = kept & (n[:, 0] * NZ[w][0] + n[:, 2] * NZ[w][1] > .99) & (P[:, :, 1].mean(1) > -.36) & (P[:, :, 1].mean(1) < .33)
     ok = arr(mask(uv[same]).filter(ImageFilter.MinFilter(5))); ys, xs = np.nonzero(todo); done = np.zeros(len(ys), bool)
-    for step in sorted(range(-900, 901, 4), key=abs):
-        x2 = xs + step; inb = (x2 >= 0) & (x2 < S); good = np.zeros(len(ys), bool); good[inb] = ok[ys[inb], x2[inb]]
-        good &= ~done
-        if good.sum() < 60 and abs(step) < 800: continue   # 몇 텍셀씩 잘게 옮기면 얼룩이 짐
-        for c, o in zip(new, cols): c[ys[good], xs[good]] = o[ys[good], x2[good]]
-        done |= good
+    def valid(dy, dx):
+        y2, x2 = ys + dy, xs + dx; k = (x2 >= 0) & (x2 < S) & (y2 >= 0) & (y2 < S) & ~done; k[k] = ok[y2[k], x2[k]]; return k
+    for dy in sorted(range(-14, 15), key=abs):   # 같은 줄에서 먼저, 섬 가장자리라 원본이 없으면 가까운 줄에서. 한 번에 가장 넓게 덮는 이동량을 써서 무늬가 반복되지 않게
+        while not done.all():
+            step = max((s for s in range(-900, 901, 4) if abs(s) > 40), key=lambda s: valid(dy, s).sum()); good = valid(dy, step)
+            if not good.any(): break
+            for c, o in zip(new, cols): c[ys[good], xs[good]] = o[ys[good] + dy, xs[good] + step]
+            done |= good
     left = ~done
     if left.any():   # 깨끗한 원본이 없는 텍셀: 그 면 평균색, 평평한 노멀
         new[0][ys[left], xs[left]] = np.median(cols[0][ok], axis=0); new[1][ys[left], xs[left]] = (128, 128, 255)

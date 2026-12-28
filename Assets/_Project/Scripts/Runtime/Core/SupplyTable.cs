@@ -9,9 +9,9 @@ public class SupplyTable : ScriptableObject
     public struct Item
     {
         public PartDefinition part;
-        [Tooltip("조수가 하나 채울 때 내는 값(G)")]
+        [Tooltip("조수가 채우거나 상점에서 살 때 하나 값(G)")]
         [Min(0)] public int price;
-        [Tooltip("처음 재고와 최대 재고")]
+        [Tooltip("처음 재고와 최대 재고(상점 구매 한도, 조수는 빈 것만 하나씩)")]
         [Min(0)] public int start;
         [Min(1)] public int max;
     }

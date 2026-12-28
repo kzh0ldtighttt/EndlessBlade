@@ -114,12 +114,8 @@ public class OreSet : MonoBehaviour
 
     public bool IsSold(int i) => _sold[i];
 
-    /// <summary>판매해 빈 첫 광석 자리(없으면 -1).</summary>
-    public int FirstSold()
-    {
-        for (int i = 0; i < ores.Length; i++) if (_sold[i] && ores[i] != loan) return i;
-        return -1;
-    }
+    /// <summary>판매해 비어 있어 새 광석을 들일 수 있는 자리(손님 검 칸은 아님).</summary>
+    public bool CanRestock(int i) => _sold[i] && ores[i] != loan;
 
     /// <summary>지금 광석을 판매함(손님 검은 돌려줌): 숨기고 놓인 곳·칼날 자리 기록을 비운다.</summary>
     public void Sell()

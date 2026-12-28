@@ -49,7 +49,7 @@ public class AssemblyBench : MonoBehaviour
     public Vector3 LookPoint => look.position;
     public Transform TongsRest => tongsRest;
     public Transform HammerRest => hammerRest;
-    /// <summary>트레이 재고. 붙인 순간 줄고, 채우는 것은 조수(AssistantRestock)가 한다.</summary>
+    /// <summary>트레이 재고. 붙인 순간 줄고, 채우는 것은 조수(AssistantRestock)와 상점(ShopCounter)이 한다.</summary>
     public PartShelf Shelf { get; private set; }
     public bool Active => _ore;
     public bool Busy { get; private set; }

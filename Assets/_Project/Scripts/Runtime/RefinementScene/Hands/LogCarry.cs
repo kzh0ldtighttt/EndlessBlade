@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>빈 오른손으로 장작 더미에서 한 개를 들고 다니다 화로에 넣거나 더미에 되돌린다. 더미는 줄지 않고, 손에 드는 장작은 이 오브젝트 하나를 켜고 꺼서 쓴다.</summary>
+/// <summary>빈 오른손으로 장작 더미에서 한 개를 들고 다니다 화로에 넣거나 더미에 되돌린다. 더미의 수는 Woodpile이 세고, 손에 드는 장작은 이 오브젝트 하나를 켜고 꺼서 쓴다.</summary>
 [DefaultExecutionOrder(100)]
 public class LogCarry : MonoBehaviour
 {
@@ -12,7 +12,9 @@ public class LogCarry : MonoBehaviour
     [SerializeField] Transform log;
     [Tooltip("장작을 쥐는 점(장작 자식, +z = 장작 길이 방향)")]
     [SerializeField] Transform grip;
-    [Tooltip("더미에서 집는 장작의 자세")]
+    [Tooltip("장작 재고")]
+    [SerializeField] Woodpile stock;
+    [Tooltip("더미에서 집는 장작의 자세(Woodpile이 맨 위 장작에 맞춤)")]
     [SerializeField] Transform pile;
     [Tooltip("화구 입구에서 손을 놓는 장작의 자세")]
     [SerializeField] Transform mouth;
@@ -36,7 +38,9 @@ public class LogCarry : MonoBehaviour
 
     public bool Holding { get; private set; }
     /// <summary>더미에서 손이 닿아야 하는 점(월드).</summary>
-    public Vector3 PilePoint => pile.position;
+    public Vector3 PilePoint => stock.ReachPoint;
+    /// <summary>더미에 집을 장작이 있음.</summary>
+    public bool Stocked => stock.Count > 0;
     /// <summary>화구 입구에서 손이 닿아야 하는 점(월드).</summary>
     public Vector3 MouthPoint => mouth.position;
 
@@ -48,6 +52,7 @@ public class LogCarry : MonoBehaviour
 
     public IEnumerator Take()
     {
+        if (!stock.Take()) yield break;
         Holding = true;
         grip.SetParent(log, false);
         grip.SetLocalPositionAndRotation(_gripInLog.position, _gripInLog.rotation);
@@ -65,8 +70,11 @@ public class LogCarry : MonoBehaviour
     public IEnumerator Return()
     {
         _lifted = false;
+        stock.AimFree();
         var at = Natural(pile);
         yield return PoseTween.Move(log, at.position, at.rotation, moveSeconds, 0.1f);
+        log.gameObject.SetActive(false);
+        stock.Put();
         yield return hand.Release();
         End();
     }

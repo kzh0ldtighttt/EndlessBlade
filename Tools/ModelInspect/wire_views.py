@@ -1,12 +1,15 @@
 """GLB를 앞·옆·뿌리 근접에서 외형(재질)·음영(회색)·와이어프레임으로 렌더(블렌더 백그라운드, EEVEE). 전후 비교용으로 카메라·조명 고정.
 실행: blender.exe -b --factory-startup --python Tools/ModelInspect/wire_views.py -- <out_dir> <a.glb> [b.glb ...]
+--zoom <가운데 y> <폭 m>을 붙이면 그 구간을 앞뒤로 확대한 zoomfront/zoomback도 만든다.
 길이 방향(glTF +y)이 화면 오른쪽. 출력 out_dir/<이름>_{front,back,side,root,tip}_{look,clay,wire}.png. 빨강 = 150도 넘게 접힌 엣지.
 """
 import sys, os, math
 import bpy, bmesh
 from mathutils import Vector, Matrix
 argv = sys.argv[sys.argv.index("--") + 1:]
-out = argv[0]; os.makedirs(out, exist_ok=True)
+zoom = None
+if "--zoom" in argv: i = argv.index("--zoom"); zoom = tuple(map(float, argv[i + 1:i + 3])); del argv[i:i + 3]
+out = os.path.abspath(argv[0]); os.makedirs(out, exist_ok=True)   # 상대 경로면 블렌더가 드라이브 루트에 저장함
 
 def flat(name, color):
     m = bpy.data.materials.new(name); m.use_nodes = True; n = m.node_tree.nodes; n.clear()
@@ -41,7 +44,8 @@ for path in argv[1:]:
     X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
     # (이름, 오른쪽, 위, 가운데 z, 폭 m, 픽셀)
     for vn, r, u, z, width, px in (("front", Z, -X, 0, 1.04, (1600, 480)), ("back", Z, X, 0, 1.04, (1600, 480)), ("side", Z, -Y, 0, 1.04, (1600, 190)),
-                                   ("root", Z, -X, lo + .11, .24, (900, 900)), ("tip", Z, -X, hi - .11, .24, (900, 900))):
+                                   ("root", Z, -X, lo + .11, .24, (900, 900)), ("tip", Z, -X, hi - .11, .24, (900, 900)),
+                                   *((("zoomfront", Z, -X, *zoom, (1400, 900)), ("zoomback", Z, X, *zoom, (1400, 900))) if zoom else ())):
         k = r.cross(u); cam.matrix_world = Matrix.Translation(Z * z + k * 2) @ Matrix((r, u, k)).transposed().to_4x4()
         cam.data.ortho_scale = width; sc.render.resolution_x, sc.render.resolution_y = px
         for s, d in zip(suns, ((k + u * .9 - r * .6), (k * .5 - u + r * .8))): s.matrix_world = d.to_track_quat("Z", "Y").to_matrix().to_4x4()

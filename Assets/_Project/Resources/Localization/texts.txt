@@ -20,9 +20,6 @@ station.grindstone	연마대	研磨台	研磨台	Grinding Station
 station.barrel	기름통	油樽	油桶	Oil Barrel
 station.assembly	조립대	組立台	组装台	Assembly Table
 station.bench	작업대	作業台	工作台	Workbench
-ore.copper	구리	銅	铜	Copper
-ore.silver	은	銀	银	Silver
-ore.gold	금	金	金	Gold
 prompt.use	[{0}] {1} 사용	[{0}] {1}を使う	[{0}] 使用{1}	[{0}] Use {1}
 prompt.pick	[{0}] 집기	[{0}] 持つ	[{0}] 拿起	[{0}] Pick Up
 prompt.pickTongs	[{0}] 집게 집기	[{0}] やっとこを持つ	[{0}] 拿起火钳	[{0}] Pick Up Tongs
@@ -34,7 +31,6 @@ prompt.widthEdit	[{0}] 숫돌 폭 편집	[{0}] 砥石の幅を編集する	[{0}]
 prompt.place	[{0}] 배치	[{0}] 配置を変える	[{0}] 摆放	[{0}] Rearrange
 prompt.order	[{0}] 수주 받기	[{0}] 依頼を受ける	[{0}] 接受订单	[{0}] Accept Order
 prompt.sell	[{0}] 판매	[{0}] 売る	[{0}] 出售	[{0}] Sell
-prompt.buy	[{0}] 광석 구매 ({1})	[{0}] 鉱石を買う（{1}）	[{0}] 购买矿石（{1}）	[{0}] Buy Ore ({1})
 corner.leave	[{0}] 작업 마치기	[{0}] 作業を終える	[{0}] 结束操作	[{0}] Finish Work
 corner.inspect	[{0}] 조명 조절\n[{1}] 감상 종료	[{0}] 照明を調整する\n[{1}] 鑑賞を終える	[{0}] 调节灯光\n[{1}] 退出查看	[{0}] Adjust Light\n[{1}] Stop Inspecting
 corner.placing	[{0}] 회전 / [{1}] 확정 / [{2}] 취소	[{0}] 回転 / [{1}] 決定 / [{2}] キャンセル	[{0}] 旋转 / [{1}] 确定 / [{2}] 取消	[{0}] Rotate / [{1}] Confirm / [{2}] Cancel
@@ -61,3 +57,8 @@ dye.handle	손잡이	グリップ	剑柄	Grip
 corner.dye	[{0}] 확정 / [{1}] 취소	[{0}] 決定 / [{1}] キャンセル	[{0}] 确定 / [{1}] 取消	[{0}] Confirm / [{1}] Cancel
 corner.confirm	[{0}] 확인	[{0}] OK	[{0}] 确认	[{0}] OK
 assistant.restock	파츠 보충	パーツを補充	补充部件	Restock Parts
+station.shop	상점	商店	商店	Shop
+shop.firewood	장작	薪	木柴	Firewood
+shop.ore	광석	鉱石	矿石	Ore
+shop.gem	보석	宝石	宝石	Gem
+shop.buy	구매	購入	购买	Buy

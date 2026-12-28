@@ -2,7 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>수주·판매 표시: 소지금(항상), 받은 계약(구석, 제작 주문은 보수 대신 제한 시간 막대), 거절(잠시)·정산 결과(확인할 때까지), 창구 조준 중 확인표·가격. 상태는 모두 아이콘 + 숫자·표식이다.
+/// <summary>수주·판매 표시: 소지금(항상), 받은 계약(구석, 제작 주문은 보수 대신 제한 시간 막대), 거절(잠시)·정산 결과(확인할 때까지), 창구 조준 중 확인표. 상태는 모두 아이콘 + 숫자·표식이다.
 /// 만족 목표는 어디에도 보이지 않는다.</summary>
 public class TradeHud : MonoBehaviour
 {
@@ -20,8 +20,6 @@ public class TradeHud : MonoBehaviour
     [SerializeField] GameObject check;
     [SerializeField] RawImage checkDesign;
     [SerializeField] IconLabel checkMatch, checkGrind, checkQuench, checkGem;
-    [Header("광석 가격")]
-    [SerializeField] IconLabel price;
     [Header("거절·정산 결과")]
     [SerializeField] GameObject result;
     [SerializeField] IconLabel verdict;
@@ -37,7 +35,7 @@ public class TradeHud : MonoBehaviour
     [SerializeField, Min(0f)] float stepSeconds = 0.3f;
 
     float _hideAt;
-    int _checkKey = -1, _price = -1;
+    int _checkKey = -1;
     bool _revealing, _rush;   // _rush: 순서를 기다리지 않고 나머지를 바로 띄움
 
     /// <summary>정산 결과가 떠 있음(E로 확인할 때까지).</summary>
@@ -47,7 +45,6 @@ public class TradeHud : MonoBehaviour
     {
         order.SetActive(false);
         check.SetActive(false);
-        price.Hide();
         result.SetActive(false);
     }
 
@@ -66,13 +63,6 @@ public class TradeHud : MonoBehaviour
         }
         SetDesign(checkDesign, o.design);
         return check;
-    }
-
-    /// <summary>광석 가격 칸. 켜고 끄기는 InteractionHud.</summary>
-    public GameObject Price(int amount)
-    {
-        if (amount != _price) { _price = amount; price.Show(amount.ToString()); }
-        return price.gameObject;
     }
 
     public void ShowPurse(Purse purse) => money.Count(purse.Money);

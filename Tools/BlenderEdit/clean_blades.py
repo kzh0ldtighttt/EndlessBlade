@@ -1,6 +1,6 @@
 """기존 칼날 GLB의 실제 메시 흠만 정리(블렌더 백그라운드, 2026-12-28). 이름·재질·이미지·피벗·축은 그대로 두고 정점·인덱스만 바꾼다.
 실행: blender.exe -b --factory-startup --python Tools/BlenderEdit/clean_blades.py -- <in 폴더> <out 폴더> <이름> ...
-  BladeA·BladeB = 균일 과분할 정리(simplify). BladeCleaver = 앞면에 솟은 덩어리를 지우고 원래 평면·모서리로 메움.
+  BladeA = 균일 과분할 정리(simplify). BladeCleaver = 앞면에 솟은 덩어리를 지우고 원래 평면·모서리로 메움.
   BladeEstoc = 슴베(직육면체)에 솟은 혹을 상자 면으로 눌러 정리.
 출력: <이름>.glb, Cleaver는 새로 메운 면을 <이름>_patch.json으로 남김(텍스처 정리용).
 """
@@ -54,7 +54,7 @@ def simplify(g, tol_mm=.2, tol_px=1.0, tol_deg=8):
         for w in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (.5, .5, 0), (0, .5, .5), (.5, 0, .5), (1/3, 1/3, 1/3)):
             w = np.array(w); t_ = list(t); smp[i].append((w @ P[t_], w @ U[t_], unit(w @ N[t_])))
     fn = lambda t: np.cross(P[t[1]] - P[t[0]], P[t[2]] - P[t[0]])
-    ua = lambda t: np.cross(U[t[1]] - U[t[0]], U[t[2]] - U[t[0]])
+    ua = lambda t: (U[t[1], 0] - U[t[0], 0]) * (U[t[2], 1] - U[t[0], 1]) - (U[t[1], 1] - U[t[0], 1]) * (U[t[2], 0] - U[t[0], 0])
     cos = math.cos(math.radians(tol_deg))
     def attempt(v, u):
         ring = F[v]; gone = [i for i in ring if u in T[i]]
@@ -154,14 +154,16 @@ def cleaver(g):
     def inside(x, y):
         x1, y1, x2, y2 = seg.T; m = (y1 > y) != (y2 > y); return (np.sum(m & (x < (x2 - x1) * (y - y1) / np.where(m, y2 - y1, 1) + x1)) % 2) == 1
     pts = [v.co.xy.copy() for v in vs]; cons = [(ix[e.verts[0]], ix[e.verts[1]]) for e in edge]; z = [v.co.z for v in vs]
-    for r in ridges:   # 평면과 빗면이 만나는 모서리를 살린다
-        on = sorted((v for v in vs if abs(v.co.x - r) < .0015), key=lambda v: v.co.y)
-        for p, q in zip(on, on[1:]):
-            L = q.co.y - p.co.y
-            if L < 1e-3 or not all(inside(r, p.co.y + L * t) for t in (.1, .3, .5, .7, .9)): continue
-            n = max(1, round(L / .03)); prev = ix[p]
-            for i in range(1, n): pts.append(Vector((r, p.co.y + L * i / n))); z.append(FLAT); cons.append((prev, len(pts) - 1)); prev = len(pts) - 1
-            cons.append((prev, ix[q]))
+    A2, B2 = seg[:, :2], seg[:, 2:]; D2 = B2 - A2
+    def gap(p):   # 구멍 가장자리까지 거리
+        t = np.clip(((p - A2) * D2).sum(1) / (D2 * D2).sum(1), 0, 1); return np.linalg.norm(A2 + D2 * t[:, None] - p, axis=1).min()
+    for r in ridges:   # 평면과 빗면이 만나는 모서리를 살린다: 구멍 안 모서리 위에 점을 넣고 이어 둠
+        prev = None
+        for y in np.arange(-.37, .3, .004):
+            if not inside(r, y) or gap(np.array((r, y))) < .0012: prev = None; continue
+            pts.append(Vector((r, y))); z.append(FLAT)
+            if prev is not None: cons.append((prev, len(pts) - 1))
+            prev = len(pts) - 1
     V, E, F, ov, *_ = delaunay_2d_cdt(pts, cons, [], 0, 1e-7)
     assert len(V) == len(pts), (len(V), len(pts))   # 구멍 가장자리에 새 점이 생기면 이웃 면과 벌어진다
     allv = vs + [bm.verts.new((p.x, p.y, h)) for p, h in zip(pts[len(vs):], z[len(vs):])]; patch = []
@@ -203,7 +205,7 @@ def estoc(g):
 for name in a[2:]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     g = Glb(f"{src}/{name}.glb"); before = len(g.tri); info = None
-    if name in ("BladeA", "BladeB"): simplify(g)
+    if name == "BladeA": simplify(g)
     elif name == "BladeCleaver": info = cleaver(g)
     elif name == "BladeEstoc": estoc(g)
     g.save(f"{dst}/{name}.glb"); print("CLEAN", name, before, "->", len(g.tri), "verts", len(g.pos))

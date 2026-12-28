@@ -45,3 +45,4 @@
 - `cut_box.py <in> <out> --min x,y,z --max x,y,z --sample x,y,z`: 상자 모양 홈을 파고 원본 법선을 옮김(단면 색 = sample 둘레 밝은 면). 뒤에 glb_fix_names.py 실행.
 - `add_plate.py <in> <out> --sample x,y,z --plate x0,y0,z0,x1,y1,z1 [--plate ...]`: 관통된 장식 자리를 닫힌 판으로 막음(블렌더 없이 GLB만 고쳐 이름·fileID 유지, 2026-12-23 GuardA·B). 사용법은 파일 머리말.
 - `cut_opening.py`: 벽 GLB에 아치 개구부를 관통(원본 법선 유지). `fix_part.py`: 기울거나 돌아간 부품 세우기·정면 맞추기·뒤쪽 잘라내기. 사용법은 각 파일 머리말.
+- `clean_blades.py <in 폴더> <out 폴더> <이름> ...`(블렌더): 기존 칼날의 흠만 정리(BladeA 과분할, BladeCleaver 앞면 덩어리, BladeEstoc 슴베 혹). 이름·재질·피벗 유지, Cleaver는 뒤에 `clean_patch_texture.py`. 블렌더 Decimate는 UV를 보지 않아 텍스처 직선이 물결치므로 `simplify()`를 쓴다. 검사 = `Tools/ModelInspect/mesh_defects.py`(결함)·`mesh_diff.py`(전후 편차·런타임 측정값)·`wire_views.py`(와이어 렌더), 2026-12-28.

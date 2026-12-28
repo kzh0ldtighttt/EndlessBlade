@@ -18,8 +18,10 @@ public class ShopTests
         Assert.IsTrue(item.Buy(purse));
         Assert.IsTrue(item.Buy(purse));
         Assert.AreEqual((2, 2), (stock, purse.Money));
+        Assert.IsFalse(item.HasRoom);
         Assert.IsFalse(item.Buy(purse), "가득");
         stock = 0;
+        Assert.IsTrue(item.HasRoom, "골드가 부족해도 버튼은 눌림");
         Assert.IsFalse(item.Buy(purse), "골드 부족");
         Assert.AreEqual((0, 2), (stock, purse.Money));
     }

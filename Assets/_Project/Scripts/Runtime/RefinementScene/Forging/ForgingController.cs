@@ -131,7 +131,7 @@ public class ForgingController : MonoBehaviour
     /// <summary>other 광석의 작업이 끝남(진열대 완성 칼날).</summary>
     public bool IsDoneOre(OreView other) => _sessions[ores.IndexOf(other)].IsDone;
 
-    /// <summary>other 광석으로 바꿔 다룬다(지금 광석과 other가 모두 작업대·보관대에 놓였을 때만). 같은 광석이면 true.</summary>
+    /// <summary>other 광석으로 바꿔 다룬다(지금 광석과 other가 모두 진열대나 바닥에 놓였을 때만). 같은 광석이면 true.</summary>
     public bool Select(OreView other)
     {
         if (other == ore) return true;

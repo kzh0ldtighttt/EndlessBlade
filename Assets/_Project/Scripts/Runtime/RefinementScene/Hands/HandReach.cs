@@ -71,6 +71,7 @@ public class HandReach : MonoBehaviour
     HammerRig _hammer;
     TongsJaw _jaw;
     Quaternion _toolGrip;   // 손잡이 점 기준 손 회전(든 뒤)
+    bool _straight;   // 위로 볼록한 호 없이 곧게 뻗고 돌아옴(덩어리·장작)
     bool _holdingOre, _approach;   // _approach: 광석에 다가가는 중(손은 들고 다닐 각도, 닿으면 그 각도로 고정)
     Vector3 _axis;
     float _radius;
@@ -95,7 +96,7 @@ public class HandReach : MonoBehaviour
         Pace(1f);
         _pinch = point;
         _anchor = null; _jaw = null; _hammer = null;
-        _holdingOre = _approach = false;
+        _holdingOre = _approach = _straight = false;
         _pinchRotation = Quaternion.LookRotation(fingerDir, backDir) * Quaternion.Inverse(Quaternion.LookRotation(fingers.FingerLocal, fingers.BackLocal));
         fingers.Ready();
         yield return Blend(Mode.Held);
@@ -133,11 +134,12 @@ public class HandReach : MonoBehaviour
     /// <summary>빈손으로 손잡이까지 뻗은 뒤 손가락을 오므려 쥔다. 이후 도구를 따라간다.</summary>
     public IEnumerator Grab() => Grab(anchor, handleAxis, handleRadius, pickPace);
 
-    /// <summary>손으로 재료의 grip 점(축 = 로컬 z, 반지름 radius)을 쥔다. held = 들고 다닐 쥔 점의 자세(몸 기준), 덩어리는 null(손이 OreRotation 그대로 감싸 쥠). pick = 재료를 집음(집기 배율 적용), 크랭크는 false.</summary>
-    public IEnumerator Grab(Transform grip, float radius, Pose? held, bool pick = true)
+    /// <summary>손으로 재료의 grip 점(축 = 로컬 z, 반지름 radius)을 쥔다. held = 들고 다닐 쥔 점의 자세(몸 기준), 덩어리는 null(손이 OreRotation 그대로 감싸 쥠). pick = 재료를 집음(집기 배율 적용), 크랭크는 false. straight = 덩어리처럼 곧게 뻗음.</summary>
+    public IEnumerator Grab(Transform grip, float radius, Pose? held, bool pick = true, bool straight = false)
     {
         _anchor = grip;
         _holdingOre = _approach = held == null;
+        _straight = straight || held == null;
         if (held is Pose p) _toolGrip = Quaternion.Inverse(p.rotation) * GripRotation(p.rotation * Vector3.forward, Vector3.ProjectOnPlane(elbow - p.position, p.rotation * Vector3.forward));
         return Grab(grip, Vector3.forward, radius, pick ? pickPace : 1f);
     }
@@ -152,7 +154,7 @@ public class HandReach : MonoBehaviour
     {
         Pace(pace);
         _anchor = grip;
-        if (grip == anchor) _holdingOre = _approach = false;
+        if (grip == anchor) _holdingOre = _approach = _straight = false;
         // 집게는 두 손잡이가 늘어선 방향(모델 로컬 x)을 손목 쪽으로 고정한다. 손잡이 점이 모델과 함께 돌아 쥔 뒤에는 손이 손잡이 위에서 돌지 않는다.
         _jaw = grip.GetComponentInParent<TongsJaw>();
         if (_jaw) _toolGrip = GripRotation(axis.normalized, Vector3.right);
@@ -234,7 +236,7 @@ public class HandReach : MonoBehaviour
         while (fingers.Moving) yield return null;
         fingers.Relax();
         yield return Blend(Mode.Idle);
-        _holdingOre = false;
+        _holdingOre = _straight = false;
         _pinch = null;
     }
 
@@ -258,7 +260,7 @@ public class HandReach : MonoBehaviour
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / (reachSeconds * _pace));
             float s = _blend * _blend * (3f - 2f * _blend);
             var position = Vector3.Lerp(_from.position, to.position, s);
-            if (!_holdingOre) position += Vector3.up * (reachArc * 4f * s * (1f - s));
+            if (!_straight) position += Vector3.up * (reachArc * 4f * s * (1f - s));
             to = new Pose(position, Quaternion.Slerp(_from.rotation, to.rotation, s));
         }
         else if (_mode == Mode.Idle) to = Sway(to);

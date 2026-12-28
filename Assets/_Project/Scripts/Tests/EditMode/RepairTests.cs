@@ -151,27 +151,27 @@ public class RepairTests
             {
                 Assert.IsTrue(set.Current == ores[i] || set.Select(ores[i]));
                 set.Lift();
-                Assert.IsTrue(set.FreeSlot(bench, out var pose));
+                Assert.IsTrue(set.FreeSlot(out var pose));
                 Assert.IsTrue(used.Add(pose.position), "겹치지 않는 자리");
                 Assert.AreEqual(slots[i == 3 ? 2 : i].position, pose.position, "손님 검은 끝자리, 제작 검은 앞자리부터");
                 set.Place(bench, pose);
             }
             Assert.IsTrue(set.Select(ores[2]));
-            Assert.IsFalse(set.FreeSlot(bench, out _), "가득 참");
+            Assert.IsFalse(set.FreeSlot(out _), "가득 참");
             Assert.IsTrue(set.Select(ores[3]), "다른 검을 다룬 뒤에도 손님 검을 다시 고름");
             Assert.IsTrue(set.OnLoan);
             set.Lift();
-            Assert.IsTrue(set.FreeSlot(bench, out var freed), "집으면 비워짐");
+            Assert.IsTrue(set.FreeSlot(out var freed), "집으면 비워짐");
             set.Place(bench, freed);
-            Assert.IsFalse(set.FreeSlot(bench, out _));
+            Assert.IsFalse(set.FreeSlot(out _));
             set.Sell();
-            Assert.IsTrue(set.FreeSlot(bench, out _), "돌려주면 비워짐");
+            Assert.IsTrue(set.FreeSlot(out _), "돌려주면 비워짐");
             for (int i = 0; i < 4; i++) Assert.IsFalse(set.CanRestock(i), "손님 검은 구매할 빈 광석 자리가 아님");
 
             Assert.IsTrue(set.Select(ores[0]));
             set.Lift();
             Assert.IsFalse(set.CanSelect(ores[1]), "든 채로는 다른 광석을 못 고름");
-            set.SetDown(null, new Rect(-0.1f, -0.1f, 0.2f, 0.2f));
+            set.SetDown(new Rect(-0.1f, -0.1f, 0.2f, 0.2f));
             Assert.IsTrue(set.OnFloor(ores[0]));
             Assert.IsTrue(set.FloorBlocked(new Footprint(Vector2.zero, Vector2.one, 0f)), "바닥 재료 위에 설비를 못 놓음");
             Assert.IsTrue(set.Select(ores[1]), "바닥에 놓으면 다른 광석을 고름");

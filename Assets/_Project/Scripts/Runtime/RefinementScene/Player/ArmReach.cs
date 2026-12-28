@@ -33,7 +33,7 @@ public class ArmReach : MonoBehaviour
     /// <summary>든 재료를 바닥 rest에 놓을 때 닿는지(맨손으로 다시 집을 수 있게 집게 길이는 빼고).</summary>
     public bool ToFloor(Pose rest) => Within(Bent(At(ores.Current, rest)), 0f);
     Vector3 Bent(Vector3 point) => point + Vector3.up * bend;
-    /// <summary>든 재료를 rest 자리(보관대·진열대 칼날 자리)에 놓을 때 닿는지.</summary>
+    /// <summary>든 재료를 rest 자리(진열대 칼날 자리)에 놓을 때 닿는지.</summary>
     public bool ToRest(Pose rest) => Within(At(ores.Current, rest), Extra(ores.Current));
     /// <summary>모루는 넓은 옆면 쪽에 서 있을 때만.</summary>
     public bool ToAnvil => ToAnvilFrom(viewer.position);

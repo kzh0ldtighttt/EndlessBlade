@@ -129,7 +129,7 @@ public class ForgingMotions : MonoBehaviour
         yield return tongs.Carry(pick: false);
     }
 
-    /// <summary>집게로 문 재료를 rest(보관대·진열대 칼날 자리 등)에 내려놓고 집게를 뗀다.</summary>
+    /// <summary>집게로 문 재료를 rest(진열대 칼날 자리·받침 등)에 내려놓고 집게를 뗀다.</summary>
     public IEnumerator PlaceOn(Pose rest) => PlaceAndRelease(Rested(rest));
 
     /// <summary>집게로 문 칼날을 숫돌 위 대기 자세로 옮긴다(집게는 놓지 않고 문 각도 그대로 따라감, 이후 연마대가 칼날을 움직임).</summary>

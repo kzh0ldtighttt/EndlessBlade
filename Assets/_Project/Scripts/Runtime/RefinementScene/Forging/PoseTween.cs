@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>Transform을 목표 포즈로 부드럽게 옮기는 코루틴(위로 볼록한 호). carried가 있으면 grip 위치를 따라오며 carriedTo 자세로 함께 돈다.</summary>
+/// <summary>Transform을 목표 포즈로 부드럽게 옮기거나(위로 볼록한 호) 떨어뜨리는(Fall) 코루틴. carried가 있으면 grip 위치를 따라오며 carriedTo 자세로 함께 돈다.</summary>
 public static class PoseTween
 {
     public static IEnumerator Move(Transform t, Vector3 toPos, Quaternion toRot, float seconds, float arc,
@@ -19,6 +19,22 @@ public static class PoseTween
             if (carried) carried.SetPositionAndRotation(grip.position, Quaternion.Slerp(carriedFrom, carriedTo, s));
             if (k >= 1f) yield break;
             yield return null;
+        }
+    }
+
+    /// <summary>놓은 물건이 toPos로 떨어짐: 높이만큼의 자유 낙하 시간 동안, 옆으로는 먼저 옮기고 아래로는 점점 빨라진다.</summary>
+    public static IEnumerator Fall(Transform t, Vector3 toPos, Quaternion toRot)
+    {
+        var fromPos = t.position;
+        var fromRot = t.rotation;
+        float seconds = Mathf.Sqrt(2f * Mathf.Max(0.02f, fromPos.y - toPos.y) / 9.81f);
+        for (float k = 0f; k < 1f;)
+        {
+            k = Mathf.Min(1f, k + Time.deltaTime / seconds);
+            var p = Vector3.Lerp(fromPos, toPos, 1f - (1f - k) * (1f - k));
+            p.y = Mathf.Lerp(fromPos.y, toPos.y, k * k);
+            t.SetPositionAndRotation(p, Quaternion.Slerp(fromRot, toRot, k));
+            if (k < 1f) yield return null;
         }
     }
 }

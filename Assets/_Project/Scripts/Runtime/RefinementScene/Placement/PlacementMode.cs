@@ -19,8 +19,9 @@ public class PlacementMode : MonoBehaviour
     [SerializeField] AudioSource sfx;
     [SerializeField] AudioClip thud;
     [SerializeField, Range(0f, 1f)] float thudVolume = 0.9f;
-    [Tooltip("휠로 돌릴 때 같은 소리의 크기")]
-    [SerializeField, Range(0f, 1f)] float turnVolume = 0.5f;
+    [Tooltip("휠로 돌릴 때(숫돌 폭 조절과 같은 눈금 소리)")]
+    [SerializeField] AudioClip tick;
+    [SerializeField, Range(0f, 1f)] float tickVolume = 0.5f;
 
     const float RecheckSeconds = 0.2f;   // 가만히 있어도 조수가 걸어 들어올 수 있음
     PlacementGhost _ghost;
@@ -64,19 +65,19 @@ public class PlacementMode : MonoBehaviour
         }
         if (!confirm)
         {
-            if (turned) Thud(turnVolume);
+            if (turned) Play(tick, tickVolume);
             return true;
         }
         if (!layout.Place(_prop, _pose)) return false;
-        Thud(thudVolume);
+        Play(thud, thudVolume);
         End();
         return true;
     }
 
-    void Thud(float volume)
+    void Play(AudioClip clip, float volume)
     {
         sfx.transform.position = _pose.position;
-        sfx.PlayOneShot(thud, volume);
+        sfx.PlayOneShot(clip, volume);
     }
 
     void End()

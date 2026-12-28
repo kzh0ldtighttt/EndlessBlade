@@ -11,7 +11,7 @@ public class ShopCounter : MonoBehaviour
     [Tooltip("소지금")]
     [SerializeField] TradeCounter trade;
     [SerializeField] InteractionHud hud;
-    [Tooltip("화면 클릭음")]
+    [Tooltip("클릭·결제·골드 부족·여닫는 소리")]
     [SerializeField] UiSound sound;
     [SerializeField] AssemblyBench bench;
     [SerializeField] OreSet ores;
@@ -47,7 +47,7 @@ public class ShopCounter : MonoBehaviour
             if (!part || !TryKind(part.slot, out var kind)) continue;
             Add(new ShopItem(kind, item.price, item.max, () => bench.Shelf.Count(part), () => bench.Shelf.Add(part)), part.prefab, part, kind == ShopKind.Handle ? Upright : Front);
         }
-        view.Bought += item => item.Buy(trade.Purse);
+        view.Bought += item => { if (item.Buy(trade.Purse)) sound.Pay(); else sound.Cannot(); };
         view.Clicked += sound.Click;
     }
 
@@ -75,8 +75,14 @@ public class ShopCounter : MonoBehaviour
     public void Aim(bool use)
     {
         hud.ShowPrompt("prompt.use", window.NameKey);
-        if (use) view.Show(_entries, trade.Purse);
+        if (!use) return;
+        view.Show(_entries, trade.Purse);
+        sound.Board();
     }
 
-    public void Close() => view.Close();
+    public void Close()
+    {
+        view.Close();
+        sound.Board();
+    }
 }

@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>빈 오른손으로 장작 더미에서 한 개를 들고 다니다 화로에 넣거나 더미에 되돌린다. 더미의 수는 Woodpile이 세고, 손에 드는 장작은 이 오브젝트 하나를 켜고 꺼서 쓴다.</summary>
+/// <summary>빈 오른손으로 장작 더미에서 한 개를 들고 다니다 화로에 넣거나 더미에 되돌린다. 손목의 자리·각도와 들어 올리는 길은 맨손 광석(HandCarry)과 같고, 손가락만 장작 굵기에 맞춰 감싼다. 더미의 수는 Woodpile이 세고, 손에 드는 장작은 이 오브젝트 하나를 켜고 꺼서 쓴다.</summary>
 [DefaultExecutionOrder(100)]
 public class LogCarry : MonoBehaviour
 {
@@ -22,12 +22,8 @@ public class LogCarry : MonoBehaviour
     [SerializeField] Transform bed;
     [Tooltip("손가락으로 감싸는 반지름(m)")]
     [SerializeField, Min(0.005f)] float gripRadius = 0.04f;
-    [Tooltip("들고 다닐 때 손목의 카메라 기준 위치(m)")]
+    [Tooltip("들고 다닐 때 손목의 카메라 기준 위치(m). HandCarry와 같은 값")]
     [SerializeField] Vector3 wristPosition = new Vector3(0.212f, -0.169f, 0.422f);
-    [Tooltip("손 각도를 정하는 쥔 점(몸 기준, m)")]
-    [SerializeField] Vector3 holdPosition = new Vector3(0.28f, -0.35f, 0.5f);
-    [Tooltip("들고 다닐 때 쥐는 점의 몸 기준 회전(도, +z = 장작 앞쪽 끝)")]
-    [SerializeField] Vector3 holdEuler = new Vector3(-30f, -35f, 0f);
     [SerializeField, Min(0.05f)] float moveSeconds = 0.5f;
     [SerializeField, Min(0.05f)] float dropSeconds = 0.25f;
 
@@ -56,11 +52,12 @@ public class LogCarry : MonoBehaviour
         Holding = true;
         grip.SetParent(log, false);
         grip.SetLocalPositionAndRotation(_gripInLog.position, _gripInLog.rotation);
+        var grab = hand.Grab(grip, gripRadius, new Pose(wristPosition, Quaternion.identity), straight: true);   // 부르는 순간 쥐는 각도(InHand)가 정해져 아래 Natural이 씀
         var at = Natural(pile);
         log.SetPositionAndRotation(at.position, at.rotation);
         log.gameObject.SetActive(true);
-        yield return hand.Grab(grip, gripRadius, new Pose(holdPosition, Quaternion.Euler(holdEuler)));
-        _from = new Pose(log.position, log.rotation);
+        yield return grab;
+        _from = new Pose(grip.position, log.rotation);
         _blend = 0f;
         _lifted = true;
         while (_blend < 1f) yield return null;
@@ -104,8 +101,8 @@ public class LogCarry : MonoBehaviour
         return new Pose(spot.position, Quaternion.FromToRotation(from, axis) * held * Quaternion.Inverse(_gripInLog.rotation));
     }
 
-    /// <summary>들고 다닐 때 쥐는 점의 회전(월드, 고개를 숙여도 몸 기준).</summary>
-    Quaternion HeldRotation => Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) * Quaternion.Euler(holdEuler);
+    /// <summary>손이 광석을 든 각도(OreRotation) 그대로일 때 쥐는 점의 회전(월드).</summary>
+    Quaternion HeldRotation => hand.OreRotation * Quaternion.Inverse(hand.InHand);
 
     void End()
     {
@@ -116,17 +113,16 @@ public class LogCarry : MonoBehaviour
     void LateUpdate()
     {
         if (!_lifted) return;
-        var held = HeldRotation;
-        var rotation = held * Quaternion.Inverse(_gripInLog.rotation);
-        var point = viewer.TransformPoint(wristPosition) + hand.WristToGrip(held * hand.InHand);
-        var position = point - rotation * (Quaternion.Inverse(log.rotation) * (grip.position - log.position));
+        var rotation = HeldRotation * Quaternion.Inverse(_gripInLog.rotation);
+        var point = viewer.TransformPoint(wristPosition) + hand.WristToGrip(hand.OreRotation);
+        var toGrip = Quaternion.Inverse(log.rotation) * (grip.position - log.position);
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);
             float s = _blend * _blend * (3f - 2f * _blend);
-            position = Vector3.Lerp(_from.position, position, s);
+            point = Vector3.Lerp(_from.position, point, s);   // 광석처럼 손이 닿은 점을 직선으로
             rotation = Quaternion.Slerp(_from.rotation, rotation, s);
         }
-        log.SetPositionAndRotation(position, rotation);
+        log.SetPositionAndRotation(point - rotation * toGrip, rotation);
     }
 }

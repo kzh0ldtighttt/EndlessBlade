@@ -152,6 +152,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::UiSound
   click: {fileID: 8300000, guid: f191aa590f0154c429d5f1f68ca19cf7, type: 3}
   clickVolume: 0.8
+  pay: {fileID: 8300000, guid: 14c872c24252dd144820b7b1df3df99b, type: 3}
+  payVolume: 0.8
   board: {fileID: 8300000, guid: d00869f4d6d5a8d4698105e1457dd29e, type: 3}
   boardVolume: 0.8
   cannot: {fileID: 8300000, guid: 4d88f6f79a013eb42819caa494d85a56, type: 3}
@@ -11353,7 +11355,8 @@ MonoBehaviour:
   sfx: {fileID: 839520076}
   thud: {fileID: 8300000, guid: d14d0bd7246667541be7a4924021e85a, type: 3}
   thudVolume: 0.9
-  turnVolume: 0.5
+  tick: {fileID: 8300000, guid: f191aa590f0154c429d5f1f68ca19cf7, type: 3}
+  tickVolume: 0.5
 --- !u!114 &807815420
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18860,10 +18863,6 @@ MonoBehaviour:
   storage: {fileID: 716353058}
   loan: {fileID: 165450493}
   loanDesk: {fileID: 1354597855}
-  storeSlots:
-  - {fileID: 374838715}
-  - {fileID: 1106962687}
-  - {fileID: 1541357843}
   displaySlots:
   - {fileID: 1008278597}
   - {fileID: 924947870}
@@ -18976,22 +18975,7 @@ MonoBehaviour:
   work: {fileID: 938783883}
   motions: {fileID: 938783884}
   player: {fileID: 12358284}
-  tops:
-  - station: {fileID: 1364191512}
-    spot: {fileID: 1008278597}
-    cradle: 0
-  - station: {fileID: 716353058}
-    spot: {fileID: 374838715}
-    cradle: 0
-  - station: {fileID: 416173882}
-    spot: {fileID: 1440329187}
-    cradle: 1
-  - station: {fileID: 1350603371}
-    spot: {fileID: 878644446}
-    cradle: 1
-  aimDistance: 2
-  floorRange: {x: 0.4, y: 0.7}
-  homeRadius: 0.13
+  floorRange: {x: 0.3, y: 0.7}
 --- !u!1 &939829195
 GameObject:
   m_ObjectHideFlags: 0
@@ -40781,8 +40765,6 @@ MonoBehaviour:
   bed: {fileID: 1967318191}
   gripRadius: 0.04
   wristPosition: {x: 0.212, y: -0.169, z: 0.422}
-  holdPosition: {x: 0.28, y: -0.35, z: 0.5}
-  holdEuler: {x: -30, y: -35, z: 0}
   moveSeconds: 0.3333
   dropSeconds: 0.25
 --- !u!1 &1686889504

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>상점 화면: 분류 탭을 고르면 그 상품들이 그림·가격·보유 수로 보이고, 하나를 골라 구매 버튼을 누르면 Bought를 부른다. 살 수 없는 상품이면 버튼이 꺼진다(설명 없음). 배치·그림은 프리팹이 정한다.</summary>
+/// <summary>상점 화면: 분류 탭을 고르면 그 상품들이 그림·가격·보유 수로 보이고, 하나를 골라 구매 버튼을 누르면 Bought를 부른다. 재고가 가득이면 버튼이 꺼지고, 골드가 부족하면 눌리지만 사지 못한다(설명 없음). 배치·그림은 프리팹이 정한다.</summary>
 public class ShopView : MonoBehaviour
 {
     /// <summary>상품과 그 그림을 찍는 방법.</summary>
@@ -61,7 +61,7 @@ public class ShopView : MonoBehaviour
     public bool IsOpen => root.activeSelf;
     /// <summary>구매 버튼을 누름(고른 상품).</summary>
     public event Action<ShopItem> Bought;
-    /// <summary>탭·상품·구매 버튼을 누름(꺼진 버튼은 안 불림).</summary>
+    /// <summary>탭·상품을 누름(구매 버튼은 Bought만).</summary>
     public event Action Clicked;
 
     void Awake()
@@ -71,7 +71,6 @@ public class ShopView : MonoBehaviour
         for (int i = 0; i < cards.Length; i++) { int n = i; cards[i].button.onClick.AddListener(() => { Clicked?.Invoke(); Pick(n); }); }
         buy.onClick.AddListener(() =>
         {
-            Clicked?.Invoke();
             Bought?.Invoke(_shown[_picked].Item);
             Write();
         });
@@ -124,7 +123,7 @@ public class ShopView : MonoBehaviour
             cards[i].price.text = item.Price.ToString();
             cards[i].count.text = item.Count + " / " + item.Max;
         }
-        buy.interactable = _picked < _shown.Count && _shown[_picked].Item.CanBuy(_purse);
+        buy.interactable = _picked < _shown.Count && _shown[_picked].Item.HasRoom;
     }
 
     int Stamp()

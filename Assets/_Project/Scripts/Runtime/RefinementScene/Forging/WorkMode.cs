@@ -11,14 +11,14 @@ using UnityEngine.AI;
 /// 작업 모드 안의 클릭은 모루의 타격 판정(ForgingController.Tap)으로 넘긴다.
 /// 기름통은 담금질할 차례의 칼날을 집게로 물었을 때만 쓰고, E 한 번에 담금질까지 마치고 나온다.
 /// 종료(E)하면 모루에 놓인 재료는 단조가 끝났든 아니든 집게로(집게가 없으면 맨손으로) 들고 나온다. 형태와 진행 상태는 그대로다.
-/// 자유 이동 중에는 든 재료를 보관 자리 없이 조준한 상판이나 바닥에 내려놓을 수 있다(SetDown, 자리는 SetDownSpot).
+/// 자유 이동 중에는 무엇을 조준하든 든 재료를 바로 앞 바닥에 떨어뜨릴 수 있다(Drop, 자리는 SetDownSpot).
 /// 단조 한 단계를 마치거나 연마율이 100%가 되면(ForgingController.StageDone) 집게로 칼날을 들고 스스로 종료한다. 조립대는 E로 나올 때 칼날(집게)·검(오른손)을 들고 나오며,
 /// 손잡이가 달린 검이면 세워 둔 도구는 조립대에 남아 따로 집는다. 자동 종료와 E는 같은 Leave를 쓰므로 회수는 한 번이다.
 /// 장작은 빈 오른손으로 더미에서 한 개를 들어 화로에 넣고(가득이면 안내도 없음), 든 동안은 다른 작업대에 들어가지 않는다.
 /// 염색대는 가드·손잡이를 갖춘 검을 오른손에 들었을 때만 쓰고, 검을 받침에 두고 색을 고른 뒤(DyeStation) 다시 들고 나온다.
-/// 광석은 여러 개(OreSet)이고, 작업 중인 재료는 보관대 칼날 자리에, 손대지 않은 광석은 작업대 원래 자리에, 완성 칼날과 수리 중인 손님 검(임시)은 진열대 칼날 자리(최대 3개)에 놓는다.
+/// 광석은 여러 개(OreSet)이고, 손대지 않은 광석은 작업대 원래 자리에, 완성 칼날과 수리 중인 손님 검(임시)은 진열대 칼날 자리(최대 3개)에 놓는다.
 /// 손님이 맡긴 완제품은 맨손으로도 집게로도 손잡이를 쥐고(제작 검은 손잡이가 달리면 맨손만), 맨손으로 든 채 집게를 집으면 집게로 넘긴다.
-/// 지금 재료를 작업대·보관대에 내려놓았을 때만 다른 광석·칼날을 집어 이어 간다(재료마다 진행 상태 따로).</summary>
+/// 지금 재료를 진열대나 바닥에 내려놓았을 때만 다른 광석·칼날을 집어 이어 간다(재료마다 진행 상태 따로).</summary>
 public class WorkMode : MonoBehaviour
 {
     [SerializeField] ForgingController forging;
@@ -34,7 +34,7 @@ public class WorkMode : MonoBehaviour
     [Tooltip("집게·망치의 원래 자리(도구 진열대)")]
     [SerializeField] WorkStation toolRack;
     [SerializeField] ArmReach reach;
-    [Tooltip("보관 자리 없이 내려놓을 곳 찾기")]
+    [Tooltip("바닥에 떨어뜨릴 자리 찾기")]
     [SerializeField] SetDownSpot setDown;
     [SerializeField] WorkStation anvil;
     [Tooltip("담금질 기름통(E 한 번에 담금질까지 하고 스스로 종료)")]
@@ -87,7 +87,7 @@ public class WorkMode : MonoBehaviour
     public OreView CurrentOre => ore;
     /// <summary>재료가 놓인 작업대(들고 있으면 의미 없음).</summary>
     public WorkStation OreAt => ores.At;
-    /// <summary>작업 중인 칼날을 두는 보관대.</summary>
+    /// <summary>재료 보관대(재료를 놓지 않음).</summary>
     public WorkStation Storage => ores.Storage;
     /// <summary>터치 콜라이더의 광석(없으면 null).</summary>
     public OreView FindOre(Collider touch) => ores.Find(touch);
@@ -129,16 +129,15 @@ public class WorkMode : MonoBehaviour
         return Reaches(action, station, target) ? action : AimAction.None;
     }
 
-    /// <summary>든 재료를 station(작업대·보관대)에 놓을 자리. 보관대 = 완료 전 재료, 작업대 = 손대지 않은 덩어리(원래 자리)나 완성 칼날·손님 검(진열 자리). 없으면 false.</summary>
+    /// <summary>든 재료를 진열대에 놓을 자리: 손대지 않은 덩어리(원래 자리)나 완성 칼날·손님 검(진열 자리). 없으면 false.</summary>
     bool PutPose(WorkStation station, out Pose pose, out bool slot)
     {
         pose = default;
         slot = true;
-        if (station == Storage) return !forging.IsDone && ores.FreeSlot(Storage, out pose);
         if (station != bench) return false;
-        if (ores.OnLoan) return ores.FreeSlot(bench, out pose);   // 손님 검은 수리 중 언제든 임시로(완료 아님: ForgingSession.CanComplete)
+        if (ores.OnLoan) return ores.FreeSlot(out pose);   // 손님 검은 수리 중 언제든 임시로(완료 아님: ForgingSession.CanComplete)
         if (forging.Pristine && !ore.IsLong) { pose = ore.Home; slot = false; return true; }
-        return (forging.CanComplete || forging.IsDone) && ores.FreeSlot(bench, out pose);
+        return (forging.CanComplete || forging.IsDone) && ores.FreeSlot(out pose);
     }
 
     /// <summary>모루에 올릴(또는 둔) 손님 검의 손잡이가 지금 선 쪽에서는 뿔을 향함(가드·손잡이가 모루를 뚫음).</summary>
@@ -154,7 +153,6 @@ public class WorkMode : MonoBehaviour
     bool Usable(WorkStation station)
     {
         if (logs.Holding && !IsLectern(station)) return false;
-        if (ores.OtherOn(station) && (IsAssembly(station) || IsDye(station))) return false;   // 받침에 다른 재료를 내려놓아 둠
         if (station == anvil) return AnvilReady && !HiltOverHorn;
         if (station == barrel) return motions.Tongs.Holding && forging.CanQuench;   // 담금질할 차례의 칼날을 물었을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
@@ -243,7 +241,7 @@ public class WorkMode : MonoBehaviour
         return true;
     }
 
-    /// <summary>조준 결과대로 재료나 도구를 집거나 작업대·보관대에 내려놓는다(station = 조준한 작업대, target = 조준한 광석).</summary>
+    /// <summary>조준 결과대로 재료나 도구를 집거나 진열대에 내려놓는다(station = 조준한 작업대, target = 조준한 광석).</summary>
     public bool Handle(AimAction action, WorkStation station = null, OreView target = null)
     {
         if (Busy || Working || !Reaches(action, station, target)) return false;
@@ -364,7 +362,7 @@ public class WorkMode : MonoBehaviour
         Working = false;
     }
 
-    /// <summary>든 재료를 먼저(작업대 = 원래 자리·진열 자리, 보관대 = 칼날 자리), 재료가 없으면 들고 있는 도구를 모두 각자 원래 자리에 둔다.</summary>
+    /// <summary>든 재료를 먼저(원래 자리·진열 자리), 재료가 없으면 들고 있는 도구를 모두 각자 원래 자리에 둔다.</summary>
     IEnumerator PutRun(WorkStation station)
     {
         if (!HeldItem) { yield return motions.PutToolsDown(); yield break; }
@@ -374,18 +372,20 @@ public class WorkMode : MonoBehaviour
         ores.Place(station, slot ? rest : (Pose?)null);
     }
 
-    /// <summary>든 재료를 ray로 조준한 상판이나 가까운 바닥에 내려놓는다(보관 자리·완료 판정 없음). 들고 있지 않거나 놓을 곳이 없으면 false.</summary>
-    public bool SetDown(Ray ray)
+    /// <summary>손이나 집게를 풀어 든 재료를 바로 앞 바닥에 떨어뜨린다(완료 판정 없음). 들고 있지 않거나 떨어뜨릴 자리가 없으면 false.</summary>
+    public bool Drop()
     {
-        if (Busy || Working || !HeldItem || !setDown.Find(ray, out var station, out var pose, out var size)) return false;
-        StartCoroutine(Run(SetDownRun(station, pose, size)));
+        if (Busy || Working || !HeldItem || !setDown.Find(out var pose, out var size)) return false;
+        StartCoroutine(Run(DropRun(pose, size)));
         return true;
     }
 
-    IEnumerator SetDownRun(WorkStation station, Pose pose, Rect size)
+    IEnumerator DropRun(Pose pose, Rect size)
     {
-        yield return hand.Holding ? hand.Put(motions.Rested(pose)) : motions.PlaceOn(pose);
-        ores.SetDown(station, size);
+        var open = StartCoroutine(hand.Holding ? hand.Drop() : motions.LetGo());
+        yield return PoseTween.Fall(ore.transform, pose.position, pose.rotation);
+        ores.SetDown(size);
+        yield return open;
     }
 
     /// <summary>든 칼날·검을 rest(창구 받침)에 내려놓고 done을 부른다(판매). 놓는 동안 Busy. 들고 있지 않거나 움직이는 중이면 false.</summary>

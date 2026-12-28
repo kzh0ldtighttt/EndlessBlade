@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>진열대 옆 도안서: 조준 + E로 지금 광석의 도안(칼날)을 다음 것으로 넘긴다. 첫 타격 전(타수 0)에만 바뀌고 첫 타격 뒤에는 그 광석의 도안이 고정된다.
-/// 도안은 광석(OreView)이 갖고 있어 보관대에 두거나 다른 광석으로 바꿔도 그대로다. 기본 양피지 한 장 위에 지금 광석 도안의 완성 검 윤곽만 바꿔 겹친다.</summary>
+/// 도안은 광석(OreView)이 갖고 있어 내려놓거나 다른 광석으로 바꿔도 그대로다. 기본 양피지 한 장 위에 지금 광석 도안의 완성 검 윤곽만 바꿔 겹친다.</summary>
 public class DesignLectern : MonoBehaviour
 {
     static readonly int BaseMap = Shader.PropertyToID("_BaseMap");

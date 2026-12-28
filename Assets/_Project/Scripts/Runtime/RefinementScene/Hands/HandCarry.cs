@@ -38,7 +38,7 @@ public class HandCarry : MonoBehaviour
         if (!_grip) _grip = new GameObject("HandGrip").transform;
         _grip.SetParent(ore.transform, false);
         bool compact = !ore.IsLong;
-        _grip.localPosition = GripLocal(ore);
+        _grip.SetLocalPositionAndRotation(GripLocal(ore), Quaternion.identity);
         // 덩어리는 폭과 두께를 가로질러 비스듬히 감싼다.
         float radius = compact ? (ore.Width + ore.HoldThickness) * 0.25f : ore.HoldThickness * 0.5f;
         if (ore.TryHandle(out var def, out var handle)) radius = def.gripRadius * handle.lossyScale.x;   // 손잡이 굵기대로 감쌈
@@ -68,6 +68,13 @@ public class HandCarry : MonoBehaviour
         _lifted = false;
         _ore = null;
         yield return hand.Release();
+    }
+
+    /// <summary>손을 펴서 든 재료를 놓는다. 손은 그 자리에서 빈손으로 돌아오고, 재료가 떨어지는 움직임은 부르는 쪽이 맡는다.</summary>
+    public IEnumerator Drop()
+    {
+        _grip.SetParent(viewer, true);   // 손이 떨어지는 재료를 따라가지 않게
+        return LetGo();
     }
 
     void LateUpdate()

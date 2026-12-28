@@ -2,13 +2,11 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>조준점과 상호작용 안내. 배치는 프리팹이, 문구는 번역 표(Loc)가 정하고, 바뀐 때만 글자를 갱신한다. 언어가 바뀌면 떠 있는 안내를 바로 다시 쓴다.
-/// 글자는 누를 수 있는 키와 동작만이고, 상태(진행 수치·비용·도안)는 아이콘으로 표시한다. 합의된 문구(작업대 사용, 도안 바꾸기, 광석·칼날·도구 집기, 진열대·보관대에 놓기, 조수 상호 작용, 장작 넣기, 작업 마치기, 감상 종료, 숫돌 폭 편집, 배치, 내려놓기)만 띄우고 나머지 상황은 비워 둔다.</summary>
+/// 글자는 누를 수 있는 키와 동작만이고, 상태(진행 수치·비용·도안)는 아이콘으로 표시한다. 합의된 문구(작업대 사용, 도안 바꾸기, 광석·칼날·도구 집기, 진열대에 놓기, 조수 상호 작용, 장작 넣기, 작업 마치기, 감상 종료, 숫돌 폭 편집, 배치, 내려놓기)만 띄우고 나머지 상황은 비워 둔다.</summary>
 public class InteractionHud : MonoBehaviour
 {
     [SerializeField] GameObject crosshair;
     [SerializeField] Text prompt;
-    [Tooltip("보관대(작업 중인 칼날을 놓는 곳이라 안내가 다름)")]
-    [SerializeField] WorkStation storage;
     [Tooltip("도안서(지금 광석의 도안 넘기기, 첫 타격 전에만)")]
     [SerializeField] WorkStation lectern;
     [Tooltip("우측 하단 종료 안내(작업 모드·감상)")]
@@ -76,7 +74,7 @@ public class InteractionHud : MonoBehaviour
         {
             case AimAction.Use: return lectern && _station == lectern ? "prompt.design" : "prompt.use";
             case AimAction.PickTongs: return "prompt.pickTongs";
-            case AimAction.PutDown: return storage && _station == storage ? "prompt.store" : "prompt.display";
+            case AimAction.PutDown: return "prompt.display";
             case AimAction.Interact: return "prompt.interact";
             case AimAction.AddFuel: return "prompt.fuel";
             default: return "prompt.pick";

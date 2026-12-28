@@ -25,7 +25,9 @@ public sealed class ShopItem
         _receive = receive;
     }
 
-    public bool CanBuy(Purse purse) => purse.Money >= Price && Count < Max;
+    /// <summary>재고를 더 받을 수 있음(구매 버튼이 켜지는 조건, 골드와 무관).</summary>
+    public bool HasRoom => Count < Max;
+    public bool CanBuy(Purse purse) => purse.Money >= Price && HasRoom;
 
     /// <summary>수령에 성공한 거래에만 값을 한 번 치른다. 실패하면 소지금과 재고가 그대로다.</summary>
     public bool Buy(Purse purse) => CanBuy(purse) && _receive() && purse.Spend(Price);

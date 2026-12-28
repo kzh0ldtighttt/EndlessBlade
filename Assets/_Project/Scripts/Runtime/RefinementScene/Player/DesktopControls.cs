@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 염색대·보조·상점 화면은 마우스로 고름, 설비 조준 휠 클릭 = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능), 재료를 들고 Q = 내려놓기. 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 염색대·보조·상점 화면은 마우스로 고름, 설비 조준 휠 클릭 = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능), 재료를 들고 Q = 바로 앞 바닥에 떨어뜨리기. 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -123,7 +123,7 @@ public class DesktopControls : MonoBehaviour
         }
         if (item && keyboard[PlayKeys.SetDown].wasPressedThisFrame)
         {
-            if (work.SetDown(aim.Ray)) hud.Clear(); else sound.Cannot();   // 놓을 곳이 없음
+            if (work.Drop()) hud.Clear(); else sound.Cannot();   // 앞에 떨어뜨릴 자리가 없음
             return;
         }
         var aimed = aim.Find(out var station, out var aimedOre);

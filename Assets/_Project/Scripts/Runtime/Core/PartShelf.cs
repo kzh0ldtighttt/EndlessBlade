@@ -14,7 +14,12 @@ public sealed class PartShelf
         _count = Array.ConvertAll(_items, i => Math.Min(i.start, i.max));
     }
 
-    int IndexOf(PartDefinition part) => Array.FindIndex(_items, i => i.part == part);
+    int IndexOf(PartDefinition part)
+    {
+        for (int i = 0; i < _items.Length; i++)
+            if (_items[i].part == part) return i;
+        return -1;
+    }
 
     public IReadOnlyList<SupplyTable.Item> Items => _items;
     public int Count(PartDefinition part) => _count[IndexOf(part)];

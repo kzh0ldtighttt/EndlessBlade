@@ -20,7 +20,7 @@ public static class SwordRecordMap
         return record;
     }
 
-    /// <summary>catalog에 없는 파츠·소켓은 빼고 되살린다. 칼날이 없으면 null.</summary>
+    /// <summary>카탈로그에 없거나 호환되지 않는 파츠·소켓은 빼고 되살린다. 칼날이 없으면 null.</summary>
     public static SwordLoadout ToLoadout(SwordRecord record, IReadOnlyList<PartDefinition> catalog)
     {
         var sword = new SwordLoadout { blade = Find(catalog, record.bladePartId) };
@@ -39,7 +39,7 @@ public static class SwordRecordMap
 
     static void AddToBlade(SwordLoadout sword, PartDefinition def, string dye)
     {
-        if (!def) return;
+        if (!def || !sword.blade.Takes(def)) return;
         int socket = Array.FindIndex(Sockets(sword.blade), s => s.accepts == def.slot);
         if (socket >= 0) sword.parts.Add(new SwordLoadout.Part { def = def, host = PartSlot.Blade, socket = socket, dye = Color(dye) });
     }

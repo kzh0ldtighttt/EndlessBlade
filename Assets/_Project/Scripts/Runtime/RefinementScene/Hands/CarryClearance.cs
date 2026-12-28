@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>자유 이동 중 든 도구의 운반 자세가 벽·설비에 닿지 않도록 몸 쪽으로 당길 거리를 정한다(도구마다 하나, 자세 적용은 HammerRig·TongsRig).
 /// 도구는 캡슐로, 문 재료는 상자로 보고, 원래 자세부터 조금씩 당겨 처음 비는 자리를 쓴다(벽을 등졌을 때 뒤쪽 벽 때문에 당기지 않음). 시점이 돌면 이전 시점과 지금 사이도 나눠 검사한다.
-/// 당길 때는 바로, 공간이 생기면 부드럽게 돌아간다. 작업 모드에서는 당기지 않는다.</summary>
+/// 걷거나 도는 쪽의 잠시 뒤 자세도 미리 보아 닿기 전부터 조금씩 당긴다(면을 스치면 조금만 닿아도 멀리 물러나야 비므로). 지금 닿으면 바로 당기고, 공간이 생기면 부드럽게 돌아간다. 작업 모드에서는 당기지 않는다.</summary>
 public class CarryClearance : MonoBehaviour
 {
     /// <summary>도구 로컬(스케일 전) 캡슐.</summary>
@@ -21,8 +21,7 @@ public class CarryClearance : MonoBehaviour
         public Bounds bounds;
     }
 
-    const int MaxSteps = 8, Samples = 10;
-    static readonly RaycastHit[] Hits = new RaycastHit[32];
+    const int MaxSteps = 8, Samples = 40, Looks = 6;
     static readonly Collider[] Overlaps = new Collider[32];
 
     [Tooltip("손·도구 기준 시점(HandFrame)")]
@@ -39,6 +38,10 @@ public class CarryClearance : MonoBehaviour
     [SerializeField, Min(0f)] float margin = 0.04f;
     [Tooltip("공간이 생긴 뒤 원래 자세로 돌아가는 빠르기(초, 클수록 느림)")]
     [SerializeField, Min(0.01f)] float releaseSeconds = 0.15f;
+    [Tooltip("이만큼 뒤(초)에 닿을 것을 미리 보아 당기기 시작. 멈춰 있으면 당기지 않음. 0 = 닿을 때만")]
+    [SerializeField, Min(0f)] float lookAhead = 0.3f;
+    [Tooltip("미리 당기는 자세를 따라가고 움직임을 고르게 읽는 빠르기(초)")]
+    [SerializeField, Min(0.01f)] float easeSeconds = 0.05f;
     [Tooltip("작업 모드에 들어가고 나올 때 당김을 없애고 되살리는 시간(초)")]
     [SerializeField, Min(0.01f)] float fadeSeconds = 0.25f;
     [Tooltip("시점이 이 각도(도)를 넘게 돌면 그 사이를 나눠 검사")]
@@ -47,6 +50,8 @@ public class CarryClearance : MonoBehaviour
     [SerializeField] Transform[] ignore;
 
     Pose _viewer;      // 지난 검사 때 시점
+    Vector3 _velocity; // 시점 이동(m/s)
+    float _turn;       // 시점 좌우 회전(도/s)
     float _pull, _free;
     int _frame = -2;   // 지난 검사 프레임(이어지지 않으면 처음부터)
 
@@ -56,12 +61,53 @@ public class CarryClearance : MonoBehaviour
         var now = new Pose(viewer.position, viewer.rotation);
         bool working = work && work.Working, resumed = Time.frameCount - _frame > 1;
         _frame = Time.frameCount;
-        if (resumed) _viewer = now;
-        float need = Need(_viewer, now, carry, load);
-        _viewer = now;
-        _pull = resumed || need > _pull ? need : Mathf.Lerp(need, _pull, Mathf.Exp(-Time.deltaTime / releaseSeconds));
+        Follow(now, carry, load, Time.deltaTime, resumed, working);
         _free = resumed ? (working ? 0f : 1f) : Mathf.MoveTowards(_free, working ? 0f : 1f, Time.deltaTime / fadeSeconds);
         return Back(now.rotation, load) * (_pull * Mathf.SmoothStep(0f, 1f, _free));
+    }
+
+    /// <summary>지금 당길 비율을 정한다. 닿으면 바로, 미리 보고 당기는 몫은 부드럽게.</summary>
+    void Follow(Pose now, Pose carry, Load? load, float dt, bool resumed, bool working)
+    {
+        if (resumed)
+        {
+            _viewer = now;
+            _velocity = Vector3.zero;
+            _turn = 0f;
+        }
+        else if (dt > 0f)
+        {
+            float ease = 1f - Mathf.Exp(-dt / easeSeconds);
+            _velocity = Vector3.Lerp(_velocity, (now.position - _viewer.position) / dt, ease);
+            _turn = Mathf.Lerp(_turn, Mathf.DeltaAngle(_viewer.rotation.eulerAngles.y, now.rotation.eulerAngles.y) / dt, ease);
+        }
+        float need = Need(_viewer, now, carry, load);
+        _viewer = now;
+        float goal = resumed || working ? need : Mathf.Max(need, Ahead(now, carry, load, _velocity, _turn));
+        _pull = resumed ? need : Mathf.Max(need, Mathf.Lerp(goal, _pull, Mathf.Exp(-dt / (goal > _pull ? easeSeconds : releaseSeconds))));
+        if (_pull <= need) return;
+        var back = Back(now.rotation, load);   // 미리 당긴 자리가 다른 것에 닿으면 더 당겨 비는 자리로, 없으면 필요한 만큼만
+        _pull = Clear(carry, back, load, _pull);
+        if (_pull >= 1f && Touching(carry, back, load)) _pull = need;
+    }
+
+    /// <summary>velocity(m/s)·좌우 회전 turn(도/s)으로 계속 움직이면 lookAhead초 안에 닿을 것에 대비해 지금 당겨 둘 비율. 가까운 때일수록 많이.
+    /// 위아래 회전은 미리 보지 않는다(긴 재료는 위아래 시점을 따라가지 않아 어긋남).</summary>
+    public float Ahead(Pose now, Pose carry, Load? load, Vector3 velocity, float turn)
+    {
+        if (velocity.sqrMagnitude < 0.0004f && Mathf.Abs(turn) < 2f) return 0f;
+        var inverse = Quaternion.Inverse(now.rotation);
+        var local = new Pose(inverse * (carry.position - now.position), inverse * carry.rotation);
+        float pull = 0f;
+        for (int i = 1; i < Looks; i++)
+        {
+            float t = (float)i / Looks;
+            if (1f - t <= pull) break;
+            var rotation = Quaternion.Euler(0f, turn * lookAhead * t, 0f) * now.rotation;
+            var tool = new Pose(now.position + velocity * (lookAhead * t) + rotation * local.position, rotation * local.rotation);
+            pull = Mathf.Max(pull, Clear(tool, Back(rotation, load), load, 0f) * (1f - t));
+        }
+        return pull;
     }
 
     /// <summary>끝까지 당기는 이동(월드). 시선의 수평 방향만 따른다(내려다볼 때 뒤로 당기는 것이 위로 솟지 않게). 검사와 적용이 함께 쓴다.</summary>
@@ -80,31 +126,26 @@ public class CarryClearance : MonoBehaviour
             float t = (float)i / steps;
             var rotation = Quaternion.Slerp(from.rotation, to.rotation, t);
             var tool = new Pose(Vector3.Lerp(from.position, to.position, t) + rotation * local.position, rotation * local.rotation);
-            need = Mathf.Max(need, NeedAt(tool, Back(rotation, load), load));
+            need = Clear(tool, Back(rotation, load), load, need);
         }
         return need;
     }
 
-    float NeedAt(Pose tool, Vector3 back, Load? load)
+    /// <summary>tool을 from 비율부터 더 당겨 처음 비는 비율(없으면 1).</summary>
+    float Clear(Pose tool, Vector3 back, Load? load, float from)
     {
-        int k = 0;
-        while (k < Samples && Touching(tool, back * ((float)k / Samples), load)) k++;
-        if (k == 0 || k == Samples) return (float)k / Samples;   // 그대로 비어 있음 / 끝까지 당김
-        // 빈 자리에서 원래 자세 쪽으로 밀어 보아 닿기 직전까지만 당김(표본 간격만큼 튀지 않게)
-        var clear = back * ((float)k / Samples);
-        float length = clear.magnitude, free = length;
-        foreach (var c in shape)
+        if (!Touching(tool, back * from, load)) return from;
+        int k = Mathf.FloorToInt(from * Samples) + 1;
+        while (k <= Samples && Touching(tool, back * ((float)k / Samples), load)) k++;
+        if (k > Samples) return 1f;
+        float touching = Mathf.Max(from, (k - 1f) / Samples), clear = (float)k / Samples;
+        for (int i = 0; i < 4; i++)   // 표본 간격만큼 튀지 않게 닿기 직전까지 좁힘
         {
-            Ends(c, tool, clear, out var a, out var b);
-            int n = Physics.CapsuleCastNonAlloc(a, b, c.radius + margin, -clear / length, Hits, free, ~0, QueryTriggerInteraction.Ignore);
-            free = Nearest(n, free);
+            float middle = (touching + clear) * 0.5f;
+            if (Touching(tool, back * middle, load)) touching = middle;
+            else clear = middle;
         }
-        if (load is Load l)
-        {
-            Box(l, tool, clear, out var center, out var half, out var rotation);
-            free = Nearest(Physics.BoxCastNonAlloc(center, half, -clear / length, Hits, rotation, free, ~0, QueryTriggerInteraction.Ignore), free);
-        }
-        return (1f - free / length) * k / Samples;
+        return clear;
     }
 
     bool Touching(Pose tool, Vector3 offset, Load? load)
@@ -124,12 +165,6 @@ public class CarryClearance : MonoBehaviour
     {
         for (int i = 0; i < count; i++) if (!Ignored(Overlaps[i].transform)) return true;
         return false;
-    }
-
-    float Nearest(int count, float free)
-    {
-        for (int i = 0; i < count; i++) if (Hits[i].distance < free && !Ignored(Hits[i].transform)) free = Hits[i].distance;
-        return free;
     }
 
     void Box(Load load, Pose tool, Vector3 offset, out Vector3 center, out Vector3 half, out Quaternion rotation)

@@ -90,6 +90,38 @@ public class CarryClearanceTests
     }
 
     [Test]
+    public void FindsNarrowClearSpot()
+    {
+        PlaceWall(new Vector3(0f, 0f, 1.45f), new Vector3(4f, 4f, 1f));   // 앞면 0.95m: 약 2cm만 당기면 빔
+        var behind = new GameObject("Behind", typeof(BoxCollider));       // 5cm 넘게 당기면 뒤에 닿음
+        try
+        {
+            behind.transform.position = Eye + new Vector3(0f, 0f, 0.38f);
+            behind.transform.localScale = new Vector3(4f, 4f, 0.4f);
+            Physics.SyncTransforms();
+            Assert.That(Need(0f, 0f), Is.InRange(0.01f, 0.08f));
+        }
+        finally { Object.DestroyImmediate(behind); }
+    }
+
+    [Test]
+    public void ApproachingPullsBeforeContact_StandingStillDoesNot()
+    {
+        PlaceWall(new Vector3(0f, 0f, 1.7f), new Vector3(4f, 4f, 1f));   // 앞면 1.2m: 아직 안 닿음
+        var view = View(0f);
+        float Ahead(float distance, float speed)
+        {
+            var eye = new Pose(view.position + Vector3.forward * distance, view.rotation);
+            return _clearance.Ahead(eye, new Pose(eye.position + Vector3.forward * 0.7f, eye.rotation), null, Vector3.forward * speed, 0f);
+        }
+        Assert.AreEqual(0f, Need(0f, 0f), 1e-3f);
+        Assert.AreEqual(0f, Ahead(0f, 0f), 1e-3f);
+        Assert.AreEqual(0f, Ahead(0f, -2.2f), 1e-3f);
+        Assert.Greater(Ahead(0f, 2.2f), 0f);
+        Assert.Greater(Ahead(0.15f, 2.2f), Ahead(0f, 2.2f));   // 가까울수록 더
+    }
+
+    [Test]
     public void WallBehindDoesNotPull()
     {
         PlaceWall(new Vector3(0f, 0f, -0.6f), new Vector3(4f, 4f, 1f));

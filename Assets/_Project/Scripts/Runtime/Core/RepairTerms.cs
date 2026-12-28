@@ -27,7 +27,7 @@ public struct RepairJob
 public class RepairTerms : ScriptableObject
 {
     public RepairJob[] jobs;
-    [Tooltip("의뢰 한 장이 특수 검(PartDefinition.signature가 있는 칼날)으로 나올 확률. 나머지는 일반 검")]
+    [Tooltip("의뢰 한 장이 특수 검(PartDefinition.signature가 있는 칼날)으로 나올 확률. 나머지는 일반 검. 보석이 달린 의뢰에는 나오지 않음")]
     [Range(0f, 1f)] public float specialChance = 0.25f;
     [Header("맡길 완제품의 파츠(하나씩 뽑음, 조립대 재고와 무관)")]
     public PartDefinition[] guards;
@@ -37,7 +37,7 @@ public class RepairTerms : ScriptableObject
     public RepairOffer Draw(in RepairJob job, PartDefinition[] blades, System.Random rng)
     {
         PartDefinition Pick(PartDefinition[] from) => from[rng.Next(from.Length)];
-        bool special = rng.NextDouble() < specialChance;
+        bool special = !job.gem && rng.NextDouble() < specialChance;   // 전용 가드에는 보석 자리가 없음
         var pool = Array.FindAll(blades, b => b.IsSpecial == special);
         var sword = new SwordLoadout { blade = Pick(pool.Length > 0 ? pool : blades) };
         PartDefinition[] For(PartSlot slot, PartDefinition[] any) => sword.blade.IsSpecial ? Array.FindAll(sword.blade.signature, p => p.slot == slot) : any;

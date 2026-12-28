@@ -63,4 +63,15 @@ public class SpecialSwordTests
         }
         Assert.AreEqual(specials, seen);
     }
+
+    [Test]
+    public void GemJob_NeverDrawsSpecialSword()
+    {
+        _terms.specialChance = 1f;
+        _terms.guards = new[] { Part(PartSlot.Guard, new AttachPoint { accepts = PartSlot.Ornament }) };
+        _terms.gems = new[] { _gem };
+        var sword = _terms.Draw(new RepairJob { gem = true }, new[] { _plain, _special }, new System.Random(3)).sword;
+        Assert.AreEqual(_plain, sword.blade);
+        Assert.IsTrue(sword.parts.Exists(p => p.def == _gem));
+    }
 }

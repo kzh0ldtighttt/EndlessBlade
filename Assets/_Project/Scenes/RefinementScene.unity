@@ -12004,8 +12004,6 @@ MonoBehaviour:
   - {fileID: 2140477296}
   - {fileID: 938783881}
   - {fileID: 1352753682}
-  ignoreLoaded:
-  - {fileID: 1056451629}
 --- !u!1 &839520075
 GameObject:
   m_ObjectHideFlags: 0
@@ -46770,7 +46768,6 @@ MonoBehaviour:
   - {fileID: 2140477296}
   - {fileID: 938783881}
   - {fileID: 1352753682}
-  ignoreLoaded: []
 --- !u!1001 &2141727408
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -42,7 +42,7 @@ public class CarryClearanceTests
     float Need(float fromYaw, float toYaw)
     {
         var to = View(toYaw);
-        return _clearance.Need(View(fromYaw), to, new Pose(to.position + to.rotation * Vector3.forward * 0.7f, to.rotation), false);
+        return _clearance.Need(View(fromYaw), to, new Pose(to.position + to.rotation * Vector3.forward * 0.7f, to.rotation), null);
     }
 
     [Test]
@@ -54,6 +54,39 @@ public class CarryClearanceTests
         Assert.That(Need(0f, 0f), Is.InRange(0.1f, 0.9f));
         _wall.GetComponent<BoxCollider>().isTrigger = true;
         Assert.AreEqual(0f, Need(0f, 0f), 1e-3f);
+    }
+
+    [Test]
+    public void LookingDown_PullsBackWithoutRising()
+    {
+        PlaceWall(new Vector3(0f, -0.4f, 0.75f), new Vector3(4f, 0.6f, 0.4f));
+        var view = new Pose(Eye, Quaternion.Euler(45f, 0f, 0f));
+        var carry = new Pose(Eye + view.rotation * Vector3.forward * 0.7f, view.rotation);
+        float need = _clearance.Need(view, view, carry, null);
+        Assert.That(need, Is.InRange(0.1f, 0.9f));   // 수평으로 물러나 비는 자리
+        var so = new SerializedObject(_clearance);
+        var viewer = new GameObject("Viewer").transform;
+        try
+        {
+            viewer.SetPositionAndRotation(view.position, view.rotation);
+            so.FindProperty("viewer").objectReferenceValue = viewer;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var offset = _clearance.Offset(carry, null);
+            Assert.AreEqual(0f, offset.y, 1e-4f);
+            Assert.AreEqual(-0.7f * need, offset.z, 1e-3f);   // 검사한 방향 그대로 적용
+        }
+        finally { Object.DestroyImmediate(viewer.gameObject); }
+    }
+
+    [Test]
+    public void HeldMaterialIsCheckedToo()
+    {
+        PlaceWall(new Vector3(0f, 0f, 1.6f), new Vector3(4f, 4f, 1f));   // 앞면 1.1m: 도구(끝 0.93m)는 안 닿음
+        var view = View(0f);
+        var carry = new Pose(Eye + Vector3.forward * 0.7f, Quaternion.identity);
+        Assert.AreEqual(0f, _clearance.Need(view, view, carry, null), 1e-3f);
+        var load = new CarryClearance.Load { pose = new Pose(Vector3.forward * 0.3f, Quaternion.identity), bounds = new Bounds(Vector3.zero, Vector3.one * 0.2f) };
+        Assert.Greater(_clearance.Need(view, view, carry, load), 0f);
     }
 
     [Test]

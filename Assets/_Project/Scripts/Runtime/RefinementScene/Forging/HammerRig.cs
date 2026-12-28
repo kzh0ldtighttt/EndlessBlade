@@ -166,7 +166,7 @@ public class HammerRig : MonoBehaviour
         var to = _mode == Mode.Carry ? CarryPose()
                : _mode == Mode.Ready ? _ready
                : _mode == Mode.Parked ? _park : _rest;
-        if (_mode == Mode.Carry && clearance) to.position += clearance.Offset(to, false);
+        if (_mode == Mode.Carry && clearance) to.position += clearance.Offset(to, null);
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);

@@ -171,6 +171,8 @@ public class OreView : MonoBehaviour
     public float Width => _shape.size.x;
     /// <summary>덩어리가 아니라 길어진 소재·칼날.</summary>
     public bool IsLong => Length > 0.3f;
+    /// <summary>지금 형태의 경계 상자(이 오브젝트 로컬, m). 칼날에 붙인 가드·손잡이는 들어 있지 않다.</summary>
+    public Bounds ShapeBounds => _shape;
     /// <summary>보이는 형태의 꼭짓점(이 오브젝트 로컬).</summary>
     public Vector3[] ShapePoints => IsFinished ? _blade : _pivot;
 

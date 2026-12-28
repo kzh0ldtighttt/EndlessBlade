@@ -219,7 +219,7 @@ public class TongsRig : MonoBehaviour
         bool follow = _mode == Mode.Follow && _attached && _ore;
         transform.SetPositionAndRotation(follow ? _ore.transform.TransformPoint(_bite) - rot * GripOffset : Vector3.Lerp(_from.position, to.position, s), rot);
         if (_mode == Mode.Carry && hand && !MirrorsHand) transform.position += Body * Vector3.right * (s * WristShift());
-        if (_mode == Mode.Carry && clearance) transform.position += s * clearance.Offset(Settling(to), _ore);
+        if (_mode == Mode.Carry && clearance) transform.position += s * clearance.Offset(Settling(to), Load());
         if (jaw && _ore && (_attached || _mode == Mode.Carry) && _thickness != _gripped)   // 닿으면 닫고, 두드려 얇아지면 따라 조임
         {
             _gripped = _thickness;
@@ -247,6 +247,9 @@ public class TongsRig : MonoBehaviour
         to.position += Body * Vector3.right * (-wristLeft - (Quaternion.Inverse(Body) * (wrist - viewer.position)).x);
         return to;
     }
+
+    /// <summary>충돌 검사에 넣을 문 재료(운반 각도로 문 자세).</summary>
+    CarryClearance.Load? Load() => _ore ? new CarryClearance.Load { pose = new Pose(GripOffset - _grasp * _bite, _grasp), bounds = _ore.ShapeBounds } : (CarryClearance.Load?)null;
 
     /// <summary>덩어리 재료를 물고 들 때 왼손을 오른손의 좌우 반전 자세에 맞춤(긴 소재·칼날은 기존 운반 자세).</summary>
     bool MirrorsHand => _ore && !_ore.IsLong && mirrorHand && hand;

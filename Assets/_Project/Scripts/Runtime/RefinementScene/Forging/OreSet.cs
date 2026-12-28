@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>작업대의 광석들(철·은·금 등)과 지금 다루는 광석 하나(Current). 광석마다 놓인 곳(작업대·보관대·진열대, 들고 있으면 null)과
 /// 칼날 자리를 기억한다. 진행 상태(ForgingSession)는 ForgingController가 같은 순서로 광석마다 따로 갖는다.
-/// 다른 광석은 지금 광석을 들고 있지 않고 작업대·보관대·진열대에 내려놓았을 때만 고를 수 있다(모루·연마대에 둔 채 바꾸지 않음).</summary>
+/// 다른 광석은 지금 광석을 들고 있지 않고 작업대·보관대·진열대나 자리 없이(SetDown: 상판·받침·바닥) 내려놓았을 때만 고를 수 있다(모루·연마대에 둔 채 바꾸지 않음).</summary>
 public class OreSet : MonoBehaviour
 {
     [Tooltip("광석들(순서 = 진행 상태 순서). 처음엔 모두 작업대(home)에 놓임")]
@@ -25,6 +25,7 @@ public class OreSet : MonoBehaviour
     WorkStation[] _at;
     Transform[] _slot;   // 광석마다 차지한 칼날 자리(없으면 null)
     bool[] _sold;        // 판매해 사라진 광석(구매하면 다시 작업대 처음 자리에)
+    Rect[] _loose;       // 보관 자리 없이 내려놓은 광석이 차지하는 크기(광석 로컬 x, z). 아니면 폭 0
 
     public OreView Current => ores[_current];
     public int Index => _current;
@@ -46,6 +47,7 @@ public class OreSet : MonoBehaviour
         _at = new WorkStation[ores.Length];
         _slot = new Transform[ores.Length];
         _sold = new bool[ores.Length];
+        _loose = new Rect[ores.Length];
         for (int i = 0; i < ores.Length; i++) _at[i] = home;
         if (!loan) return;
         _sold[IndexOf(loan)] = true;
@@ -56,6 +58,9 @@ public class OreSet : MonoBehaviour
 
     /// <summary>지금 재료가 손님이 맡긴 검.</summary>
     public bool OnLoan => loan && Current == loan;
+    /// <summary>손님이 맡긴 검 칸.</summary>
+    public OreView Loan => loan;
+    public bool IsLoan(int i) => ores[i] == loan;
 
     /// <summary>손님 검을 sword 구성의 완제품(칼날 연마율 grind)으로 접수 창구 rest에 내놓는다. 칸 번호를 돌려준다.</summary>
     public int Lend(SwordLoadout sword, float grind, Pose rest)
@@ -64,6 +69,7 @@ public class OreSet : MonoBehaviour
         _sold[i] = false;
         _at[i] = loanDesk;
         _slot[i] = null;
+        _loose[i] = default;
         loan.gameObject.SetActive(true);
         loan.Restore();
         loan.SetDesign(sword.blade);
@@ -91,10 +97,47 @@ public class OreSet : MonoBehaviour
     public bool CanSelect(OreView ore)
     {
         if (ore == Current) return true;
-        return !_sold[IndexOf(ore)] && (_sold[_current] || Parked(_at[_current])) && Parked(AtOf(ore));
+        int i = IndexOf(ore);
+        return !_sold[i] && (_sold[_current] || Parked(_current)) && Parked(i);
     }
 
-    bool Parked(WorkStation at) => at && (at == home || at == storage || at == loanDesk);
+    bool Parked(int i) => IsLoose(i) || (_at[i] && (_at[i] == home || _at[i] == storage || _at[i] == loanDesk));
+
+    bool IsLoose(int i) => _loose[i].width > 0f;
+
+    /// <summary>station에 놓인 광석이 있음.</summary>
+    public bool AnyOn(WorkStation station) => Array.IndexOf(_at, station) >= 0;
+
+    /// <summary>station에 지금 광석이 아닌 다른 광석이 놓여 있음.</summary>
+    public bool OtherOn(WorkStation station)
+    {
+        for (int i = 0; i < _at.Length; i++) if (i != _current && _at[i] == station) return true;
+        return false;
+    }
+
+    /// <summary>ore가 바닥에 놓여 있음.</summary>
+    public bool OnFloor(OreView ore)
+    {
+        int i = IndexOf(ore);
+        return IsLoose(i) && !_at[i];
+    }
+
+    /// <summary>바닥에 놓인 광석이 body와 겹침(설비를 그 위에 놓지 못하게).</summary>
+    public bool FloorBlocked(in Footprint body)
+    {
+        for (int i = 0; i < ores.Length; i++) if (IsLoose(i) && !_at[i] && body.Overlaps(Spot(i))) return true;
+        return false;
+    }
+
+    Footprint Spot(int i) => Footprint.At(_loose[i], new Pose(ores[i].transform.position, ores[i].transform.rotation));
+
+    /// <summary>지금 광석을 보관 자리 없이 내려놓았다고 기록한다. station = 올려놓은 작업대(바닥이면 null), size = 차지하는 크기(광석 로컬 x, z).</summary>
+    public void SetDown(WorkStation station, Rect size)
+    {
+        _at[_current] = station;
+        _slot[_current] = null;
+        _loose[_current] = size;
+    }
 
     /// <summary>ore를 지금 광석으로(CanSelect일 때만). 바뀌면 true.</summary>
     public bool Select(OreView ore)
@@ -110,6 +153,7 @@ public class OreSet : MonoBehaviour
     {
         _at[_current] = null;
         _slot[_current] = null;
+        _loose[_current] = default;
     }
 
     public bool IsSold(int i) => _sold[i];
@@ -123,6 +167,7 @@ public class OreSet : MonoBehaviour
         _sold[_current] = true;
         _at[_current] = null;
         _slot[_current] = null;
+        _loose[_current] = default;
         Current.gameObject.SetActive(false);
     }
 
@@ -145,17 +190,26 @@ public class OreSet : MonoBehaviour
             var s = slots[station == home && OnLoan ? slots.Length - 1 - i : i];   // 손님 검은 끝자리부터: 앞자리는 손잡이가 작업대 원석 자리와 겹침
             if (Array.IndexOf(_slot, s) >= 0) continue;
             pose = new Pose(s.position, s.rotation);
+            if (Covered(station, pose)) continue;
             return true;
         }
         pose = default;
         return false;
     }
 
+    /// <summary>station 위에 자리 없이 내려놓은 다른 광석이 pose에 놓을 지금 광석과 겹침.</summary>
+    bool Covered(WorkStation station, Pose pose)
+    {
+        var b = Current.ShapeBounds;
+        var body = Footprint.At(Rect.MinMaxRect(b.min.x, b.min.z, b.max.x, b.max.z), pose);
+        for (int i = 0; i < ores.Length; i++) if (i != _current && IsLoose(i) && _at[i] == station && body.Overlaps(Spot(i))) return true;
+        return false;
+    }
+
     /// <summary>지금 광석을 station의 칼날 자리(pose 위치)에 놓았다고 기록한다. 덩어리를 원래 자리에 둔 경우 slot 없이 station만.</summary>
     public void Place(WorkStation station, Pose? slotPose)
     {
-        _at[_current] = station;
-        _slot[_current] = null;
+        SetDown(station, default);
         if (slotPose is not Pose p) return;
         var slots = station == storage ? storeSlots : displaySlots;
         foreach (var s in slots)

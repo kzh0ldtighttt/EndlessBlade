@@ -74,6 +74,7 @@ public class RoomLayout : MonoBehaviour
         var feet = BodyBlock.Flat(player.transform.position);
         if (body.Near(feet, personRadius) || (assistant && assistant.isActiveAndEnabled && body.Near(BodyBlock.Flat(assistant.Feet), personRadius))) return false;
         foreach (var w in _walls) if (body.Overlaps(w)) return false;
+        if (cargo.Blocked(body)) return false;
         _grid.Begin();
         _grid.Block(body, walkRadius);
         foreach (var p in props)

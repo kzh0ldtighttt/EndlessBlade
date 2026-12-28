@@ -21,7 +21,6 @@ public class GamePause : MonoBehaviour
 
     static GamePause _active;
     bool _paused, _waitRelease;
-    float _timeScale = 1f;
 
     /// <summary>멈춰 있거나, 재개한 누름을 아직 떼지 않은 동안 true. 게임 입력은 이때 무시한다.</summary>
     public static bool BlocksInput => AssistantJwgSwitch.BlocksInput || (_active != null && (_active._paused || _active._waitRelease));
@@ -41,7 +40,7 @@ public class GamePause : MonoBehaviour
     void OnDestroy()
     {
         if (_active != this) return;
-        if (_paused) { Time.timeScale = _timeScale; AudioListener.pause = false; }
+        if (_paused) WorldHold.Release();
         if (cursorOnlyWhenPaused) Cursor.visible = false;   // 씬이 바뀌면 다시 숨김(다음 씬의 GamePause가 자기 설정으로 정함)
         _active = null;
     }
@@ -66,9 +65,7 @@ public class GamePause : MonoBehaviour
     {
         if (_paused || AssistantJwgSwitch.BlocksInput) return;
         _paused = true;
-        _timeScale = Time.timeScale;
-        Time.timeScale = 0f;
-        AudioListener.pause = true;
+        WorldHold.Hold();
         if (cursorOnlyWhenPaused) Cursor.visible = true;
         screen.Show();
     }
@@ -79,8 +76,7 @@ public class GamePause : MonoBehaviour
         PlayerPrefs.Save();   // 바꾼 환경설정(WebGL은 직접 저장해야 남음)
         _paused = false;
         _waitRelease = true;
-        Time.timeScale = _timeScale;
-        AudioListener.pause = false;
+        WorldHold.Release();
         if (cursorOnlyWhenPaused) Cursor.visible = false;
         screen.Clear();
     }

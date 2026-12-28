@@ -10,7 +10,8 @@ using UnityEngine.AI;
 /// 집게(왼손)·망치(오른손)는 하나씩 집고, 내려놓기는 한 번에 든 것을 모두 원래 자리에 둔다.
 /// 작업 모드 안의 클릭은 모루의 타격 판정(ForgingController.Tap)으로 넘긴다.
 /// 기름통은 담금질할 차례의 칼날을 집게로 물었을 때만 쓰고, E 한 번에 담금질까지 마치고 나온다.
-/// 종료(E)하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.
+/// 종료(E)하면 모루에 놓인 재료는 단조가 끝났든 아니든 집게로(집게가 없으면 맨손으로) 들고 나온다. 형태와 진행 상태는 그대로다.
+/// 자유 이동 중에는 든 재료를 보관 자리 없이 조준한 상판이나 바닥에 내려놓을 수 있다(SetDown, 자리는 SetDownSpot).
 /// 단조 한 단계를 마치거나 연마율이 100%가 되면(ForgingController.StageDone) 집게로 칼날을 들고 스스로 종료한다. 조립대는 E로 나올 때 칼날(집게)·검(오른손)을 들고 나오며,
 /// 손잡이가 달린 검이면 세워 둔 도구는 조립대에 남아 따로 집는다. 자동 종료와 E는 같은 Leave를 쓰므로 회수는 한 번이다.
 /// 장작은 빈 오른손으로 더미에서 한 개를 들어 화로에 넣고(가득이면 안내도 없음), 든 동안은 다른 작업대에 들어가지 않는다.
@@ -33,6 +34,8 @@ public class WorkMode : MonoBehaviour
     [Tooltip("집게·망치의 원래 자리(도구 진열대)")]
     [SerializeField] WorkStation toolRack;
     [SerializeField] ArmReach reach;
+    [Tooltip("보관 자리 없이 내려놓을 곳 찾기")]
+    [SerializeField] SetDownSpot setDown;
     [SerializeField] WorkStation anvil;
     [Tooltip("담금질 기름통(E 한 번에 담금질까지 하고 스스로 종료)")]
     [SerializeField] WorkStation barrel;
@@ -141,11 +144,18 @@ public class WorkMode : MonoBehaviour
     /// <summary>모루에 올릴(또는 둔) 손님 검의 손잡이가 지금 선 쪽에서는 뿔을 향함(가드·손잡이가 모루를 뚫음).</summary>
     bool HiltOverHorn => ores.OnLoan && (HeldItem || OreAt == anvil) && anvil.TryFacing(player.transform.position, out var stand) && anvil.TowardHorn(motions.AnvilRootFrom(stand));
 
+    bool AnvilReady => motions.Hammer.InHand || !forging.NeedsHammer;
+
+    /// <summary>모루를 쓸 준비는 됐는데 손님 검의 손잡이가 뿔 쪽이라 들어갈 수 없음(E를 누른 순간 동작 불가음).</summary>
+    public bool HornBlocks(AimKind aimed, WorkStation station) =>
+        aimed == AimKind.Station && station == anvil && !logs.Holding && AnvilReady && HiltOverHorn && reach.ToAnvil;
+
     /// <summary>모루: 단조가 남았으면 망치를 들었을 때만, 손님 검은 손잡이가 뿔 반대쪽에 놓이는 면에서만. 연마대: 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만(망치는 진입 뒤 기대어 둠).</summary>
     bool Usable(WorkStation station)
     {
         if (logs.Holding && !IsLectern(station)) return false;
-        if (station == anvil) return (motions.Hammer.InHand || !forging.NeedsHammer) && !HiltOverHorn;
+        if (ores.OtherOn(station) && (IsAssembly(station) || IsDye(station))) return false;   // 받침에 다른 재료를 내려놓아 둠
+        if (station == anvil) return AnvilReady && !HiltOverHorn;
         if (station == barrel) return motions.Tongs.Holding && forging.CanQuench;   // 담금질할 차례의 칼날을 물었을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding && (ores.OnLoan || !ore.Design.IsSpecial);   // 특수 검은 수리 의뢰로 맡았을 때만
@@ -320,20 +330,19 @@ public class WorkMode : MonoBehaviour
 
     IEnumerator LeaveRun()
     {
-        if (motions.Tongs.Holding && forging.OreOnAnvil)
+        if (_at == anvil && (forging.OreOnAnvil || OreAt == anvil))   // 단조가 끝났든 아니든 모루에 남기지 않음
         {
-            if (forging.StageDone)   // 이번 단조를 마침: 집게로 들고 나감
+            while (ore.IsMorphing || ore.Shake.Shaking || (forging.StageDone && !ore.IsFinished)) yield return null;   // 마지막 변형이 끝난 뒤, 떨림이 자리를 되돌리지 않게 멎은 뒤
+            if (motions.Tongs.Holding)
             {
-                while (!ore.IsFinished || ore.Shake.Shaking) yield return null;   // 마지막 변형이 끝나 완성 칼날을 문 뒤, 떨림이 자리를 되돌리지 않게 멎은 뒤
-                forging.OreLifted();
-                yield return motions.LiftFromAnvil();
+                if (forging.OreOnAnvil)
+                {
+                    forging.OreLifted();
+                    yield return motions.LiftFromAnvil();
+                }
                 ores.Lift();
             }
-            else
-            {
-                ores.At = anvil;
-                yield return motions.LetGo();
-            }
+            else yield return TakeOre(motions.Tongs.InHand && !ore.HandOnly);   // 맨손으로 올려 둔 재료
         }
         if (forging.OnGrinder)   // 집게에 문 칼날을 숫돌에서 들어 올림
         {
@@ -363,6 +372,20 @@ public class WorkMode : MonoBehaviour
         var place = hand.Holding ? hand.Put(motions.Rested(rest)) : motions.PlaceOn(rest);
         yield return station == bench ? forging.PutOnBench(place) : place;   // 작업대에 놓을 때만 완료 판정
         ores.Place(station, slot ? rest : (Pose?)null);
+    }
+
+    /// <summary>든 재료를 ray로 조준한 상판이나 가까운 바닥에 내려놓는다(보관 자리·완료 판정 없음). 들고 있지 않거나 놓을 곳이 없으면 false.</summary>
+    public bool SetDown(Ray ray)
+    {
+        if (Busy || Working || !HeldItem || !setDown.Find(ray, out var station, out var pose, out var size)) return false;
+        StartCoroutine(Run(SetDownRun(station, pose, size)));
+        return true;
+    }
+
+    IEnumerator SetDownRun(WorkStation station, Pose pose, Rect size)
+    {
+        yield return hand.Holding ? hand.Put(motions.Rested(pose)) : motions.PlaceOn(pose);
+        ores.SetDown(station, size);
     }
 
     /// <summary>든 칼날·검을 rest(창구 받침)에 내려놓고 done을 부른다(판매). 놓는 동안 Busy. 들고 있지 않거나 움직이는 중이면 false.</summary>

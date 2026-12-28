@@ -16,6 +16,8 @@ public class ArmReach : MonoBehaviour
     [SerializeField, Min(0.1f)] float arm = 1.05f;
     [Tooltip("집게를 들었을 때 더 닿는 거리(m)")]
     [SerializeField, Min(0f)] float tongs = 0.2f;
+    [Tooltip("바닥에 놓고 집을 때 몸을 숙여 어깨가 내려가는 높이(m)")]
+    [SerializeField, Min(0f)] float bend = 0.75f;
 
     /// <summary>손에 든 도구의 진열대 자리까지(내려놓기, 둘 다 들었으면 둘 다).</summary>
     public bool ToTools => (!motions.Tongs.InHand || Within(motions.LeftRest, 0f)) && (!motions.Hammer.InHand || Within(motions.RightRest, 0f));
@@ -23,7 +25,14 @@ public class ArmReach : MonoBehaviour
     public bool ToTongs => Within(motions.TongsPoint, 0f);
     public bool ToHammer => Within(motions.HammerPoint, 0f);
     /// <summary>놓인 광석 target의 쥐는 점까지 닿는지.</summary>
-    public bool ToOreOf(OreView target) => Within(At(target, new Pose(target.transform.position, target.transform.rotation)), Extra(target));
+    public bool ToOreOf(OreView target)
+    {
+        var grip = At(target, new Pose(target.transform.position, target.transform.rotation));
+        return Within(ores.OnFloor(target) ? Bent(grip) : grip, Extra(target));
+    }
+    /// <summary>든 재료를 바닥 rest에 놓을 때 닿는지(맨손으로 다시 집을 수 있게 집게 길이는 빼고).</summary>
+    public bool ToFloor(Pose rest) => Within(Bent(At(ores.Current, rest)), 0f);
+    Vector3 Bent(Vector3 point) => point + Vector3.up * bend;
     /// <summary>든 재료를 rest 자리(보관대·진열대 칼날 자리)에 놓을 때 닿는지.</summary>
     public bool ToRest(Pose rest) => Within(At(ores.Current, rest), Extra(ores.Current));
     /// <summary>모루는 넓은 옆면 쪽에 서 있을 때만.</summary>

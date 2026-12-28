@@ -124,6 +124,8 @@ public class ForgingController : MonoBehaviour
         _sessions[i] = NewSession();
         if (_toolsTaken) _sessions[i].ToolsReady();
     }
+    /// <summary>other 광석의 가공 상태(의뢰 HUD의 현재치).</summary>
+    public ForgingSession SessionOf(OreView other) => _sessions[ores.IndexOf(other)];
     /// <summary>other 광석이 뜨거움(맨손으로 못 집음).</summary>
     public bool IsHotOre(OreView other) => _sessions[ores.IndexOf(other)].Heat > 0f;
     /// <summary>other 광석의 작업이 끝남(진열대 완성 칼날).</summary>

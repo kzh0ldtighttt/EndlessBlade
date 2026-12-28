@@ -152,26 +152,27 @@ public class WheelWidthEdit : MonoBehaviour
         _ready = true;
     }
 
-    /// <summary>편집 중 입력: notches = 휠 칸(+ = 위 = 넓게), confirm = E(확정). 들어가는 중·확정 연출 중엔 무시.</summary>
-    public void Drive(float notches, bool confirm)
+    /// <summary>편집 중 입력: notches = 휠 칸(+ = 위 = 넓게), confirm = E(확정). 들어가는 중·확정 연출 중엔 무시. 소지금이 모자라 확정하지 못했으면 false.</summary>
+    public bool Drive(float notches, bool confirm)
     {
-        if (!_ready) return;
+        if (!_ready) return true;
         if (confirm)
         {
             int cost = PreviewCost;
-            if (cost > 0 && trade && !trade.Purse.Spend(cost)) return;   // 잔액 부족: 확정하지 않고 편집 유지(폭을 낮출 수 있음)
+            if (cost > 0 && trade && !trade.Purse.Spend(cost)) return false;   // 잔액 부족: 확정하지 않고 편집 유지(폭을 낮출 수 있음)
             StartCoroutine(Finish());
-            return;
+            return true;
         }
         _scroll += notches;
         int whole = (int)_scroll;   // 트랙패드처럼 잘게 들어와도 한 칸씩
-        if (whole == 0) return;
+        if (whole == 0) return true;
         _scroll -= whole;
         float next = Mathf.Clamp(_shown + whole * step, _min, Mathf.Max(_min, maxWidth));
-        if (Mathf.Abs(next - _shown) < 1e-6f) return;   // 끝에 닿아 그대로면 소리 없음
+        if (Mathf.Abs(next - _shown) < 1e-6f) return true;   // 끝에 닿아 그대로면 소리 없음
         _shown = next;
         ShowPreview();
         if (sfx && tick) sfx.PlayOneShot(tick, tickVolume);
+        return true;
     }
 
     IEnumerator Finish()

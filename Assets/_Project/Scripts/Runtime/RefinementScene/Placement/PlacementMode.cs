@@ -19,6 +19,8 @@ public class PlacementMode : MonoBehaviour
     [SerializeField] AudioSource sfx;
     [SerializeField] AudioClip thud;
     [SerializeField, Range(0f, 1f)] float thudVolume = 0.9f;
+    [Tooltip("휠로 돌릴 때 같은 소리의 크기")]
+    [SerializeField, Range(0f, 1f)] float turnVolume = 0.5f;
 
     const float RecheckSeconds = 0.2f;   // 가만히 있어도 조수가 걸어 들어올 수 있음
     PlacementGhost _ghost;
@@ -44,11 +46,13 @@ public class PlacementMode : MonoBehaviour
         _ghost.Show(prop);
     }
 
-    /// <summary>배치 중 매 프레임: ray = 화면 중앙, notches = 휠 칸(+ = 위).</summary>
-    public void Drive(Ray ray, float notches, bool confirm, bool cancel)
+    /// <summary>배치 중 매 프레임: ray = 화면 중앙, notches = 휠 칸(+ = 위). 놓을 수 없는 자리에서 확정하려 했으면 false.</summary>
+    public bool Drive(Ray ray, float notches, bool confirm, bool cancel)
     {
-        if (cancel) { End(); return; }
-        _yaw = Mathf.Repeat(_yaw + notches * turnStep, 360f);
+        if (cancel) { End(); return true; }
+        float yaw = Mathf.Repeat(_yaw + notches * turnStep, 360f);
+        bool turned = yaw != _yaw;
+        _yaw = yaw;
         var pose = new Pose(Floor(ray), Quaternion.Euler(0f, _yaw, 0f));
         _recheck -= Time.deltaTime;
         if (_recheck <= 0f || pose != _pose)
@@ -58,10 +62,21 @@ public class PlacementMode : MonoBehaviour
             _recheck = RecheckSeconds;
             _ghost.Set(pose, _ok);
         }
-        if (!confirm || !layout.Place(_prop, _pose)) return;
-        sfx.transform.position = _pose.position;
-        sfx.PlayOneShot(thud, thudVolume);
+        if (!confirm)
+        {
+            if (turned) Thud(turnVolume);
+            return true;
+        }
+        if (!layout.Place(_prop, _pose)) return false;
+        Thud(thudVolume);
         End();
+        return true;
+    }
+
+    void Thud(float volume)
+    {
+        sfx.transform.position = _pose.position;
+        sfx.PlayOneShot(thud, volume);
     }
 
     void End()

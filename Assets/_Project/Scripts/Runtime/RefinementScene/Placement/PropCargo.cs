@@ -12,6 +12,9 @@ public class PropCargo : MonoBehaviour
     [SerializeField] HandReach rightHand;
     [SerializeField] GrindingStation grinder;
 
+    /// <summary>바닥에 내려놓은 재료가 body와 겹침(설비로 덮지 않게).</summary>
+    public bool Blocked(in Footprint body) => ores.FloorBlocked(body);
+
     /// <param name="station">옮긴 설비의 작업 지점(없으면 실린 것도 없음)</param>
     public void Carry(WorkStation station, RigidMove move)
     {

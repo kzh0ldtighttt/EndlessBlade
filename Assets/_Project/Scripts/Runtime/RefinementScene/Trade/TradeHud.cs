@@ -34,7 +34,7 @@ public class TradeHud : MonoBehaviour
     [Tooltip("거절 표시 시간(초). 정산은 E로 확인할 때까지")]
     [SerializeField, Min(0.5f)] float resultSeconds = 4f;
     [Tooltip("정산 항목 하나를 띄우고 다음 항목까지(초)")]
-    [SerializeField, Min(0f)] float stepSeconds = 0.6f;
+    [SerializeField, Min(0f)] float stepSeconds = 0.3f;
 
     float _hideAt;
     int _checkKey = -1, _price = -1;

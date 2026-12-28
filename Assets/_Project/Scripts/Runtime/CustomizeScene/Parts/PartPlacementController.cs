@@ -64,7 +64,7 @@ public class PartPlacementController : MonoBehaviour
         _held3D = SpawnCopy(def);
         _preview = SpawnCopy(def);
         var tint = previewTint * def.tint;
-        PartVisuals.MakeGhost(_preview, ghostMaterial, tint);
+        PartVisuals.MakeGhost(_preview, def, ghostMaterial, tint);
         _ghost = _preview.AddComponent<GhostFade>();
         _ghost.Init(tint, ghostFadeTime);
         _held3D.SetActive(false);

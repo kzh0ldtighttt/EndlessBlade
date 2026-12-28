@@ -18,11 +18,14 @@ MonoBehaviour:
   prefab: {fileID: 8688467083786147558, guid: ba130b7686e936f48ae5df1ccc484840, type: 3}
   scale: {x: 0.35, y: 0.35, z: 0.35}
   attachSound: 2
-  tint: {r: 0.95, g: 0.5, b: 0.42, a: 1}
+  tint: {r: 1, g: 1, b: 1, a: 1}
   sparkle: 0
   sparkleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
   metallic: 0.1
   roughness: 0.65
+  dyeSlot: 0
+  undyedTexture: {fileID: -5390149515647955136, guid: ba130b7686e936f48ae5df1ccc484840, type: 3}
+  undyedColor: {r: 0.2401, g: 0.2269, b: 0.2411, a: 1}
   plug:
     id: plug
     position: {x: 0, y: -0.5, z: 0}

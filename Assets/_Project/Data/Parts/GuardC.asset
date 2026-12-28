@@ -23,6 +23,9 @@ MonoBehaviour:
   sparkleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
   metallic: 0.1
   roughness: 0.65
+  dyeSlot: 0
+  undyedTexture: {fileID: -6404723504821399241, guid: 743da783d6fab5740986046eb69c1701, type: 3}
+  undyedColor: {r: 0.476, g: 0.4583, b: 0.4693, a: 1}
   plug:
     id: plug
     position: {x: 0, y: -0.050189365, z: 0}

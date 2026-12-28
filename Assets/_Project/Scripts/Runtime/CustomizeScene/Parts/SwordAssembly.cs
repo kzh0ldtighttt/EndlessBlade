@@ -40,6 +40,9 @@ public class SwordAssembly : MonoBehaviour
         return found;
     }
 
+    /// <summary>이 검의 칼날이 def를 받음(특수 검은 지정된 가드·손잡이만).</summary>
+    public bool Takes(PartDefinition def) => !TryGetPart(PartSlot.Blade, out var blade, out _) || blade.Takes(def);
+
     /// <summary>이 검의 가드·손잡이가 염색할 수 있는 파츠임.</summary>
     public bool CanDye(PartSlot slot) => TryGetPart(slot, out var def, out _) && def.dyeSlot >= 0;
 
@@ -89,6 +92,7 @@ public class SwordAssembly : MonoBehaviour
     {
         best = default;
         bool found = false;
+        if (!Takes(def)) return false;
         foreach (var kv in _entries)
         {
             var sockets = SocketsOf(kv.Value.def);
@@ -123,6 +127,7 @@ public class SwordAssembly : MonoBehaviour
     /// <summary>처음 조립용: 받을 수 있는 첫 소켓에 붙인다.</summary>
     public bool AutoAttach(PartDefinition def)
     {
+        if (!Takes(def)) return false;
         foreach (var kv in _entries)
         {
             var sockets = SocketsOf(kv.Value.def);

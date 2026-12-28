@@ -27,18 +27,23 @@ public struct RepairJob
 public class RepairTerms : ScriptableObject
 {
     public RepairJob[] jobs;
+    [Tooltip("의뢰 한 장이 특수 검(PartDefinition.signature가 있는 칼날)으로 나올 확률. 나머지는 일반 검")]
+    [Range(0f, 1f)] public float specialChance = 0.25f;
     [Header("맡길 완제품의 파츠(하나씩 뽑음, 조립대 재고와 무관)")]
     public PartDefinition[] guards;
     public PartDefinition[] handles, gems;
 
-    /// <summary>job 의뢰 한 장을 만든다. 맡길 완제품의 파츠는 여기서 한 번만 정한다.</summary>
+    /// <summary>job 의뢰 한 장을 만든다. 맡길 완제품의 파츠는 여기서 한 번만 정한다. 특수 검은 그 칼날에 지정된 가드·손잡이로만 구성한다.</summary>
     public RepairOffer Draw(in RepairJob job, PartDefinition[] blades, System.Random rng)
     {
         PartDefinition Pick(PartDefinition[] from) => from[rng.Next(from.Length)];
-        var sword = new SwordLoadout { blade = Pick(blades) };
-        var guard = Pick(guards);
+        bool special = rng.NextDouble() < specialChance;
+        var pool = Array.FindAll(blades, b => b.IsSpecial == special);
+        var sword = new SwordLoadout { blade = Pick(pool.Length > 0 ? pool : blades) };
+        PartDefinition[] For(PartSlot slot, PartDefinition[] any) => sword.blade.IsSpecial ? Array.FindAll(sword.blade.signature, p => p.slot == slot) : any;
+        var guard = Pick(For(PartSlot.Guard, guards));
         sword.Add(guard, sword.blade);
-        sword.Add(Pick(handles), sword.blade);
+        sword.Add(Pick(For(PartSlot.Handle, handles)), sword.blade);
         if (job.gem) sword.Add(Pick(gems), guard);
         return new RepairOffer(job, sword);
     }

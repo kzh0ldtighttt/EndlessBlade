@@ -8,7 +8,7 @@ public class RepairDesk : MonoBehaviour
     [SerializeField] WorkStation board;
     [SerializeField] RepairBoardView view;
     [SerializeField] RepairTerms terms;
-    [Tooltip("맡길 칼날을 고르는 도안서(고를 수 있는 칼날 중에서 뽑음)")]
+    [Tooltip("맡길 칼날을 고르는 도안서(특수 검까지 모든 칼날 중에서 뽑음)")]
     [SerializeField] DesignLectern lectern;
     [SerializeField] OreSet ores;
     [SerializeField] ForgingController forging;
@@ -31,7 +31,7 @@ public class RepairDesk : MonoBehaviour
     public void OpenBoard()
     {
         if (Order != null || BoardOpen) return;
-        _offers ??= Array.ConvertAll(terms.jobs, j => terms.Draw(j, lectern.Blades, _rng));
+        _offers ??= Array.ConvertAll(terms.jobs, j => terms.Draw(j, lectern.AllBlades, _rng));
         view.Show(_offers);
     }
 

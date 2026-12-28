@@ -158,6 +158,7 @@ public class AssemblyBench : MonoBehaviour
         if (index >= 0 && !Shelf.Has(picks[index].part)) return;
         if (index >= 0 && picks[index].part.slot == PartSlot.Blade) return;   // 칼날 루트(단조 칼날)는 교체하지 않음
         if (index >= 0 && picks[index].part.slot == PartSlot.Ornament && !_fit.IsAttached(PartSlot.Guard)) return;   // 보석은 가드를 붙인 뒤에만
+        if (index >= 0 && !_fit.Takes(picks[index].part)) return;   // 특수 검은 지정된 가드·손잡이만
         if (_selected >= 0) picks[_selected].touch.transform.localPosition = _homes[_selected];
         if (_ghost) { PartVisuals.DestroyGhost(_ghost); Destroy(_ghost); }
         _ghost = null;
@@ -170,7 +171,7 @@ public class AssemblyBench : MonoBehaviour
         _ghost.transform.localScale = pick.part.scale;
         PartVisuals.SetLayer(_ghost, _fit.gameObject.layer);
         var tint = ghostTint * pick.part.tint;
-        PartVisuals.MakeGhost(_ghost, ghostMaterial, tint);
+        PartVisuals.MakeGhost(_ghost, pick.part, ghostMaterial, tint);
         _ghostFade = _ghost.AddComponent<GhostFade>();
         _ghostFade.Init(tint, ghostFade);
     }

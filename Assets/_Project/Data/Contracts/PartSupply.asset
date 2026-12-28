@@ -25,10 +25,6 @@ MonoBehaviour:
     price: 10
     start: 1
     max: 1
-  - part: {fileID: 11400000, guid: 6b2e08de4e01a3c4ca5e3260a1e8ce16, type: 2}
-    price: 10
-    start: 1
-    max: 1
   - part: {fileID: 11400000, guid: 62bd3834469d4c4439b32d82cd9e764f, type: 2}
     price: 15
     start: 1

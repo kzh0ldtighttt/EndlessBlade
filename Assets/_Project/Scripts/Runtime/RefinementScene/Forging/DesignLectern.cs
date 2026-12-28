@@ -18,7 +18,7 @@ public class DesignLectern : MonoBehaviour
     [SerializeField] WorkStation station;
     [SerializeField] OreSet ores;
     [SerializeField] ForgingController forging;
-    [Tooltip("고를 수 있는 도안(첫 번째 = 고르지 않았을 때의 기본 칼날)")]
+    [Tooltip("모든 도안(첫 번째 = 고르지 않았을 때의 기본 칼날). 특수 검은 고를 수 없고, 맡은 검의 도안으로 보일 때만 쓰임")]
     [SerializeField] Design[] designs;
     [Tooltip("양피지 위 윤곽 면(기본 양피지 위에 겹친 투명 면, 윤곽 텍스처를 PropertyBlock으로 바꿈, URP Lit)")]
     [SerializeField] Renderer outline;
@@ -30,8 +30,10 @@ public class DesignLectern : MonoBehaviour
     MaterialPropertyBlock _block;
 
     public WorkStation Station => station;
-    /// <summary>고를 수 있는 칼날들(수주 추첨 대상).</summary>
-    public PartDefinition[] Blades => Array.ConvertAll(designs, d => d.blade);
+    /// <summary>모든 칼날(수리 의뢰 추첨 대상, 특수 검 포함).</summary>
+    public PartDefinition[] AllBlades => Array.ConvertAll(designs, d => d.blade);
+    /// <summary>고를 수 있는 칼날들(수주 추첨 대상, 특수 검 제외).</summary>
+    public PartDefinition[] Blades => Array.FindAll(AllBlades, b => !b.IsSpecial);
     /// <summary>지금 광석의 도안을 바꿀 수 있음(아직 한 번도 치지 않음).</summary>
     public bool CanChange => designs.Length > 1 && forging.Unstruck && !ores.Current.IsFinished;
 
@@ -57,7 +59,9 @@ public class DesignLectern : MonoBehaviour
         if (!CanChange) return;
         var ore = ores.Current;
         var before = ore.Design;
-        ore.SetDesign(designs[(IndexOf(ore.Design) + 1) % designs.Length].blade);
+        int from = IndexOf(before), i = from;
+        do i = (i + 1) % designs.Length; while (i != from && designs[i].blade.IsSpecial);
+        ore.SetDesign(designs[i].blade);
         Show();
         if (ore.Design != before && sfx && flip) sfx.PlayOneShot(flip, flipVolume);   // 광석 교체로 표시만 갱신될 때(Show)는 나지 않음
     }

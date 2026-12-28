@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public enum PartSlot { Blade, Guard, Handle, Ornament }
@@ -30,8 +31,16 @@ public class PartDefinition : ScriptableObject
     public AttachPoint plug;                  // 이 파츠가 소켓에 끼워지는 점 (칼날은 사용 안 함)
     public AttachPoint[] sockets;             // 이 파츠가 다른 파츠를 받는 자리
     public BladeFit fit;                      // 칼날 전용: 이 칼날에 맞춘 부착 위치(없으면 각 파츠의 sockets)
+    [Tooltip("칼날 전용: 특수 검의 완제 도안에 지정한 가드·손잡이. 이것만 붙는다. 비우면 일반 검(모두 붙음)")]
+    public PartDefinition[] signature = Array.Empty<PartDefinition>();
     public Vector3 grip;                      // 핸들 전용: 손바닥에 닿는 쥐는 부분 가운데(파츠 로컬, 메시 단위)
     public float gripRadius;                  // 핸들 전용: 쥐는 부분 반지름(메시 단위, 손가락이 감싸는 굵기)
     public Texture2D grindIcon;               // 칼날 전용: 연마도 아이콘 마스크(도안서 윤곽의 칼날 부분, 칼끝 오른쪽, 읽기 가능)
     public SwordStats baseStats;
+
+    /// <summary>특수 검 칼날: 일반 제작·수주에 나오지 않고 수리 의뢰로만 들어온다.</summary>
+    public bool IsSpecial => signature.Length > 0;
+
+    /// <summary>이 칼날의 검에 part를 붙일 수 있음(조립 후보 표시·부착·의뢰 구성이 함께 쓰는 규칙). 보석은 가드가 받으므로 막지 않음.</summary>
+    public bool Takes(PartDefinition part) => !IsSpecial || part.slot == PartSlot.Ornament || Array.IndexOf(signature, part) >= 0;
 }

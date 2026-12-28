@@ -147,7 +147,7 @@ public class WorkMode : MonoBehaviour
         if (station == anvil) return (motions.Hammer.InHand || !forging.NeedsHammer) && !HiltOverHorn;
         if (station == barrel) return motions.Tongs.Holding && forging.CanQuench;   // 담금질할 차례의 칼날을 물었을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
-        if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding;
+        if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding && (ores.OnLoan || !ore.Design.IsSpecial);   // 특수 검은 수리 의뢰로 맡았을 때만
         if (IsAssembly(station)) return ore.IsLong && !ores.OnLoan && forging.CanAssemble && (motions.Tongs.Holding || hand.Holding || OreAt == station);   // 담금질을 마친 칼날(연마율 무관)을 들었거나 이미 받침에 있음
         if (IsDye(station)) return hand.Holding && !ores.OnLoan && forging.CanAssemble && dye.Accepts(ore);   // 가드·손잡이를 갖춘 검을 오른손에 들었을 때만
         return true;

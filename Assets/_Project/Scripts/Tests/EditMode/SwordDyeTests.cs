@@ -27,6 +27,20 @@ public class SwordDyeTests
     }
 
     [Test]
+    public void EveryGuardAndHandle_CanBeDyed([Values("GuardA", "GuardB", "GuardC", "HandleA", "HandleB", "HandleC", "HandleD")] string id)
+    {
+        var part = Part(id);
+        var materials = part.prefab.GetComponentInChildren<Renderer>().sharedMaterials;
+        Assert.AreEqual(2, materials.Length);
+        Assert.AreEqual("Dye", materials[part.dyeSlot].name);
+        Assert.IsTrue(part.undyedTexture, "염색 안 한 색 텍스처");
+        Assert.AreEqual(Color.white, part.tint, "기본 색은 텍스처에 들어 있음");
+        Assert.IsTrue(_a.AutoAttach(part));
+        _a.SetDye(part.slot, Red);
+        Assert.AreEqual(Red, _a.DyeOf(part.slot));
+    }
+
+    [Test]
     public void SameParts_KeepTheirOwnColors()
     {
         _a.SetDye(PartSlot.Guard, Red);

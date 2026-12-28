@@ -55,8 +55,8 @@ public static class PartVisuals
         }
     }
 
-    /// <summary>원본 텍스처는 유지한 채 반투명 재질로 바꾼다.</summary>
-    public static void MakeGhost(GameObject go, Material ghost, Color tint)
+    /// <summary>텍스처는 유지한 채 반투명 재질로 바꾼다. 염색 슬롯은 중립색 대신 염색 안 한 원래 색으로 보인다(붙인 모습과 같게).</summary>
+    public static void MakeGhost(GameObject go, PartDefinition def, Material ghost, Color tint)
     {
         foreach (var r in go.GetComponentsInChildren<Renderer>(true))
         {
@@ -65,7 +65,7 @@ public static class PartVisuals
             for (int i = 0; i < mats.Length; i++)
             {
                 var m = new Material(ghost);
-                var tex = FindBaseTexture(src[i]);
+                var tex = i == def.dyeSlot && def.undyedTexture ? def.undyedTexture : FindBaseTexture(src[i]);
                 if (tex != null) m.SetTexture("_BaseMap", tex);
                 m.SetColor("_BaseColor", tint);
                 mats[i] = m;

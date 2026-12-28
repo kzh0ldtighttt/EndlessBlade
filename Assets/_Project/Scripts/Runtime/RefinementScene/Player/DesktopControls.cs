@@ -67,10 +67,11 @@ public class DesktopControls : MonoBehaviour
             if (use) assistantMenu.Close(); else hud.ShowScreen();
             return;
         }
-        if (trade && trade.ResultOpen)   // 정산 결과: E로 확인할 때까지
+        if (trade && trade.ResultOpen)   // 정산 결과: E로 확인할 때까지 이동·시점만 됨(E는 확인에만 쓰임)
         {
             hud.ShowScreen("corner.confirm");
             if (use) trade.ConfirmResult();
+            if (!work.Busy) Walk(keyboard, mouse, relocked);
             return;
         }
         if (_inspecting) { Inspect(keyboard, mouse); return; }
@@ -83,7 +84,7 @@ public class DesktopControls : MonoBehaviour
     void Roam(Keyboard keyboard, Mouse mouse, bool use, bool relocked)
     {
         var delta = mouse.delta.ReadValue();
-        var move = new Vector2(Axis(keyboard.dKey, keyboard.aKey), _muteWS ? 0f : Axis(keyboard.wKey, keyboard.sKey));
+        var move = MoveInput(keyboard);
         if (mouse.rightButton.isPressed && forging.InFire) { player.LookAround(delta); return; }   // 화로 가열 중 우클릭 드래그 = 둘러보기(집게·재료는 불 속 그대로)
         if (player.LookingAround)   // 놓은 뒤엔 그 각도 유지, 다음 조작(시선·이동·E)이 들어오면 작업 시점으로 되돌린 뒤 이어서
         {
@@ -93,8 +94,7 @@ public class DesktopControls : MonoBehaviour
             return;
         }
         if (_pendingUse) { use = true; _pendingUse = false; }
-        if (!relocked) player.Turn(delta * degreesPerPixel);   // 커서를 잠근 프레임의 튐은 버림
-        player.Move(move);
+        Walk(keyboard, mouse, relocked);
         float wheel = Notches(mouse);
         if (placement && placement.Active)
         {
@@ -129,6 +129,14 @@ public class DesktopControls : MonoBehaviour
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
         else work.Handle(action, station, aimedOre);
+    }
+
+    Vector2 MoveInput(Keyboard keyboard) => new Vector2(Axis(keyboard.dKey, keyboard.aKey), _muteWS ? 0f : Axis(keyboard.wKey, keyboard.sKey));
+
+    void Walk(Keyboard keyboard, Mouse mouse, bool relocked)
+    {
+        if (!relocked) player.Turn(mouse.delta.ReadValue() * degreesPerPixel);   // 커서를 잠근 프레임의 튐은 버림
+        player.Move(MoveInput(keyboard));
     }
 
     void Work(Keyboard keyboard, Mouse mouse, bool use, bool relocked)

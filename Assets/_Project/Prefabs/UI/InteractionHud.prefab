@@ -7415,7 +7415,7 @@ MonoBehaviour:
   resultFame: {fileID: 727827347205980683}
   resultTime: {fileID: 8653767401846999636}
   resultSeconds: 4
-  stepSeconds: 0.6
+  stepSeconds: 0.3
 --- !u!1 &8855008333511359155
 GameObject:
   m_ObjectHideFlags: 0

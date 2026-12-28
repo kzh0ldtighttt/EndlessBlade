@@ -85,6 +85,11 @@ public class LocalizationTests
         Measure(corner, string.Format(get("corner.inspect"), "W/S", get("key.wheelClick")), font, bad);
         Measure(corner, string.Format(get("corner.placing"), get("key.wheel"), "E", "Q"), font, bad);
         Measure(corner, string.Format(get("corner.widthEdit"), get("key.wheelUp"), get("key.wheelDown"), "E"), font, bad);
+        Measure(corner, string.Format(get("corner.dye"), "E", "Q"), font, bad);
+        Measure(corner, string.Format(get("corner.confirm"), "E"), font, bad);
+        foreach (var prefab in new[] { "DyeScreen", "AssistantScreen" })
+            foreach (var label in Load(prefab).GetComponentsInChildren<LocalizedText>(true))
+                Measure(label.GetComponent<Text>(), get(new SerializedObject(label).FindProperty("key").stringValue), font, bad);
         var board = Load("RepairBoard");
         Measure(board.GetComponentsInChildren<LocalizedText>(true).Last().GetComponent<Text>(), get("repair.accept"), font, bad);
         var slip = new SerializedObject(board.GetComponent<RepairBoardView>()).FindProperty("slips").GetArrayElementAtIndex(0);

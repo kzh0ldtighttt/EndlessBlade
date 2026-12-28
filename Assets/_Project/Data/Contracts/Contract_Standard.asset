@@ -20,6 +20,9 @@ MonoBehaviour:
   basePrice: 100
   grindBonus: {x: 0.1, y: 0.3}
   quenchBonus: {x: 0.1, y: 0.3}
+  sectionSeconds: {x: 120, y: 120, z: 120}
+  timeBonus: {x: 0.5, y: 0.2}
+  latePayRate: 0.5
   satisfiedFame: 2
   unsatisfiedFame: 0
   gemPrice: 40

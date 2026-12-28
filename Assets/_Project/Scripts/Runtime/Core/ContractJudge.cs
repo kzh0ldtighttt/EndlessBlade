@@ -25,11 +25,12 @@ public struct TradeNeed
 public struct Settlement
 {
     public Refusal refusal;
-    public int basePay, grindBonus, quenchBonus, gemPay, fame;
-    public int Total => basePay + grindBonus + quenchBonus + gemPay;
+    public int basePay, timeBonus, grindBonus, quenchBonus, gemPay, fame;
+    public int Total => basePay + timeBonus + grindBonus + quenchBonus + gemPay;
 }
 
-/// <summary>수주와 제출한 검으로 거절·대금·보너스·명성을 정한다(씬과 무관한 순수 로직). 보너스는 항목마다 따로: 만족 목표에 도달하면 높은 배율, 아니면 낮은 배율.</summary>
+/// <summary>수주와 제출한 검으로 거절·대금·보너스·명성을 정한다(씬과 무관한 순수 로직). 보너스는 항목마다 따로: 만족 목표에 도달하면 높은 배율, 아니면 낮은 배율.
+/// 시간 보너스와 시간 소진 감액은 판정하는 순간의 구간으로 정하고, 품질 보너스는 언제나 감액 전 기본 대금 기준이다.</summary>
 public static class ContractJudge
 {
     public static Settlement Judge(SwordOrder o, SwordFacts f)
@@ -38,9 +39,11 @@ public static class ContractJudge
         if (r.refusal != Refusal.None) return r;
         var c = o.terms;
         bool grind = f.grindPercent >= o.goalGrind, quench = f.quenches >= o.goalQuench;
-        r.basePay = c.basePrice;
-        r.grindBonus = Bonus(c.basePrice, grind ? c.grindBonus.y : c.grindBonus.x);
-        r.quenchBonus = Bonus(c.basePrice, quench ? c.quenchBonus.y : c.quenchBonus.x);
+        int section = o.Section;
+        r.basePay = section == SwordOrder.Sections ? Share(c.basePrice, c.latePayRate) : c.basePrice;
+        r.timeBonus = section < 2 ? Share(c.basePrice, c.timeBonus[section]) : 0;
+        r.grindBonus = Share(c.basePrice, grind ? c.grindBonus.y : c.grindBonus.x);
+        r.quenchBonus = Share(c.basePrice, quench ? c.quenchBonus.y : c.quenchBonus.x);
         r.gemPay = f.gem ? c.gemPrice : 0;
         r.fame = (grind && quench ? c.satisfiedFame : c.unsatisfiedFame) + (f.gem ? c.gemFame : 0);
         return r;
@@ -50,5 +53,5 @@ public static class ContractJudge
     public static Refusal Check(in TradeNeed need, in SwordFacts f) =>
         (f.design != need.design ? Refusal.WrongDesign : 0) | (f.grindPercent < need.minGrind ? Refusal.LowGrind : 0) | (f.quenches < need.minQuench ? Refusal.LowQuench : 0);
 
-    static int Bonus(int price, float rate) => (int)Math.Round((double)price * rate, MidpointRounding.AwayFromZero);
+    static int Share(int price, float rate) => (int)Math.Round((double)price * rate, MidpointRounding.AwayFromZero);
 }

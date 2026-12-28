@@ -6,6 +6,7 @@ public static class PartVisuals
     static readonly int Metallic = Shader.PropertyToID("metallicFactor");
     static readonly int Roughness = Shader.PropertyToID("roughnessFactor");
     static readonly int BaseColor = Shader.PropertyToID("baseColorFactor");
+    static readonly int BaseTexture = Shader.PropertyToID("baseColorTexture");
     public static readonly int Emissive = Shader.PropertyToID("emissiveFactor");
 
     public static void SetLayer(GameObject go, int layer)
@@ -35,6 +36,22 @@ public static class PartVisuals
             block.SetColor(BaseColor, def.tint);
             block.SetColor(Emissive, def.sparkle ? def.sparkleColor * 0.2f : Color.black);
             r.SetPropertyBlock(block);
+        }
+        ApplyDye(go, def, null);
+    }
+
+    /// <summary>염색 슬롯의 색만 바꾼다(재질의 중립색 텍스처에 곱함, null = 원래 텍스처와 파츠 색). 광택·발광은 렌더러 값을 그대로 따르고, 나머지 슬롯은 건드리지 않는다.</summary>
+    public static void ApplyDye(GameObject go, PartDefinition def, Color? dye)
+    {
+        if (def.dyeSlot < 0) return;
+        var block = new MaterialPropertyBlock();
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            if (def.dyeSlot >= r.sharedMaterials.Length) continue;
+            r.GetPropertyBlock(block);
+            block.SetColor(BaseColor, dye ?? def.tint);
+            if (!dye.HasValue && def.undyedTexture) block.SetTexture(BaseTexture, def.undyedTexture);
+            r.SetPropertyBlock(block, def.dyeSlot);   // 슬롯 값이 렌더러 값보다 우선
         }
     }
 

@@ -9,6 +9,7 @@ public class SwordRecord
     public string bladeInstanceId;
     public string bladePartId;
     public string guardPartId, handlePartId;
+    public string guardDye, handleDye;   // 염색한 색(RRGGBB). 비어 있으면 파츠 기본 색
     public List<OrnamentRecord> ornaments = new List<OrnamentRecord>();   // 소켓마다 하나
     public string swordName;
     public float mastery;

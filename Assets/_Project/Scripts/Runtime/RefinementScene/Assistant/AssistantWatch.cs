@@ -14,6 +14,8 @@ public class AssistantWatch : MonoBehaviour
     }
 
     [SerializeField] AssistantWalker walker;
+    [Tooltip("시킨 보충이 있으면 구경을 새로 시작하지 않음")]
+    [SerializeField] AssistantRestock restock;
     [SerializeField] ForgingController forging;
     [SerializeField] WorkMode work;
     [Tooltip("작업 모드 화면: 진입 때 플레이어가 옮겨 설 자리(모루 앞·연마대 GrindStand)를 구경 자리 기준으로 씀")]
@@ -59,7 +61,7 @@ public class AssistantWatch : MonoBehaviour
         if (now == _work) return;
         if (Watching) { Watching = false; walker.Resume(); }
         _work = now;
-        if (now < 0) return;
+        if (now < 0 || restock.Ordered) return;
         Rolls++;
         if (_rng.NextDouble() >= chance) return;
         Watching = Go(now > 0 ? stations[now - 1].station : null);

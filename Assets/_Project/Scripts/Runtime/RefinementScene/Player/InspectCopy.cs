@@ -49,6 +49,15 @@ public sealed class InspectCopy
             color.a *= alpha;
             _block.SetColor(ColorId, color);
             _copies[i].SetPropertyBlock(_block);
+            for (int m = 0; m < _solid[i].Length; m++)   // 슬롯마다 따로 칠한 값(염색)
+            {
+                _sources[i].GetPropertyBlock(_block, m);
+                if (_block.isEmpty) continue;
+                color = _block.GetColor(ColorId);
+                color.a *= alpha;
+                _block.SetColor(ColorId, color);
+                _copies[i].SetPropertyBlock(_block, m);
+            }
         }
         _opaque = opaque;
     }

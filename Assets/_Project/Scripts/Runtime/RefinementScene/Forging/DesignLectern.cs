@@ -22,6 +22,10 @@ public class DesignLectern : MonoBehaviour
     [SerializeField] Design[] designs;
     [Tooltip("양피지 위 윤곽 면(기본 양피지 위에 겹친 투명 면, 윤곽 텍스처를 PropertyBlock으로 바꿈, URP Lit)")]
     [SerializeField] Renderer outline;
+    [Tooltip("도안이 바뀔 때 나는 소리(환경설정 볼륨은 SfxVolume이 곱함)")]
+    [SerializeField] AudioSource sfx;
+    [SerializeField] AudioClip flip;
+    [SerializeField, Range(0f, 1f)] float flipVolume = 0.8f;
 
     MaterialPropertyBlock _block;
 
@@ -52,8 +56,10 @@ public class DesignLectern : MonoBehaviour
     {
         if (!CanChange) return;
         var ore = ores.Current;
+        var before = ore.Design;
         ore.SetDesign(designs[(IndexOf(ore.Design) + 1) % designs.Length].blade);
         Show();
+        if (ore.Design != before && sfx && flip) sfx.PlayOneShot(flip, flipVolume);   // 광석 교체로 표시만 갱신될 때(Show)는 나지 않음
     }
 
     int IndexOf(PartDefinition blade)

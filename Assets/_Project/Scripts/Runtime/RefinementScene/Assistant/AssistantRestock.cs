@@ -1,7 +1,8 @@
 using UnityEngine;
 
 /// <summary>조수의 파츠 보충: 조립대 재고가 비고 소지금으로 채울 수 있으면, 배회 중 서 있을 때 조립대 옆으로 걸어가 도착한 뒤 값을 치르고 채운다.
-/// 가는 길에 다른 행동(구경·볼 꼬집기)이 끼어들거나 막히면 아무것도 치르지 않고 그만두고, retrySeconds 뒤 다시 살핀다.</summary>
+/// 가는 길에 다른 행동(구경·볼 꼬집기)이 끼어들거나 막히면 아무것도 치르지 않고 그만두고, retrySeconds 뒤 다시 살핀다.
+/// 플레이어가 시키면(Order) 채울 때까지 구경·메롱보다 먼저 고른다. 하던 행동은 끊지 않고 마친 뒤에 간다.</summary>
 public class AssistantRestock : MonoBehaviour
 {
     [SerializeField] AssistantWalker walker;
@@ -26,6 +27,17 @@ public class AssistantRestock : MonoBehaviour
 
     /// <summary>보충하러 가는 중이거나 채우는 중.</summary>
     public bool Running => _state != State.Watch;
+    /// <summary>플레이어가 시킨 보충이 남아 있음(다른 행동은 새로 시작하지 않음).</summary>
+    public bool Ordered { get; private set; }
+    /// <summary>시킬 수 있음: 채울 것과 돈이 있고, 이미 시켰거나 하는 중이 아님.</summary>
+    public bool CanOrder => !Ordered && !Running && bench.Shelf.CanRefill(trade.Purse.Money);
+
+    public void Order()
+    {
+        if (!CanOrder) return;
+        Ordered = true;
+        _wait = 0f;
+    }
 
     void Update()
     {
@@ -33,6 +45,7 @@ public class AssistantRestock : MonoBehaviour
         switch (_state)
         {
             case State.Watch:
+                if (Ordered && !bench.Shelf.CanRefill(trade.Purse.Money)) Ordered = false;   // 기다리는 사이 채울 것이나 돈이 없어짐
                 if ((_wait -= Time.deltaTime) > 0f || !walker.Idle || !bench.Shelf.CanRefill(trade.Purse.Money)) return;
                 if (!Go()) _wait = retrySeconds;
                 return;
@@ -47,6 +60,7 @@ public class AssistantRestock : MonoBehaviour
             case State.Place:
                 if ((_wait -= Time.deltaTime) > 0f) return;
                 bench.Shelf.Refill(trade.Purse);
+                Ordered = false;
                 _state = State.Leave;
                 _wait = placeSeconds;
                 return;

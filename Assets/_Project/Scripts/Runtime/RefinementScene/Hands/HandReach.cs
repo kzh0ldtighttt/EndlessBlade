@@ -52,9 +52,9 @@ public class HandReach : MonoBehaviour
 
     [Header("빈손 대기(정지해 있을 때만, 이 손만)")]
     [Tooltip("손목이 오르내리는 폭(m, 가운데에서 한쪽)")]
-    [SerializeField, Min(0f)] float swayHeight = 0.005f;
+    [SerializeField, Min(0f)] float swayHeight = 0.0075f;
     [Tooltip("손목이 기우는 각도(도: 앞뒤, 옆)")]
-    [SerializeField] Vector2 swayTilt = new Vector2(1.6f, 1.2f);
+    [SerializeField] Vector2 swayTilt = new Vector2(2.4f, 1.8f);
     [Tooltip("한 번 오르내리는 시간(초). 두 손을 다르게 두면 동시에 반복되지 않음")]
     [SerializeField, Min(0.5f)] float swaySeconds = 4.4f;
     [Tooltip("시작 위치(주기 대비 0~1). 두 손을 다르게")]

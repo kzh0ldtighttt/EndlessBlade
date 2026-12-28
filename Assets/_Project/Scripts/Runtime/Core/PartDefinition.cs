@@ -23,6 +23,10 @@ public class PartDefinition : ScriptableObject
     public Color sparkleColor = new Color(0.75f, 0.45f, 1f);
     [Range(0f, 1f)] public float metallic = 0.1f;    // 광택: 금속성
     [Range(0f, 1f)] public float roughness = 0.65f;    // 광택: 거칠기(낮을수록 반짝임)
+    [Tooltip("염색대에서 색을 바꿀 재질 슬롯(중립색 텍스처). -1 = 염색할 수 없음")]
+    [Min(-1)] public int dyeSlot = -1;
+    public Texture undyedTexture;             // 염색 안 한 동안 염색 슬롯에 쓰는 원래 색 텍스처
+    public Color undyedColor = Color.white;   // 염색 화면에서 원래 색을 나타내는 칩 색
     public AttachPoint plug;                  // 이 파츠가 소켓에 끼워지는 점 (칼날은 사용 안 함)
     public AttachPoint[] sockets;             // 이 파츠가 다른 파츠를 받는 자리
     public BladeFit fit;                      // 칼날 전용: 이 칼날에 맞춘 부착 위치(없으면 각 파츠의 sockets)

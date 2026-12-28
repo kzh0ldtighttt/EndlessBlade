@@ -182,11 +182,11 @@ public class InteractionHud : MonoBehaviour
         grindStat.Hide();
     }
 
-    /// <summary>게시판 화면: 조준점을 끄고 닫기 안내만.</summary>
-    public void ShowBoard()
+    /// <summary>화면이 입력을 받는 동안(게시판·보조 화면·정산 결과·염색): 조준점을 끄고 우측 하단 안내만.</summary>
+    public void ShowScreen(string cornerKey = "corner.close")
     {
         ClearAim();
-        Corner("corner.close");
+        Corner(cornerKey);
     }
 
     public void Clear()
@@ -209,8 +209,10 @@ public class InteractionHud : MonoBehaviour
         switch (_cornerKey)
         {
             case "corner.close":
+            case "corner.confirm":
             case "corner.leave": return Loc.Get(_cornerKey, PlayKeys.Use);
             case "corner.inspect": return Loc.Get(_cornerKey, PlayKeys.LampUp + "/" + PlayKeys.LampDown, Loc.Get("key.wheelClick"));
+            case "corner.dye": return Loc.Get(_cornerKey, PlayKeys.Use, PlayKeys.Place);
             case "corner.placing": return Loc.Get(_cornerKey, Loc.Get("key.wheel"), PlayKeys.Use, PlayKeys.Place);
             case "corner.widthEdit": return Loc.Get(_cornerKey, Loc.Get("key.wheelUp"), Loc.Get("key.wheelDown"), PlayKeys.Use);
             default: return "";

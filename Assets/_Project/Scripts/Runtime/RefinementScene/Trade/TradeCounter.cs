@@ -47,6 +47,9 @@ public class TradeCounter : MonoBehaviour
     /// <summary>게시판 화면이 떠 있음(이동·조준 대신 화면이 입력을 받음).</summary>
     public bool BoardOpen => repair.BoardOpen;
     public void CloseBoard() => repair.CloseBoard();
+    /// <summary>정산 결과가 확인을 기다림.</summary>
+    public bool ResultOpen => tradeHud.ResultOpen;
+    public void ConfirmResult() => tradeHud.ConfirmResult();
     bool Free => _order == null && repair.Order == null;
 
     void Start()
@@ -55,6 +58,13 @@ public class TradeCounter : MonoBehaviour
         _purse.Earn(startMoney, 0);
         tradeHud.HideOrder();
         repair.Accepted += () => tradeHud.ShowOrder(repair.Order.Need);
+    }
+
+    void Update()
+    {
+        if (_order == null || _selling) return;   // 납품을 확정하면 그 순간의 구간에서 멈춤
+        _order.Tick(Time.deltaTime);
+        tradeHud.ShowTime(_order);
     }
 
     /// <summary>창구를 조준한 프레임: 할 일이 있으면 안내, use면 실행. 할 일이 없으면 안내 없이 무시.</summary>
@@ -78,7 +88,7 @@ public class TradeCounter : MonoBehaviour
         hud.ShowPrompt(can ? "prompt.order" : "");
         if (!use || !can) return;
         _order = SwordOrder.Draw(terms, lectern.Blades, forging.MaxQuenches, _rng);
-        tradeHud.ShowOrder(_order.Need);
+        tradeHud.ShowOrder(_order.Need, _order);
         if (orderBell) orderBell.Ring(true);
     }
 

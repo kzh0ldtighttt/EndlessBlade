@@ -1,9 +1,10 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 /// <summary>커스터마이즈에서 완성한 검을 다음 씬으로 넘기는 조립 정보(실행 중에만 유지, 저장 안 됨).</summary>
 public class SwordLoadout
 {
-    public struct Part { public PartDefinition def; public PartSlot host; public int socket; }
+    public struct Part { public PartDefinition def; public PartSlot host; public int socket; public Color? dye; }
 
     public static SwordLoadout Current;
     public PartDefinition blade;
@@ -14,7 +15,7 @@ public class SwordLoadout
         var loadout = new SwordLoadout { blade = blade };
         var list = new List<SwordAssembly.Attachment>();
         assembly.CollectAttachments(list);
-        foreach (var a in list) loadout.parts.Add(new Part { def = a.def, host = a.hostDef.slot, socket = a.socket });
+        foreach (var a in list) loadout.parts.Add(new Part { def = a.def, host = a.hostDef.slot, socket = a.socket, dye = a.dye });
         return loadout;
     }
 
@@ -39,6 +40,9 @@ public class SwordLoadout
         for (int pass = 0; pass < 2; pass++)
             foreach (var p in parts)
                 if ((p.host == PartSlot.Blade) == (pass == 0) && assembly.TryGetSocketPose(p.host, p.socket, out var pose))
+                {
                     assembly.Attach(p.def, new SocketHit { host = p.host, index = p.socket, pose = pose });
+                    if (p.dye.HasValue) assembly.SetDye(p.def.slot, p.dye);
+                }
     }
 }

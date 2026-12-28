@@ -12,8 +12,9 @@ public class ContractJudgeTests
     {
         _a = ScriptableObject.CreateInstance<PartDefinition>();
         _b = ScriptableObject.CreateInstance<PartDefinition>();
-        _terms = ScriptableObject.CreateInstance<SwordContract>();   // 기본값: 100G, 보너스 10%/30%, 만족 명성 2, 보석 40G·1
+        _terms = ScriptableObject.CreateInstance<SwordContract>();   // 기본값: 100G, 보너스 10%/30%, 만족 명성 2, 보석 40G·1, 구간 120초씩, 시간 보너스 50%/20%, 소진 뒤 50%
         _o = new SwordOrder(_terms, _a, 30, 80, 1, 3);
+        _o.Tick(240f);   // 3구간: 시간 보너스도 감액도 없음
     }
 
     [TearDown]
@@ -60,6 +61,48 @@ public class ContractJudgeTests
         var r = ContractJudge.Judge(_o, f);
         Assert.AreEqual(200, r.Total);
         Assert.AreEqual(3, r.fame);
+    }
+
+    [TestCase(0f, 0, 100, 50)]
+    [TestCase(119.9f, 0, 100, 50)]
+    [TestCase(120f, 1, 100, 20)]
+    [TestCase(239.9f, 1, 100, 20)]
+    [TestCase(240f, 2, 100, 0)]
+    [TestCase(359.9f, 2, 100, 0)]
+    [TestCase(360f, 3, 50, 0)]
+    [TestCase(9999f, 3, 50, 0)]
+    public void Time_ChangesOnlyBasePayAndTimeBonus(float seconds, int section, int basePay, int timeBonus)
+    {
+        var o = new SwordOrder(_terms, _a, 30, 80, 1, 3);
+        o.Tick(seconds);
+        var f = F(80, 3);
+        f.gem = true;
+        var r = ContractJudge.Judge(o, f);
+        Assert.AreEqual(section, o.Section);
+        Assert.AreEqual(Refusal.None, r.refusal);
+        Assert.AreEqual(basePay, r.basePay);
+        Assert.AreEqual(timeBonus, r.timeBonus);
+        Assert.AreEqual(30, r.grindBonus);
+        Assert.AreEqual(30, r.quenchBonus);
+        Assert.AreEqual(40, r.gemPay);
+        Assert.AreEqual(basePay + timeBonus + 100, r.Total);
+        Assert.AreEqual(3, r.fame);
+    }
+
+    [Test]
+    public void Bar_EmptiesSectionBySection_AndNextOrderStartsFull()
+    {
+        var o = new SwordOrder(_terms, _a, 30, 80, 1, 3);
+        o.Tick(60f);
+        Assert.AreEqual(0.5f, o.Left(0), 1e-4f);
+        o.Tick(60f);
+        Assert.AreEqual(0f, o.Left(0));
+        Assert.AreEqual(1f, o.Left(1));
+        o.Tick(240f);
+        Assert.AreEqual(0f, o.Left(2));
+        var next = SwordOrder.Draw(_terms, new[] { _a }, 3, new System.Random(1));
+        Assert.AreEqual(0, next.Section);
+        for (int i = 0; i < SwordOrder.Sections; i++) Assert.AreEqual(1f, next.Left(i));
     }
 
     [Test]

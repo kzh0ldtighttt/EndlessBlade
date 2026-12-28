@@ -13,10 +13,10 @@ public struct SocketHit
 /// <summary>검에 붙은 파츠를 슬롯별로 관리한다. 위치는 소켓/플러그 데이터로 계산한다.</summary>
 public class SwordAssembly : MonoBehaviour
 {
-    class Entry { public PartDefinition def; public GameObject go; public PartSlot? host; public int socket; }
+    class Entry { public PartDefinition def; public GameObject go; public PartSlot? host; public int socket; public Color? dye; }
 
     /// <summary>붙은 파츠 하나와 그 파츠가 끼워진 소켓 (블레이드 에디터 저장용).</summary>
-    public struct Attachment { public PartDefinition def, hostDef; public Transform tr, hostTr; public int socket; }
+    public struct Attachment { public PartDefinition def, hostDef; public Transform tr, hostTr; public int socket; public Color? dye; }
 
     BladeFit _fit;   // 루트 칼날의 부착 위치(없으면 공용 소켓)
     // 칼날별 값은 칼날 자신의 소켓(가드·핸들 자리)만. 보석 자리는 항상 가드 정의 값(칼날 공용).
@@ -38,6 +38,20 @@ public class SwordAssembly : MonoBehaviour
         def = found ? e.def : null;
         part = found ? e.go.transform : null;
         return found;
+    }
+
+    /// <summary>이 검의 가드·손잡이가 염색할 수 있는 파츠임.</summary>
+    public bool CanDye(PartSlot slot) => TryGetPart(slot, out var def, out _) && def.dyeSlot >= 0;
+
+    /// <summary>염색한 색(null = 파츠 기본 색). 파츠를 바꿔 끼우면 새 파츠는 기본 색부터.</summary>
+    public Color? DyeOf(PartSlot slot) => _entries.TryGetValue((slot, slot, 0), out var e) ? e.dye : null;
+
+    public void SetDye(PartSlot slot, Color? dye)
+    {
+        if (!CanDye(slot)) return;
+        var e = _entries[(slot, slot, 0)];
+        e.dye = dye;
+        PartVisuals.ApplyDye(e.go, e.def, dye);
     }
 
     public bool IsAttached(PartSlot slot)
@@ -169,7 +183,7 @@ public class SwordAssembly : MonoBehaviour
         foreach (var e in _entries.Values)
         {
             if (e.host == null || !e.go || !_entries.TryGetValue((e.host.Value, e.host.Value, 0), out var h) || !h.go) continue;
-            into.Add(new Attachment { def = e.def, tr = e.go.transform, hostDef = h.def, hostTr = h.go.transform, socket = e.socket });
+            into.Add(new Attachment { def = e.def, tr = e.go.transform, hostDef = h.def, hostTr = h.go.transform, socket = e.socket, dye = e.dye });
         }
     }
 

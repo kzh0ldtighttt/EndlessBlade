@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 설비 조준 Q = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 염색대·보조 화면은 마우스로 고름, 설비 조준 Q = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -22,6 +22,8 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] DesignLectern lectern;
     [Tooltip("수주·납품 창구(조준하면 작업 모드 대신 창구 안내·E). 비우면 없음")]
     [SerializeField] TradeCounter trade;
+    [Tooltip("보조에게 일을 시키는 화면")]
+    [SerializeField] AssistantMenu assistantMenu;
     [Tooltip("종에 손이 닿는지")]
     [SerializeField] ArmReach reach;
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
@@ -32,6 +34,9 @@ public class DesktopControls : MonoBehaviour
     bool _pendingPress, _pendingUse, _pendingRoll;
     bool _muteWS;   // 감상 중 누른 W/S를 뗄 때까지 이동·연마로 넘기지 않음
     Ray _pendingRay;
+
+    /// <summary>마우스로 고르는 화면(게시판·보조)이 떠 있음.</summary>
+    bool PickingScreen => (trade && trade.BoardOpen) || (assistantMenu && assistantMenu.IsOpen);
 
     void OnDisable() => Cursor.lockState = CursorLockMode.None;
 
@@ -54,7 +59,18 @@ public class DesktopControls : MonoBehaviour
         }   // 휠 = 폭, E = 확정만(이동·시점·감상 없음)
         if (trade && trade.BoardOpen)   // 게시판 화면: 마우스로 고르고 E로 닫음(이동·시점 없음)
         {
-            if (use) trade.CloseBoard(); else hud.ShowBoard();
+            if (use) trade.CloseBoard(); else hud.ShowScreen();
+            return;
+        }
+        if (assistantMenu && assistantMenu.IsOpen)   // 보조 화면: 게시판과 같은 방식
+        {
+            if (use) assistantMenu.Close(); else hud.ShowScreen();
+            return;
+        }
+        if (trade && trade.ResultOpen)   // 정산 결과: E로 확인할 때까지
+        {
+            hud.ShowScreen("corner.confirm");
+            if (use) trade.ConfirmResult();
             return;
         }
         if (_inspecting) { Inspect(keyboard, mouse); return; }
@@ -119,6 +135,7 @@ public class DesktopControls : MonoBehaviour
     {
         _leaving |= use;   // 동작 중에 누르면 끝난 뒤 종료
         if (work.Assembling) { Assemble(keyboard, mouse, relocked); return; }
+        if (work.Dyeing) { Dye(keyboard, use); return; }
         hud.ShowWork(!work.Busy, !work.Grinding && !work.Quenching);   // 조준점은 연마대와 자동 담금질 중에만 숨김
         if (work.Grinding && forging.Step == ForgeStep.Ground) _muteWS = true;   // 100%로 자동 종료될 때 누르고 있던 S가 이동으로 이어지지 않게
         // 우클릭을 누른 채 끄는 동안만 둘러보기(시점만, 크랭크·타격으로 넘기지 않음). 떼면 그 각도 유지, 작업 입력이 오면 작업 구도로 되돌린 뒤 실행
@@ -174,6 +191,16 @@ public class DesktopControls : MonoBehaviour
         if (mouse.leftButton.wasPressedThisFrame) work.Press(ray);
     }
 
+    /// <summary>염색대: 색은 화면의 칩을 마우스로 고르고, E = 확정, Q = 취소(염색 전 색). 둘 다 검을 들고 나온다.</summary>
+    void Dye(Keyboard keyboard, bool use)
+    {
+        bool ready = !work.Busy && work.Dye.Active;
+        hud.ShowScreen(ready ? "corner.dye" : "");
+        if (!ready || (!use && !keyboard[PlayKeys.Place].wasPressedThisFrame)) return;
+        if (use) work.Dye.Confirm();
+        work.Leave();
+    }
+
     void Inspect(Keyboard keyboard, Mouse mouse)
     {
         if (!inspect.Active) { _inspecting = false; _waitRelease = _muteWS = true; return; }
@@ -197,8 +224,8 @@ public class DesktopControls : MonoBehaviour
         // 창 전환·브라우저 Esc 등으로 잠금만 풀린 경우(Esc가 게임에 오지 않을 수 있음) 일시 정지로 본다
         if (_locked && _wasLocked && Cursor.lockState != CursorLockMode.Locked && !GamePause.BlocksInput) GamePause.Request();
         _wasLocked = Cursor.lockState == CursorLockMode.Locked;
-        if (!GamePause.IsPaused) Cursor.visible = trade && trade.BoardOpen;   // 일시 정지 중에는 GamePause가 정함
-        bool locked = !GamePause.IsPaused && (!work.Working || work.Assembling) && !(trade && trade.BoardOpen);
+        if (!GamePause.IsPaused) Cursor.visible = PickingScreen || work.Dyeing;   // 일시 정지 중에는 GamePause가 정함
+        bool locked = !GamePause.IsPaused && (!work.Working || work.Assembling) && !PickingScreen;
         if (locked == _locked) return false;
         _locked = locked;
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;

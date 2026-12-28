@@ -17,12 +17,20 @@ public class SwordContract : ScriptableObject
     public Vector2Int quenchExtra = new Vector2Int(1, 2);
 
     [Header("대금(G)")]
-    [Tooltip("기본 대금. 최소치를 채우면 항상 전액")]
+    [Tooltip("기본 대금. 최소치를 채우면 전액, 제한 시간이 바닥난 뒤에는 latePayRate만큼")]
     [Min(0)] public int basePrice = 100;
     [Tooltip("연마 보너스 배율(기본 대금 기준): x = 최소치 이상·만족 목표 미만, y = 만족 목표 도달")]
     public Vector2 grindBonus = new Vector2(0.1f, 0.3f);
     [Tooltip("담금질 보너스 배율(기본 대금 기준): x = 최소치 이상·만족 목표 미만, y = 만족 목표 도달")]
     public Vector2 quenchBonus = new Vector2(0.1f, 0.3f);
+
+    [Header("제한 시간(수주 순간부터, 일시 정지 중엔 멈춤)")]
+    [Tooltip("1·2·3구간 길이(초) = x·y·z. 다 지나도 수주는 유지됨")]
+    public Vector3 sectionSeconds = new Vector3(120f, 120f, 120f);
+    [Tooltip("시간 보너스 배율(기본 대금 기준): x = 1구간 납품, y = 2구간 납품. 3구간부터 없음")]
+    public Vector2 timeBonus = new Vector2(0.5f, 0.2f);
+    [Tooltip("시간이 바닥난 뒤 납품하면 주는 기본 대금 비율. 품질·보석 보너스는 줄지 않음")]
+    [Range(0f, 1f)] public float latePayRate = 0.5f;
 
     [Header("명성·보석")]
     [Tooltip("두 만족 목표에 모두 도달했을 때")]

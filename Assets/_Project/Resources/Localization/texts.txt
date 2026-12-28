@@ -54,3 +54,9 @@ repair.request.forge	상한 날을 두드려 바로잡고, 담금질해서 갈�
 repair.hits	단조 {0}타	鍛造 {0}打	锻打{0}次	Hammer: {0} hits
 repair.quenches	담금질 {0}회	焼き入れ {0}回	淬火{0}次	Quench: {0}×
 repair.grind	연마율 {0}% 이상	研磨率 {0}%以上	研磨率{0}%以上	Grind: {0}% or more
+station.dye	염색대	染色台	染色台	Dye Table
+dye.guard	가드	ガード	护手	Guard
+dye.handle	손잡이	グリップ	剑柄	Grip
+corner.dye	[{0}] 확정 / [{1}] 취소	[{0}] 決定 / [{1}] キャンセル	[{0}] 确定 / [{1}] 取消	[{0}] Confirm / [{1}] Cancel
+corner.confirm	[{0}] 확인	[{0}] OK	[{0}] 确认	[{0}] OK
+assistant.restock	파츠 보충	パーツを補充	补充部件	Restock Parts

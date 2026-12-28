@@ -40,9 +40,11 @@ public class HeatGlow : MonoBehaviour
     [SerializeField, Range(0f, 1f)] float quenchMetallic = 0.7f;
     [Tooltip("담금질 횟수(1회부터)별 quenchColor → temperColor 비율. 색만 바꾸고 거칠기·금속성(연마 광택)은 건드리지 않음")]
     [SerializeField] float[] temperSteps = { 0f, 0.5f, 1f };
-    [Tooltip("연마를 끝까지(연마율 100%) 했을 때 거칠기. 낮을수록 조명 반사가 선명")]
+    [Tooltip("연마 목표 거칠기. 연마율 100%에서 담금질 값과의 차이에 polishStrength를 곱한 만큼만 다가감. 낮을수록 조명 반사가 선명")]
     [SerializeField, Range(0f, 1f)] float polishRoughness = 0.12f;
     [SerializeField, Range(0f, 1f)] float polishMetallic = 0.9f;
+    [Tooltip("연마로 바뀌는 거칠기·금속성 변화량의 비율(0 = 담금질 직후 그대로, 1 = 위 목표 값까지)")]
+    [SerializeField, Range(0f, 1f)] float polishStrength = 0.5f;
 
     static readonly int Roughness = Shader.PropertyToID("roughnessFactor");
     static readonly int Metallic = Shader.PropertyToID("metallicFactor");
@@ -62,9 +64,9 @@ public class HeatGlow : MonoBehaviour
 
     /// <summary>연마 0%(담금질 직후)·100% 때 거칠기와 금속성(위치별 광택 텍스처의 기준).</summary>
     public float QuenchRoughness => quenchRoughness;
-    public float PolishRoughness => polishRoughness;
+    public float PolishRoughness => Mathf.Lerp(quenchRoughness, polishRoughness, polishStrength);
     public float QuenchMetallic => quenchMetallic;
-    public float PolishMetallic => polishMetallic;
+    public float PolishMetallic => Mathf.Lerp(quenchMetallic, polishMetallic, polishStrength);
     /// <summary>원석 모델의 광맥 금속성·거칠기 맵을 쓰는 광석(은·금).</summary>
     public bool UsesOreMetal => oreMetalMap;
     public Renderer FinishedRenderer => _finishedIndex >= 0 ? targets[_finishedIndex].renderer : null;
@@ -192,7 +194,7 @@ public class HeatGlow : MonoBehaviour
             float metal = Mathf.Lerp(Mathf.Lerp(oreMap ? 1f : 0f, _finish[i].y, progress), quenchMetallic, quench);
             if (oreMap) _block.SetTexture(MetalRoughTexture, _oreOrm);
             _block.SetFloat(Roughness, rough);
-            _block.SetFloat(Metallic, _glossMapped && i == _finishedIndex ? polishMetallic : metal);
+            _block.SetFloat(Metallic, _glossMapped && i == _finishedIndex ? PolishMetallic : metal);
             _block.SetFloat(NormalScale, Mathf.Lerp(_finish[i].z * 0.15f, _finish[i].z, progress));
             r.SetPropertyBlock(_block);
         }

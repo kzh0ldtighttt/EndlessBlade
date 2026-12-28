@@ -13,6 +13,7 @@ using UnityEngine.AI;
 /// 종료(E)하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.
 /// 단조 한 단계를 마치거나 연마율이 100%가 되면(ForgingController.StageDone) 집게로 칼날을 들고 스스로 종료한다. 조립대는 E로 나올 때 칼날(집게)·검(오른손)을 들고 나오며,
 /// 손잡이가 달린 검이면 세워 둔 도구는 조립대에 남아 따로 집는다. 자동 종료와 E는 같은 Leave를 쓰므로 회수는 한 번이다.
+/// 염색대는 가드·손잡이를 갖춘 검을 오른손에 들었을 때만 쓰고, 검을 받침에 두고 색을 고른 뒤(DyeStation) 다시 들고 나온다.
 /// 광석은 여러 개(OreSet)이고, 작업 중인 재료는 보관대 칼날 자리에, 손대지 않은 광석은 작업대 원래 자리에, 완성 칼날과 수리 중인 손님 검(임시)은 진열대 칼날 자리(최대 3개)에 놓는다.
 /// 손님이 맡긴 완제품은 맨손으로도 집게로도 손잡이를 쥐고(제작 검은 손잡이가 달리면 맨손만), 맨손으로 든 채 집게를 집으면 집게로 넘긴다.
 /// 지금 재료를 작업대·보관대에 내려놓았을 때만 다른 광석·칼날을 집어 이어 간다(재료마다 진행 상태 따로).</summary>
@@ -37,11 +38,15 @@ public class WorkMode : MonoBehaviour
     [SerializeField] Transform grindHammerRest;
     [Tooltip("조립대(연마를 마친 칼날에 가드·보석). 비우면 없음")]
     [SerializeField] AssemblyBench assembly;
+    [Tooltip("염색대(완성 검의 가드·손잡이 색). 비우면 없음")]
+    [SerializeField] DyeStation dye;
     [Tooltip("도안서(E = 지금 광석의 도안 넘기기, 작업 모드 없음). 비우면 없음")]
     [SerializeField] DesignLectern lectern;
     [SerializeField] PlayerRig player;
-    [Tooltip("2D 조수 볼 꼬집기(E 상호 작용)")]
+    [Tooltip("2D 조수(E 상호 작용이 닿는 거리 판정). 볼 꼬집기는 지금 부르지 않음")]
     [SerializeField] AssistantPinch assistant;
+    [Tooltip("보조에게 일을 시키는 화면(E 상호 작용)")]
+    [SerializeField] AssistantMenu assistantMenu;
     [Tooltip("모루 앞 설 자리와 NavMesh 사이 허용 거리(m). 더 떨어지면 설 수 없는 자리로 보고 들어가지 않음")]
     [SerializeField, Min(0.01f)] float spotTolerance = 0.1f;
 
@@ -55,6 +60,9 @@ public class WorkMode : MonoBehaviour
     public AssemblyBench Assembly => assembly;
     /// <summary>조립대 작업 모드(들어가는 중부터 나올 때까지).</summary>
     public bool Assembling => Working && IsAssembly(_at);
+    public DyeStation Dye => dye;
+    /// <summary>염색대 작업 모드(들어가는 중부터 나올 때까지).</summary>
+    public bool Dyeing => Working && IsDye(_at);
     /// <summary>모루 작업 모드(들어가는 중부터 나올 때까지).</summary>
     public bool AtAnvil => Working && _at == anvil;
     /// <summary>담금질 자동 진행 중(진입 → 담그기 → 복귀, 입력을 받지 않음).</summary>
@@ -62,6 +70,7 @@ public class WorkMode : MonoBehaviour
     /// <summary>연마대 작업 모드(크랭크와 상관없이 들어가는 중부터 나올 때까지).</summary>
     public bool Grinding => Working && grind && _at == grind;
     bool IsAssembly(WorkStation station) => assembly && station == assembly.Station;
+    bool IsDye(WorkStation station) => dye && station == dye.Station;
     bool IsLectern(WorkStation station) => lectern && station == lectern.Station;
     /// <summary>재료를 두는 진열대(작업 모드 없음).</summary>
     public WorkStation Bench => bench;
@@ -133,6 +142,7 @@ public class WorkMode : MonoBehaviour
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding;
         if (IsAssembly(station)) return ore.IsLong && !ores.OnLoan && forging.CanAssemble && (motions.Tongs.Holding || hand.Holding || OreAt == station);   // 담금질을 마친 칼날(연마율 무관)을 들었거나 이미 받침에 있음
+        if (IsDye(station)) return hand.Holding && !ores.OnLoan && forging.CanAssemble && dye.Accepts(ore);   // 가드·손잡이를 갖춘 검을 오른손에 들었을 때만
         return true;
     }
 
@@ -141,7 +151,7 @@ public class WorkMode : MonoBehaviour
     {
         switch (action)
         {
-            case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : IsAssembly(station) ? reach.ToPoint(assembly.Cradle.position) && assembly.Station.Beside(player.transform.position) : IsLectern(station) ? true : reach.ToBarrel;
+            case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : IsAssembly(station) ? reach.ToPoint(assembly.Cradle.position) && assembly.Station.Beside(player.transform.position) : IsDye(station) ? reach.ToPoint(dye.Cradle.position) && station.Beside(player.transform.position) : IsLectern(station) ? true : reach.ToBarrel;
             case AimAction.PickTongs: return reach.ToTongs;
             case AimAction.PickHammer: return reach.ToHammer;
             case AimAction.PutDown: return HeldItem ? PutPose(station, out var rest, out _) && reach.ToRest(motions.Rested(rest)) : station == toolRack && reach.ToTools;
@@ -161,7 +171,7 @@ public class WorkMode : MonoBehaviour
             if (!AnvilSpot(out var pose)) return false;
             spot = pose;
         }
-        else if ((grind && station == grind) || IsAssembly(station))
+        else if ((grind && station == grind) || IsAssembly(station) || IsDye(station))
         {
             if (!FixedSpot(station, out var pose)) return false;
             spot = pose;
@@ -216,7 +226,7 @@ public class WorkMode : MonoBehaviour
     public bool Handle(AimAction action, WorkStation station = null, OreView target = null)
     {
         if (Busy || Working || !Reaches(action, station, target)) return false;
-        if (action == AimAction.Interact) { assistant.Begin(); return true; }
+        if (action == AimAction.Interact) { assistantMenu.Open(); return true; }
         if ((action == AimAction.PickByHand || action == AimAction.PickWithTongs) && target && !forging.Select(target)) return false;
         StartCoroutine(Run(action == AimAction.PutDown ? PutRun(station) : PickRun(action)));
         return true;
@@ -246,7 +256,7 @@ public class WorkMode : MonoBehaviour
         Working = true;
         _at = station;
         forging.Station = station.Stand;
-        yield return framing.Enter(IsAssembly(station) ? assembly.LookPoint : forging.LookTarget(station.Stand), station.WorkFov, spot);
+        yield return framing.Enter(IsAssembly(station) ? assembly.LookPoint : IsDye(station) ? dye.LookPoint : forging.LookTarget(station.Stand), station.WorkFov, spot);
         if (framing.Cancelled)   // 옮겨 서는 도중 조수가 막음: 작업 모드 없이 원래 시선·화각으로
         {
             forging.Station = null;
@@ -273,6 +283,13 @@ public class WorkMode : MonoBehaviour
             }
             yield return motions.ParkTools(PoseOf(assembly.TongsRest), PoseOf(assembly.HammerRest));   // 두 손을 비워 조립
             assembly.Begin(ore);
+            yield break;
+        }
+        if (IsDye(station))   // 든 검을 받침에 눕히고 색을 고름(왼손 도구는 든 채)
+        {
+            yield return hand.Put(motions.Rested(motions.TipRight(dye.Cradle)));
+            ores.Place(station, null);
+            dye.Begin(ore);
             yield break;
         }
         if (NeedsOre && OreAt == station && station != grind) yield return forging.Resume();   // 두고 간 작업을 이어서(연마대는 칼날을 집지 않음)
@@ -308,6 +325,11 @@ public class WorkMode : MonoBehaviour
         {
             forging.OreLifted();
             yield return motions.Raise();
+        }
+        if (dye && dye.Active)   // 검을 다시 오른손에
+        {
+            dye.End();
+            yield return TakeOre(false);
         }
         bool assembling = assembly && assembly.Active;
         bool byHand = assembling && (ore.HandOnly || TongsAt != _at);   // 손잡이가 달린 검, 또는 집게 없이 맨손으로 들고 온 칼날

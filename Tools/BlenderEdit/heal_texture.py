@@ -22,14 +22,15 @@ while i < len(av):
         im = Image.new("L", (S, S)); ImageDraw.Draw(im).polygon([tuple(map(float, q.split(","))) for q in av[i + 2].split()], fill=255); m = np.array(im) > 0; i += 3
     else: m = box(list(map(float, av[i + 2:i + 6]))); m = np.array(Image.fromarray(m.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(5))) > 0; i += 6
     for k in (("color",) if where == "color" else ("color", "normal")): masks[k].append(m)
+im = Image.new("L", (S, S)); [ImageDraw.Draw(im).polygon([tuple(q) for q in u], fill=255) for u in U]; used = np.array(im) > 0   # 섬 밖 여백 색이 날끝으로 번지지 않게 근거에서 뺀다
 rng = np.random.default_rng(0); out = {}
 for k, ms in masks.items():
     if not ms: continue
     a = np.array(Image.open(io.BytesIO(g.image(g.tex(k)))).convert("RGB")).astype(float); m = np.any(ms, 0); ys, xs = np.nonzero(m); y0, y1, x0, x1 = max(ys.min() - 2, 0), ys.max() + 3, max(xs.min() - 2, 0), xs.max() + 3
     c, h = a[y0:y1, x0:x1].copy(), m[y0:y1, x0:x1]; ring = (np.array(Image.fromarray(h.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(3))) > 0) & ~h
-    c[h] = np.median(c[ring], axis=0)
+    ring &= used[y0:y1, x0:x1]; c[h] = np.median(c[ring], axis=0); ok = np.pad((h | used[y0:y1, x0:x1]).astype(float), 1)[..., None]; near = lambda q: (q[2:, 1:-1], q[:-2, 1:-1], q[1:-1, 2:], q[1:-1, :-2]); wsum = np.maximum(sum(near(ok)), 1)
     for _ in range(6000):
-        n = np.pad(c, ((1, 1), (1, 1), (0, 0)), "edge"); c[h] = ((n[2:, 1:-1] + n[:-2, 1:-1] + n[1:-1, 2:] + n[1:-1, :-2]) / 4)[h]
+        n = np.pad(c, ((1, 1), (1, 1), (0, 0))) * ok; c[h] = (sum(near(n)) / wsum)[h]
     if k == "color": c[h] += np.array(Image.fromarray((rng.normal(0, 1, h.shape) * 40 + 128).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.8))).astype(float)[h][:, None] / 14 - 128 / 14
     a[y0:y1, x0:x1] = c; b = io.BytesIO(); Image.fromarray(a.round().clip(0, 255).astype(np.uint8)).save(b, "PNG", optimize=True); out[g.tex(k)] = b.getvalue(); print(k, "healed texels", int(m.sum()))
 g.save(av[1], out)

@@ -8013,6 +8013,8 @@ MonoBehaviour:
     outline: {fileID: 2800000, guid: c0b3384841d132e4f8f4a73360a789a4, type: 3}
   - blade: {fileID: 11400000, guid: f7d0a86c8066131459aa9aa7cdadc622, type: 2}
     outline: {fileID: 2800000, guid: 1ad7543c8a279ab4faf1cf2a27149046, type: 3}
+  - blade: {fileID: 11400000, guid: ecd260ea8d1a2b34d8fa5bf5434d9c6b, type: 2}
+    outline: {fileID: 2800000, guid: f239f1f479734d51a418c53d0b63fbc6, type: 3}
   outline: {fileID: 379922562}
   sfx: {fileID: 574172522}
   flip: {fileID: 8300000, guid: d00869f4d6d5a8d4698105e1457dd29e, type: 3}

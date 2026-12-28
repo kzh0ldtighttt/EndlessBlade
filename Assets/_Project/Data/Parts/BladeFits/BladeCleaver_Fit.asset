@@ -16,12 +16,12 @@ MonoBehaviour:
   - host: {fileID: 11400000, guid: ac99b14e68d2cbf40b5cc37e64051cd6, type: 2}
     sockets:
     - id: GuardSocket
-      position: {x: -0.0051745074, y: -0.4770063, z: 0}
+      position: {x: 0.0018, y: -0.4770063, z: 0}
       euler: {x: 0, y: 0, z: 0}
       radius: 0.12
       accepts: 1
     - id: HandleSocket
-      position: {x: -0.0051745074, y: -0.4770063, z: 0}
+      position: {x: 0.0018, y: -0.4770063, z: 0}
       euler: {x: 0, y: 0, z: 0}
       radius: 0.12
       accepts: 2

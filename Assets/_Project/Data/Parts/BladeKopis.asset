@@ -23,6 +23,9 @@ MonoBehaviour:
   sparkleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
   metallic: 0.1
   roughness: 0.65
+  dyeSlot: -1
+  undyedTexture: {fileID: 0}
+  undyedColor: {r: 1, g: 1, b: 1, a: 1}
   plug:
     id: 
     position: {x: 0, y: 0, z: 0}
@@ -31,16 +34,19 @@ MonoBehaviour:
     accepts: 0
   sockets:
   - id: GuardSocket
-    position: {x: 0.017390948, y: -0.50023925, z: 0}
+    position: {x: 0.0135, y: -0.4455, z: 0}
     euler: {x: 0, y: 0, z: 0}
     radius: 0.12
     accepts: 1
   - id: HandleSocket
-    position: {x: 0.017390948, y: -0.50023925, z: 0}
+    position: {x: 0.0135, y: -0.4455, z: 0}
     euler: {x: 0, y: 0, z: 0}
     radius: 0.12
     accepts: 2
   fit: {fileID: 11400000, guid: b9a6af9bc881cea4a9b0728e157588b7, type: 2}
+  signature:
+  - {fileID: 11400000, guid: 8911ee6210629b34d94b075e93464456, type: 2}
+  - {fileID: 11400000, guid: fdd2f12e98ed73e409ebd115a68b7b12, type: 2}
   grip: {x: 0, y: 0, z: 0}
   gripRadius: 0
   grindIcon: {fileID: 2800000, guid: 962efa749d46a5045b8e2d5e0004fda9, type: 3}

@@ -37,6 +37,7 @@ MonoBehaviour:
     minGrind: 80
     pay: 70
     gem: 1
+  specialChance: 0.25
   guards:
   - {fileID: 11400000, guid: 5f79c170260139049ab065796408c0df, type: 2}
   - {fileID: 11400000, guid: b88fd0c42e5291d45a17c2142698b22e, type: 2}

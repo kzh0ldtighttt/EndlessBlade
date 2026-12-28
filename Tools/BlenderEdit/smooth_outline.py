@@ -42,6 +42,14 @@ for side in (True, False):
     base = sum((n for _, s, d, n in near if s == side and d >= .012), start=near[0][3] * 0)
     for l, s, d, n in near:
         if s == side and d < .012: l[nr] = base.normalized()
+# 합쳐진 날끝 정점: 양옆 날끝 정점의 평균 법선 하나로, 같은 섬(30px 안)에서 갈라진 UV도 하나로
+tip = [v for v in bm.verts if abs(v.co.x - target(v.co.y)) < .002 and abs(v.co.y - step) < .035]
+rim_n = sum((l[nr] for v in tip if abs(v.co.y - step) >= .004 for l in v.link_loops if abs(l[nr].z) <= .3), start=near[0][3] * 0).normalized()
+for v in tip:
+    if abs(v.co.y - step) >= .004: continue
+    old = [(l, l[uv].uv.copy()) for l in v.link_loops]
+    for l, u in old:
+        same = [q for _, q in old if (q - u).length < 30 / 1024]; l[uv].uv = sum(same, start=u * 0) / len(same); l[nr] = rim_n
 bm.normal_update(); bm.verts.index_update(); key, pos, uvs, nrm, tri = {}, [], [], [], []
 for f in bm.faces:
     assert len(f.verts) == 3

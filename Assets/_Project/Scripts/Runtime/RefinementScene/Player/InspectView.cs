@@ -1,16 +1,21 @@
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.Serialization;
+using UnityEngine.UI;
 
 /// <summary>들고 있는 물체 감상. 원본은 손이나 집게에 그대로 두고, 겉모습 복제본(InspectCopy)을 화면 가운데에 서서히 띄운다.
-/// 복제본만 전용 레이어·겹침 카메라로 또렷하게 그리고 나머지 화면은 흐리게 한다.
+/// 복제본만 전용 레이어·카메라로 원래 재질 그대로 그림 한 장(_shot)에 그리고, 그 그림(sheet)을 흐려진 화면 위에 통째로 나타내고 사라지게 한다(투명해지는 동안에도 면과 파츠의 앞뒤가 맞음).
 /// 조립 씬(SwordPreviewView)처럼 기본 자세 위에 물체 로컬 축 하나의 회전만 더한다(축 = 가장 긴 방향).
-/// 끝내면 그 자리에서 서서히 사라진다. 시간은 scaled라 일시 정지하면 보던 각도 그대로 멈춘다.</summary>
+/// 끝내면 그 자리에서 서서히 사라진다. 시작부터 다 사라질 때까지 월드 시간을 멈추고(WorldHold) 연출은 실제 시간으로 움직이며, 일시 정지 화면이 열린 동안은 함께 멈춘다.</summary>
 public class InspectView : MonoBehaviour
 {
     [SerializeField] Camera view;
-    [Tooltip("감상 때만 켜는 오브젝트: 물체 전용 겹침 카메라 + 흐림 Volume")]
+    [Tooltip("감상 때만 켜는 오브젝트: 물체 전용 카메라 + 흐림 Volume")]
     [SerializeField] GameObject rig;
+    [Tooltip("물체만 그리는 카메라(rig, 배경 투명)")]
+    [SerializeField] Camera lens;
+    [Tooltip("lens가 그린 그림을 화면에 띄우는 칸(전체 화면, HUD 아래)")]
+    [SerializeField] RawImage sheet;
     [Tooltip("물체 전용 레이어(메인 카메라에서는 제외, 흐림 Volume도 이 레이어)")]
     [SerializeField] int layer = 9;
     [Tooltip("들고 있을 때보다 크게 보이는 배율. 화면을 넘으면 화면에 맞춤")]
@@ -31,8 +36,6 @@ public class InspectView : MonoBehaviour
     [SerializeField, Min(1f)] float viewSmoothing = 16f;
     [Tooltip("나타나고 사라지는 시간(초)")]
     [SerializeField, Min(0.01f), FormerlySerializedAs("moveSeconds")] float fadeSeconds = 0.25f;
-    [Tooltip("나타나고 사라지는 동안 씌울 투명 재질(원석·칼날 발광 재질의 Transparent 사본)")]
-    [SerializeField] Material fadeMaterial;
     [Header("감상 조명(W/S)")]
     [Tooltip("감상 대상만 비추는 조명(rig 자식, 비추는 레이어 = 물체 전용 레이어만). 감상을 시작하면 1단계로 켜짐")]
     [SerializeField] Light lamp;
@@ -47,7 +50,8 @@ public class InspectView : MonoBehaviour
     LayerMask _volumeMask;
     float _spin, _spinGoal, _blend, _distance, _zoom = 1f, _zoomGoal = 1f;
     Vector2 _pan, _panGoal;   // 화면 평면 이동(m, 카메라 오른쪽·위)
-    bool _closing, _post, _scaleTransition;
+    bool _closing, _post;
+    RenderTexture _shot;
     int _lamp;
     Transform _item;
     float _held;
@@ -63,7 +67,7 @@ public class InspectView : MonoBehaviour
     {
         if (Active) return;
         _item = item;
-        CreateCopy();
+        _copy = new InspectCopy(_item, layer);
         _spin = _spinGoal = _blend = 0f;
         _zoom = _zoomGoal = 1f;
         _pan = _panGoal = Vector2.zero;
@@ -78,6 +82,7 @@ public class InspectView : MonoBehaviour
         data.renderPostProcessing = true;
         data.volumeLayerMask = 1 << layer;   // 씬의 다른 후처리는 섞지 않음
         rig.SetActive(true);
+        WorldHold.Hold();
     }
 
     /// <summary>휠 칸 수만큼 돌린다(위·아래가 서로 반대).</summary>
@@ -117,20 +122,13 @@ public class InspectView : MonoBehaviour
     {
         if (!Active || _closing) return;
         _copy.Dispose();
-        CreateCopy();
+        _copy = new InspectCopy(_item, layer);
         Frame(_held);
         _panGoal = ClampPan(_panGoal);
         Draw();
     }
 
     float Depth(float zoom) => _distance / zoom;
-
-    void CreateCopy()
-    {
-        // 칼날과 조립 파츠는 깊이를 기록하는 원래 재질로 그려 면의 순서를 유지한다.
-        _scaleTransition = _item.TryGetComponent<OreView>(out var ore) && ore.IsFinished;
-        _copy = new InspectCopy(_item, layer, _scaleTransition ? null : fadeMaterial);
-    }
 
     /// <summary>대상 가운데가 화면 밖으로 나가지 않게(지금 확대 깊이에서 보이는 반폭·반높이 안).</summary>
     Vector2 ClampPan(Vector2 pan)
@@ -164,11 +162,12 @@ public class InspectView : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!Active) return;
-        _blend = Mathf.MoveTowards(_blend, _closing ? 0f : 1f, Time.deltaTime / fadeSeconds);
+        if (!Active || GamePause.IsPaused) return;
+        float dt = Mathf.Min(Time.unscaledDeltaTime, 0.04f);   // 한 프레임이 길어도 연출이 건너뛰지 않게
+        _blend = Mathf.MoveTowards(_blend, _closing ? 0f : 1f, dt / fadeSeconds);
         if (_closing && _blend <= 0f) { Close(); return; }
-        _spin = Mathf.Lerp(_spin, _spinGoal, 1f - Mathf.Exp(-spinSmoothing * Time.deltaTime));
-        float k = 1f - Mathf.Exp(-viewSmoothing * Time.deltaTime);
+        _spin = Mathf.Lerp(_spin, _spinGoal, 1f - Mathf.Exp(-spinSmoothing * dt));
+        float k = 1f - Mathf.Exp(-viewSmoothing * dt);
         _zoom = Mathf.Lerp(_zoom, _zoomGoal, k);
         _pan = Vector2.Lerp(_pan, _panGoal, k);
         Draw();
@@ -181,22 +180,45 @@ public class InspectView : MonoBehaviour
         var rotation = _base * Quaternion.AngleAxis(_spin, _axis);
         var cam = view.transform;
         var at = _target + cam.forward * (Depth(_zoom) - _distance) + cam.right * _pan.x + cam.up * _pan.y;   // 확대 = 카메라 쪽으로 당김
-        float blend = Mathf.SmoothStep(0f, 1f, _blend);
-        float scale = _scaleTransition ? Mathf.Lerp(0.05f, 1f, blend) : 1f;
-        _copy.Root.localScale = Vector3.one * scale;
-        _copy.Root.SetPositionAndRotation(at - rotation * (_center * scale), rotation);
+        FitShot();
+        lens.fieldOfView = view.fieldOfView;   // 작업 화각에서 감상해도 화면에 맞춘 크기 그대로
+        _copy.Root.SetPositionAndRotation(at - rotation * _center, rotation);
         if (lamp && lamp.enabled)
         {
             var from = cam.position + cam.right * lampOffset.x + cam.up * lampOffset.y + cam.forward * lampOffset.z;
             lamp.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from, cam.up));
         }
-        _copy.Show(_scaleTransition ? 1f : blend);
+        _copy.Sync();
+        sheet.color = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, _blend));
+    }
+
+    /// <summary>그림을 화면 크기에 맞춘다(감상 중 창 크기가 바뀌면 다시 만듦).</summary>
+    void FitShot()
+    {
+        int w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
+        if (_shot && _shot.width == w && _shot.height == h) return;
+        FreeShot();
+        _shot = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "Inspect" };
+        lens.targetTexture = _shot;
+        sheet.texture = _shot;
+    }
+
+    void FreeShot()
+    {
+        if (!_shot) return;
+        if (lens) lens.targetTexture = null;
+        if (sheet) sheet.texture = null;
+        _shot.Release();
+        Destroy(_shot);
+        _shot = null;
     }
 
     void Close()
     {
+        WorldHold.Release();   // 씬이 내려가는 중 아래에서 끊겨도 시간은 풀리게 먼저
         _copy.Dispose();
         _copy = null;
+        FreeShot();
         if (lamp) lamp.enabled = false;
         var data = view.GetUniversalAdditionalCameraData();
         data.renderPostProcessing = _post;

@@ -65,7 +65,7 @@ public class SetDownSpot : MonoBehaviour
         if (top.cradle)
         {
             pose = motions.TipRight(top.spot);
-            return !ores.AnyOn(top.station) && reach.ToRest(motions.Rested(pose));
+            return !ores.AnyOn(top.station) && reach.ToPoint(top.spot.position);   // 작업대에 들어갈 때와 같은 거리
         }
         pose = default;
         var box = (BoxCollider)top.station.Touch;
@@ -81,7 +81,7 @@ public class SetDownSpot : MonoBehaviour
                     pose = Lay(ore, new Vector3(at.x, y, at.z), yaw);
                     if (Homes(pose) && Free(pose, box) && reach.ToRest(pose)) return true;
                 }
-        return false;
+        return ores.FreeSlot(top.station, out pose) && reach.ToRest(motions.Rested(pose));   // 조준한 둘레가 좁으면 비어 있는 보관 자리에
     }
 
     bool OnFloor(OreView ore, Ray ray, out Pose pose)
@@ -148,7 +148,7 @@ public class SetDownSpot : MonoBehaviour
     /// <summary>pose에 놓은 재료 상자가 table(받치는 상판) 말고는 아무것과도 겹치지 않음.</summary>
     bool Free(Pose pose, Collider table)
     {
-        int n = Physics.OverlapBoxNonAlloc(pose.position + pose.rotation * _bounds.center, _bounds.extents, Overlaps, pose.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        int n = Physics.OverlapBoxNonAlloc(pose.position + pose.rotation * _bounds.center, _bounds.extents, Overlaps, pose.rotation, ~0, QueryTriggerInteraction.Ignore);   // 벽 충돌 상자(CarryBlocker)는 조준 광선이 무시하는 레이어라 모든 레이어를 봄
         for (int i = 0; i < n; i++) if (Overlaps[i] != table && !Held(Overlaps[i])) return false;
         return true;
     }
@@ -158,7 +158,7 @@ public class SetDownSpot : MonoBehaviour
     {
         var from = feet + Vector3.up * 0.2f;
         var way = at - feet;
-        int n = Physics.RaycastNonAlloc(from, way.normalized, Hits, way.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        int n = Physics.RaycastNonAlloc(from, way.normalized, Hits, way.magnitude, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++) if (!Loose(Hits[i].collider)) return true;
         return false;
     }

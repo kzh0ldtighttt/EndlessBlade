@@ -34,6 +34,7 @@ prompt.sell	[{0}] 판매	[{0}] 売る	[{0}] 出售	[{0}] Sell
 corner.leave	[{0}] 작업 마치기	[{0}] 作業を終える	[{0}] 结束操作	[{0}] Finish Work
 corner.inspect	[{0}] 조명 조절\n[{1}] 감상 종료	[{0}] 照明を調整する\n[{1}] 鑑賞を終える	[{0}] 调节灯光\n[{1}] 退出查看	[{0}] Adjust Light\n[{1}] Stop Inspecting
 corner.placing	[{0}] 회전 / [{1}] 확정 / [{2}] 취소	[{0}] 回転 / [{1}] 決定 / [{2}] キャンセル	[{0}] 旋转 / [{1}] 确定 / [{2}] 取消	[{0}] Rotate / [{1}] Confirm / [{2}] Cancel
+corner.setDown	[{0}] 내려놓기	[{0}] 置く	[{0}] 放下	[{0}] Put Down
 corner.widthEdit	[{0}] 폭 늘리기 / [{1}] 폭 줄이기\n[{2}] 확정	[{0}] 幅を広げる / [{1}] 幅を狭める\n[{2}] 決定	[{0}] 增大宽度 / [{1}] 减小宽度\n[{2}] 确定	[{0}] Widen / [{1}] Narrow\n[{2}] Confirm
 test.on	테스트 모드 ON	テストモード ON	测试模式 ON	Test Mode ON
 test.off	테스트 모드 OFF	テストモード OFF	测试模式 OFF	Test Mode OFF

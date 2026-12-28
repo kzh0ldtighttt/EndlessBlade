@@ -85,6 +85,7 @@ public class LocalizationTests
         Measure(corner, string.Format(get("corner.inspect"), "W/S", get("key.wheelClick")), font, bad);
         Measure(corner, string.Format(get("corner.placing"), get("key.wheel"), "E", "Q"), font, bad);
         Measure(corner, string.Format(get("corner.widthEdit"), get("key.wheelUp"), get("key.wheelDown"), "E"), font, bad);
+        Measure(corner, string.Format(get("corner.setDown"), "Q"), font, bad);
         Measure(corner, string.Format(get("corner.dye"), "E", "Q"), font, bad);
         Measure(corner, string.Format(get("corner.confirm"), "E"), font, bad);
         foreach (var prefab in new[] { "DyeScreen", "AssistantScreen", "ShopScreen" })

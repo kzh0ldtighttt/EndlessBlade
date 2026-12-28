@@ -167,6 +167,17 @@ public class RepairTests
             set.Sell();
             Assert.IsTrue(set.FreeSlot(bench, out _), "돌려주면 비워짐");
             for (int i = 0; i < 4; i++) Assert.IsFalse(set.CanRestock(i), "손님 검은 구매할 빈 광석 자리가 아님");
+
+            Assert.IsTrue(set.Select(ores[0]));
+            set.Lift();
+            Assert.IsFalse(set.CanSelect(ores[1]), "든 채로는 다른 광석을 못 고름");
+            set.SetDown(null, new Rect(-0.1f, -0.1f, 0.2f, 0.2f));
+            Assert.IsTrue(set.OnFloor(ores[0]));
+            Assert.IsTrue(set.FloorBlocked(new Footprint(Vector2.zero, Vector2.one, 0f)), "바닥 재료 위에 설비를 못 놓음");
+            Assert.IsTrue(set.Select(ores[1]), "바닥에 놓으면 다른 광석을 고름");
+            Assert.IsTrue(set.Select(ores[0]), "바닥에 놓은 광석을 다시 고름");
+            set.Lift();
+            Assert.IsFalse(set.OnFloor(ores[0]), "집으면 바닥 기록이 지워짐");
         }
         finally { Object.DestroyImmediate(root); }
     }

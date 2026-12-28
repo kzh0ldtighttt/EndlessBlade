@@ -58,18 +58,31 @@ public class TradeCounter : MonoBehaviour
 
     void Update()
     {
-        if (_order == null || _selling) return;   // 납품을 확정하면 그 순간의 구간에서 멈춤
-        _order.Tick(Time.deltaTime);
-        tradeHud.ShowTime(_order);
+        if (_selling || Free) return;   // 납품을 확정하면 그 순간의 구간에서 멈춤
+        if (_order != null)
+        {
+            _order.Tick(Time.deltaTime);
+            tradeHud.ShowTime(_order);
+        }
+        ShowProgress();
     }
 
-    /// <summary>창구를 조준한 프레임: 할 일이 있으면 안내, use면 실행. 할 일이 없으면 안내 없이 무시.</summary>
-    public void Aim(WorkStation station, bool use)
+    /// <summary>납품 판정에 쓸 작업물(수리 = 맡은 검, 제작 = 지금 재료)의 현재치. 재료가 없으면 0.</summary>
+    void ShowProgress()
+    {
+        var sword = repair.Order != null ? ores.Loan : ores.IsSold(ores.Index) ? null : ores.Current;
+        var session = sword ? forging.SessionOf(sword) : null;
+        tradeHud.ShowProgress(session == null ? 0 : GrindMap.Percent(session.Grind), session == null ? 0 : session.Durability);
+    }
+
+    /// <summary>창구를 조준한 프레임: 할 일이 있으면 안내, use면 실행. 할 일이 없으면 안내 없이 무시. 조건 미달로 납품·반환하지 못했으면 false.</summary>
+    public bool Aim(WorkStation station, bool use)
     {
         if (_selling) hud.ShowPrompt("");
         else if (station == repair.Board) AimBoard(use);
         else if (station == orderWindow) AimOrder(use);
-        else AimDelivery(use);
+        else return AimDelivery(use);
+        return true;
     }
 
     void AimBoard(bool use)
@@ -88,20 +101,21 @@ public class TradeCounter : MonoBehaviour
         if (orderBell) orderBell.Ring(true);
     }
 
-    void AimDelivery(bool use)
+    bool AimDelivery(bool use)
     {
-        if (!work.HeldItem) { hud.ShowPrompt(""); return; }
+        if (!work.HeldItem) { hud.ShowPrompt(""); return true; }
         var sword = ores.Current;
         var rest = new Pose(deliveryRest.position, deliveryRest.rotation);
-        if (ores.OnLoan) { AimReturn(use, rest); return; }
-        if (_order == null || !sword.IsFinished || !work.CanHandOver(rest)) { hud.ShowPrompt(""); return; }   // 손이 닿지 않으면 확인표도 없음
+        if (ores.OnLoan) return AimReturn(use, rest);
+        if (_order == null || !sword.IsFinished || !work.CanHandOver(rest)) { hud.ShowPrompt(""); return true; }   // 손이 닿지 않으면 확인표도 없음
         var facts = Facts(sword);
         hud.ShowPrompt("prompt.sell", null, tradeHud.Check(facts, _order.Need));
-        if (!use) return;
+        if (!use) return true;
         var result = ContractJudge.Judge(_order, facts);
-        if (result.refusal != Refusal.None) { tradeHud.ShowRefusal(result.refusal, facts.design); return; }
+        if (result.refusal != Refusal.None) { tradeHud.ShowRefusal(result.refusal, facts.design); return false; }
         _selling = true;   // 확정: 인도가 끝날 때까지 다른 입력 무시
         if (!Deliver(rest, result)) _selling = false;
+        return true;
     }
 
     void Settle(Settlement result)
@@ -112,17 +126,18 @@ public class TradeCounter : MonoBehaviour
     }
 
     /// <summary>맡은 검을 든 채 납품 창구: 조건을 채웠으면 돌려주고 보수를 받는다.</summary>
-    void AimReturn(bool use, Pose rest)
+    bool AimReturn(bool use, Pose rest)
     {
-        if (!work.CanHandOver(rest)) { hud.ShowPrompt(""); return; }
+        if (!work.CanHandOver(rest)) { hud.ShowPrompt(""); return true; }
         var need = repair.Order.Need;
         var facts = Facts(ores.Current);
         hud.ShowPrompt("prompt.return", null, tradeHud.Check(facts, need));
-        if (!use) return;
+        if (!use) return true;
         var refusal = ContractJudge.Check(need, facts);
-        if (refusal != Refusal.None) { tradeHud.ShowRefusal(refusal, facts.design); return; }
+        if (refusal != Refusal.None) { tradeHud.ShowRefusal(refusal, facts.design); return false; }
         _selling = true;
         if (!Return(rest, need.pay)) _selling = false;
+        return true;
     }
 
     // 람다를 Aim 안에 두면 조준만 해도 매 프레임 캡처 객체가 생겨 따로 둔다

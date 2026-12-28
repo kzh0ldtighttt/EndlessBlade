@@ -61,14 +61,17 @@ public class ShopView : MonoBehaviour
     public bool IsOpen => root.activeSelf;
     /// <summary>구매 버튼을 누름(고른 상품).</summary>
     public event Action<ShopItem> Bought;
+    /// <summary>탭·상품·구매 버튼을 누름(꺼진 버튼은 안 불림).</summary>
+    public event Action Clicked;
 
     void Awake()
     {
         root.SetActive(false);
-        foreach (var t in tabs) { var kind = t.kind; t.button.onClick.AddListener(() => Open(kind)); }
-        for (int i = 0; i < cards.Length; i++) { int n = i; cards[i].button.onClick.AddListener(() => Pick(n)); }
+        foreach (var t in tabs) { var kind = t.kind; t.button.onClick.AddListener(() => { Clicked?.Invoke(); Open(kind); }); }
+        for (int i = 0; i < cards.Length; i++) { int n = i; cards[i].button.onClick.AddListener(() => { Clicked?.Invoke(); Pick(n); }); }
         buy.onClick.AddListener(() =>
         {
+            Clicked?.Invoke();
             Bought?.Invoke(_shown[_picked].Item);
             Write();
         });

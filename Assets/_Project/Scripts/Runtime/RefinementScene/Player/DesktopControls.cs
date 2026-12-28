@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 염색대·보조·상점 화면은 마우스로 고름, 설비 조준 Q = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 염색대·보조·상점 화면은 마우스로 고름, 설비 조준 휠 클릭 = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능), 재료를 들고 Q = 내려놓기. 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -16,7 +16,7 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] GrindingStation grinder;
     [Tooltip("숫돌 폭 편집(자유 이동 중 숫돌을 조준하고 R)")]
     [SerializeField] WheelWidthEdit widthEdit;
-    [Tooltip("설비 배치(자유 이동 중 옮길 설비를 조준하고 Q)")]
+    [Tooltip("설비 배치(자유 이동 중 옮길 설비를 조준하고 휠 클릭)")]
     [SerializeField] PlacementMode placement;
     [Tooltip("도안서(양피지를 조준하면 왼쪽 위에 지금 도안 아이콘)")]
     [SerializeField] DesignLectern lectern;
@@ -28,6 +28,8 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] AssistantMenu assistantMenu;
     [Tooltip("종에 손이 닿는지")]
     [SerializeField] ArmReach reach;
+    [Tooltip("할 수 없는 입력이 들어온 순간의 동작 불가음")]
+    [SerializeField] UiSound sound;
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
     [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
 
@@ -56,7 +58,7 @@ public class DesktopControls : MonoBehaviour
         if (widthEdit && widthEdit.Editing)
         {
             if (widthEdit.Ready) hud.ShowWidthEdit(widthEdit.PreviewCost); else hud.Clear();
-            widthEdit.Drive(Notches(mouse), use);
+            if (!widthEdit.Drive(Notches(mouse), use)) sound.Cannot();
             return;
         }   // 휠 = 폭, E = 확정만(이동·시점·감상 없음)
         if (trade && trade.BoardOpen)   // 게시판 화면: 마우스로 고르고 E로 닫음(이동·시점 없음)
@@ -106,16 +108,22 @@ public class DesktopControls : MonoBehaviour
         if (placement && placement.Active)
         {
             hud.ShowPlacing();
-            placement.Drive(aim.Ray, wheel, use, keyboard[PlayKeys.Place].wasPressedThisFrame);
-            return;
+            if (!placement.Drive(aim.Ray, wheel, use, keyboard[PlayKeys.Cancel].wasPressedThisFrame)) sound.Cannot();
+            return;   // 배치를 취소한 Q는 내려놓기로 이어지지 않음
         }
         var item = work.HeldItem;
+        hud.Carrying = item;
         if (wheel != 0f && item)
         {
             _inspecting = true;
             inspect.Begin(item);
             inspect.Rotate(wheel);
             hud.ShowInspect(true);
+            return;
+        }
+        if (item && keyboard[PlayKeys.SetDown].wasPressedThisFrame)
+        {
+            if (work.SetDown(aim.Ray)) hud.Clear(); else sound.Cannot();   // 놓을 곳이 없음
             return;
         }
         var aimed = aim.Find(out var station, out var aimedOre);
@@ -126,14 +134,15 @@ public class DesktopControls : MonoBehaviour
             if (use && reach.ToPoint(aim.Bell.transform.position)) aim.Bell.Ring();
             return;
         }
-        if (trade && aimed == AimKind.Station && trade.Owns(station)) { trade.Aim(station, use); return; }
+        if (trade && aimed == AimKind.Station && trade.Owns(station)) { if (!trade.Aim(station, use)) sound.Cannot(); return; }
         if (shop && aimed == AimKind.Station && shop.Owns(station)) { shop.Aim(use); return; }
         bool canEdit = widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.CanBegin();
         if (canEdit && keyboard[PlayKeys.WidthEdit].wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
         var movable = placement ? placement.Candidate(aim.Nearest) : null;
-        if (movable && keyboard[PlayKeys.Place].wasPressedThisFrame) { placement.Begin(movable); hud.ShowPlacing(); return; }
+        if (movable && mouse.middleButton.wasPressedThisFrame) { placement.Begin(movable); hud.ShowPlacing(); return; }
         var action = work.Decide(aimed, station, aimedOre);
         hud.ShowAim(action, action == AimAction.Use || action == AimAction.PutDown ? station : null, canEdit, movable);
+        if (use && action == AimAction.None && work.HornBlocks(aimed, station)) sound.Cannot();
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
         else work.Handle(action, station, aimedOre);
@@ -212,14 +221,14 @@ public class DesktopControls : MonoBehaviour
     {
         bool ready = !work.Busy && work.Dye.Active;
         hud.ShowScreen(ready ? "corner.dye" : "");
-        if (!ready || (!use && !keyboard[PlayKeys.Place].wasPressedThisFrame)) return;
+        if (!ready || (!use && !keyboard[PlayKeys.Cancel].wasPressedThisFrame)) return;
         if (use) work.Dye.Confirm();
         work.Leave();
     }
 
     void Inspect(Keyboard keyboard, Mouse mouse)
     {
-        if (!inspect.Active) { _inspecting = false; _waitRelease = _muteWS = true; return; }
+        if (!inspect.Active) { _inspecting = false; _waitRelease = _muteWS = true; hud.EndInspect(); return; }
         if (mouse.middleButton.wasPressedThisFrame) inspect.End();
         else
         {
@@ -231,7 +240,6 @@ public class DesktopControls : MonoBehaviour
             if (mouse.rightButton.isPressed) inspect.Pan(delta);
         }
         hud.ShowInspect(!inspect.Closing);
-        if (!inspect.Closing) hud.ShowStats(work.CurrentOre, forging.Durability, forging.Session.MaxQuenches, GrindMap.Percent(forging.Grind));
     }
 
     /// <summary>작업 모드(조립대 제외)·게시판·일시 정지에서는 커서를 풀고, 그 밖에는 화면 중앙에 잠근다. 이번 프레임에 잠갔으면 true.</summary>

@@ -11,6 +11,8 @@ public class ShopCounter : MonoBehaviour
     [Tooltip("소지금")]
     [SerializeField] TradeCounter trade;
     [SerializeField] InteractionHud hud;
+    [Tooltip("화면 클릭음")]
+    [SerializeField] UiSound sound;
     [SerializeField] AssemblyBench bench;
     [SerializeField] OreSet ores;
     [SerializeField] ForgingController forging;
@@ -46,6 +48,7 @@ public class ShopCounter : MonoBehaviour
             Add(new ShopItem(kind, item.price, item.max, () => bench.Shelf.Count(part), () => bench.Shelf.Add(part)), part.prefab, part, kind == ShopKind.Handle ? Upright : Front);
         }
         view.Bought += item => item.Buy(trade.Purse);
+        view.Clicked += sound.Click;
     }
 
     void Add(ShopItem item, GameObject model, PartDefinition part, Quaternion turn) =>

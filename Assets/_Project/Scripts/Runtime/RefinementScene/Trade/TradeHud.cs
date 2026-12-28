@@ -7,7 +7,7 @@ using UnityEngine.UI;
 public class TradeHud : MonoBehaviour
 {
     [SerializeField] IconLabel money;
-    [Header("받은 계약(최소치)")]
+    [Header("받은 계약(지금 값/최소치)")]
     [SerializeField] GameObject order;
     [SerializeField] RawImage orderDesign;
     [SerializeField] IconLabel orderGrind, orderQuench;
@@ -36,6 +36,8 @@ public class TradeHud : MonoBehaviour
 
     float _hideAt;
     int _checkKey = -1;
+    TradeNeed _need;   // 받은 계약의 최소치
+    int _grind = -1, _quench = -1;   // 마지막으로 보인 지금 값(-1 = 아직 없음)
     bool _revealing, _rush;   // _rush: 순서를 기다리지 않고 나머지를 바로 띄움
 
     /// <summary>정산 결과가 떠 있음(E로 확인할 때까지).</summary>
@@ -75,12 +77,22 @@ public class TradeHud : MonoBehaviour
         _checkKey = -1;   // 다음 주문의 확인표는 새 최소치로
         order.SetActive(true);
         SetDesign(orderDesign, o.design);
-        orderGrind.Show(string.Format(GrindNeed, o.minGrind));
-        if (o.minQuench > 0) orderQuench.Show(string.Format(QuenchNeed, o.minQuench)); else orderQuench.Hide();
+        _need = o;
+        _grind = _quench = -1;
+        ShowProgress(0, 0);   // 지금 값은 TradeCounter가 이어서 넘김
         orderTimer.gameObject.SetActive(timed != null);
         if (timed == null) { orderPay.Show(o.pay.ToString()); return; }
         orderPay.Hide();
         orderTimer.Begin(timed);
+    }
+
+    /// <summary>받은 계약의 지금 값/최소치(값이 바뀔 때만 다시 씀). 담금질 최소치가 없으면 그 칸은 숨김.</summary>
+    public void ShowProgress(int grindPercent, int quenches)
+    {
+        if (grindPercent == _grind && quenches == _quench) return;
+        (_grind, _quench) = (grindPercent, quenches);
+        orderGrind.Show(grindPercent + "%/" + _need.minGrind + "%");
+        if (_need.minQuench > 0) orderQuench.Show(quenches + "/" + _need.minQuench); else orderQuench.Hide();
     }
 
     public void ShowTime(SwordOrder o) => orderTimer.Draw(o);

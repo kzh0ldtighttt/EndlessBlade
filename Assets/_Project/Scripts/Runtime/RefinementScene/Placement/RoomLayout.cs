@@ -118,7 +118,7 @@ public class RoomLayout : MonoBehaviour
             if (!ok && !prop.AnyAccess) return false;
             any |= ok;
         }
-        return any || prop.Access.Count == 0;
+        return any || prop.Access.Length == 0;
     }
 
     /// <summary>지금 NavMesh로 모든 작업 자리와 창구 앞까지 갈 수 있음.</summary>
@@ -127,7 +127,7 @@ public class RoomLayout : MonoBehaviour
         foreach (var t in keepReachable) if (!PathTo(t)) return false;
         foreach (var p in props)
         {
-            bool any = p.Access.Count == 0;
+            bool any = p.Access.Length == 0;
             foreach (var t in p.Access)
             {
                 bool ok = PathTo(t);

@@ -101,7 +101,7 @@ public class TradeCounter : MonoBehaviour
         var result = ContractJudge.Judge(_order, facts);
         if (result.refusal != Refusal.None) { tradeHud.ShowRefusal(result.refusal, facts.design); return; }
         _selling = true;   // 확정: 인도가 끝날 때까지 다른 입력 무시
-        if (!work.HandOver(rest, () => Settle(result))) _selling = false;
+        if (!Deliver(rest, result)) _selling = false;
     }
 
     void Settle(Settlement result)
@@ -122,8 +122,12 @@ public class TradeCounter : MonoBehaviour
         var refusal = ContractJudge.Check(need, facts);
         if (refusal != Refusal.None) { tradeHud.ShowRefusal(refusal, facts.design); return; }
         _selling = true;
-        if (!work.HandOver(rest, () => { repair.Complete(); Pay(need.pay, 0); tradeHud.ShowRepairPay(need.pay); })) _selling = false;
+        if (!Return(rest, need.pay)) _selling = false;
     }
+
+    // 람다를 Aim 안에 두면 조준만 해도 매 프레임 캡처 객체가 생겨 따로 둔다
+    bool Deliver(Pose rest, Settlement result) => work.HandOver(rest, () => Settle(result));
+    bool Return(Pose rest, int pay) => work.HandOver(rest, () => { repair.Complete(); Pay(pay, 0); tradeHud.ShowRepairPay(pay); });
 
     /// <summary>인도가 끝난 순간 한 번: 대금·소리·종, 넘긴 검을 치우고 놓여 있는 다음 재료로.</summary>
     void Pay(int money, int fame)
@@ -140,7 +144,7 @@ public class TradeCounter : MonoBehaviour
     SwordFacts Facts(OreView sword)
     {
         var f = new SwordFacts { design = sword.Design, grindPercent = GrindMap.Percent(forging.Grind), quenches = forging.Durability };
-        var fit = sword.GetComponentInChildren<SwordAssembly>();
+        var fit = sword.ActiveFittings;
         if (!fit) return f;
         fit.CollectAttachments(_parts);
         foreach (var p in _parts) f.gem |= p.def.slot == PartSlot.Ornament;

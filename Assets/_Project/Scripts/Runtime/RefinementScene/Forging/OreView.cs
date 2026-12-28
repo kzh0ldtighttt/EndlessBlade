@@ -62,6 +62,7 @@ public class OreView : MonoBehaviour
     Vector3 _hold, _otherHold;   // 집게 무는 점(holdInset), 다른 inset 하나의 잡는 점(맨손) — 실제 단면 가운데
     float _otherInset = -1f;
     bool _tongsOnHilt;   // 손님 완제품(Dress)
+    SwordAssembly _fittings;   // Fittings가 만든 파츠 묶음(없으면 null)
     PartDefinition _firstDesign;   // 처음(씬) 도안: 새 원석의 기본 도안
 
     public bool IsFinished { get; private set; }
@@ -84,10 +85,12 @@ public class OreView : MonoBehaviour
     public PartDefinition FinishedPart => finishedPart;
     /// <summary>이 광석의 도안(단조될 칼날 파츠).</summary>
     public PartDefinition Design => finishedPart;
+    /// <summary>붙인 파츠 묶음(만든 적 없거나 꺼져 있으면 null). 조준 중 매 프레임 불러도 계층을 다시 찾지 않는다.</summary>
+    public SwordAssembly ActiveFittings => _fittings && _fittings.gameObject.activeInHierarchy ? _fittings : null;
     /// <summary>조립대에서 붙인 손잡이(Fittings의 Handle 슬롯). 없으면 false. 손잡이가 달린 검은 오른손 맨손으로만 다룬다.</summary>
     public bool TryHandle(out PartDefinition def, out Transform handle)
     {
-        var fit = GetComponentInChildren<SwordAssembly>();
+        var fit = ActiveFittings;
         if (fit) return fit.TryGetPart(PartSlot.Handle, out def, out handle);
         def = null; handle = null;
         return false;
@@ -98,8 +101,7 @@ public class OreView : MonoBehaviour
     /// <summary>칼날에 붙은 파츠 묶음. 처음이면 완성 칼날 메시를 루트로 삼아 만든다(조립 씬의 칼날과 같은 비율이 되게 크기를 맞춤).</summary>
     public SwordAssembly Fittings()
     {
-        var fit = GetComponentInChildren<SwordAssembly>(true);
-        if (fit) return fit;
+        if (_fittings) return _fittings;
         var blade = finished.transform;
         var go = new GameObject("Fittings") { layer = gameObject.layer };
         var t = go.transform;
@@ -107,10 +109,10 @@ public class OreView : MonoBehaviour
         t.localPosition = blade.localPosition;
         t.localRotation = blade.localRotation;
         t.localScale = Vector3.one * (blade.localScale.y / finishedPart.scale.y);
-        fit = go.AddComponent<SwordAssembly>();
+        var fit = go.AddComponent<SwordAssembly>();
         fit.AdoptRoot(finishedPart, blade.gameObject);
         fit.ScalePlug = true;   // 핸들처럼 플러그가 0이 아닌 파츠도 줄인 칼날 비율대로
-        return fit;
+        return _fittings = fit;
     }
 
     /// <summary>손님이 맡긴 완제품으로: sword의 가드·손잡이·보석을 붙이고, 집게는 이제 손잡이를 묾(가드에 걸리지 않게).</summary>
@@ -334,11 +336,11 @@ public class OreView : MonoBehaviour
     /// <summary>새 원석으로 되돌린다(판매 뒤 구매): 붙인 파츠 제거, 원석 형태·광택, 처음 도안, 작업대 처음 자리.</summary>
     public void Restore()
     {
-        var fit = GetComponentInChildren<SwordAssembly>(true);
-        if (fit)   // Fittings(가드·손잡이·보석). 칼날 자체는 Fittings의 자식이 아님
+        if (_fittings)   // 가드·손잡이·보석. 칼날 자체는 Fittings의 자식이 아님
         {
-            fit.transform.SetParent(null);   // Destroy는 프레임 끝이라, 같은 프레임에 다시 Dress할 때 옛 묶음이 잡히지 않게
-            Destroy(fit.gameObject);
+            _fittings.transform.SetParent(null);   // Destroy는 프레임 끝이라, 같은 프레임에 다시 Dress할 때 옛 묶음이 잡히지 않게
+            Destroy(_fittings.gameObject);
+            _fittings = null;
         }
         _tongsOnHilt = false;
         ResetShape(false);

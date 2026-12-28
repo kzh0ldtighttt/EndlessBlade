@@ -24,7 +24,7 @@ public class PlaceableProp : MonoBehaviour
     public string Id => id;
     public Collider Touch => touch;
     public WorkStation Station => station;
-    public IReadOnlyList<Transform> Access => access;
+    public Transform[] Access => access;   // 배열 그대로(배치 중 매 프레임 돌아도 열거자를 만들지 않게)
     public bool AnyAccess => anyAccess;
     public Pose Pose => new Pose(transform.position, transform.rotation);
     /// <summary>모델과 함께 움직이는 것의 보이는 메시(미리보기용).</summary>

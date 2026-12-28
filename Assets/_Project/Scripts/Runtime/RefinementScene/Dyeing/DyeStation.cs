@@ -32,7 +32,7 @@ public class DyeStation : MonoBehaviour
     /// <summary>가드와 손잡이를 모두 갖췄고 둘 중 염색할 수 있는 파츠가 있음.</summary>
     public bool Accepts(OreView ore)
     {
-        var sword = ore.GetComponentInChildren<SwordAssembly>();
+        var sword = ore.ActiveFittings;
         return sword && sword.IsAttached(PartSlot.Guard) && sword.IsAttached(PartSlot.Handle) && (sword.CanDye(PartSlot.Guard) || sword.CanDye(PartSlot.Handle));
     }
 

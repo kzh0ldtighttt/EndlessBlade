@@ -35,9 +35,15 @@ public class SwordDyeTests
         Assert.AreEqual("Dye", materials[part.dyeSlot].name);
         Assert.IsTrue(part.undyedTexture, "염색 안 한 색 텍스처");
         Assert.AreEqual(Color.white, part.tint, "기본 색은 텍스처에 들어 있음");
-        Assert.IsTrue(_a.AutoAttach(part));
-        _a.SetDye(part.slot, Red);
-        Assert.AreEqual(Red, _a.DyeOf(part.slot));
+        var sword = new GameObject("Sword").AddComponent<SwordAssembly>();   // 편집 모드에서는 파츠 교체(Destroy)를 할 수 없어 빈 칼날에 붙임
+        try
+        {
+            sword.AttachRoot(Part("BladeA"));
+            Assert.IsTrue(sword.AutoAttach(part));
+            sword.SetDye(part.slot, Red);
+            Assert.AreEqual(Red, sword.DyeOf(part.slot));
+        }
+        finally { Object.DestroyImmediate(sword.gameObject); }
     }
 
     [Test]

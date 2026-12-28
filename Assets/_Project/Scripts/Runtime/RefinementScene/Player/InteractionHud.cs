@@ -122,18 +122,21 @@ public class InteractionHud : MonoBehaviour
 
     int _widthCost;
 
+    Texture2D _fitted;   // 크기를 맞춰 둔 아이콘(다시 조준할 때 픽셀을 또 읽지 않게)
+
     /// <summary>양피지 조준 중 도안 아이콘(null = 숨김).</summary>
     public void ShowDesign(Texture icon)
     {
         if (design.texture == icon) return;
         design.texture = icon;
         design.gameObject.SetActive(icon);
-        if (icon is Texture2D t) FitDesign(t);
+        if (icon is Texture2D t && t != _fitted) FitDesign(t);
     }
 
     /// <summary>여백을 뺀 칼날 그림만 designLength 길이로 보인다(왼쪽 위 고정, 원본 비율).</summary>
     void FitDesign(Texture2D icon)
     {
+        _fitted = icon;
         var area = SilhouetteRect.Of(icon.GetPixels32(), icon.width, icon.height);
         design.uvRect = area;
         design.rectTransform.sizeDelta = new Vector2(designLength, designLength * (area.height * icon.height) / (area.width * icon.width));

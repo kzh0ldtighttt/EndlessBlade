@@ -20,7 +20,7 @@ public class GrindGloss : MonoBehaviour
 
     GrindMap _map;
     Texture2D _texture;
-    Color32[] _pixels;
+    Color32[] _pixels, _colors;   // _colors: 칸별 색(텍셀마다 다시 계산하지 않게)
     int[] _cell;
     float _lastPaint = -1f;
     bool _dirty;
@@ -151,11 +151,11 @@ public class GrindGloss : MonoBehaviour
         float roughRatio = glow.PolishRoughness / Mathf.Max(1e-4f, glow.QuenchRoughness);
         float metalRatio = glow.QuenchMetallic / Mathf.Max(1e-4f, glow.PolishMetallic);
         var level = _map.Level;
-        for (int i = 0; i < _pixels.Length; i++)
-        {
-            float l = _cell[i] >= 0 ? level[_cell[i]] : 0f;
-            _pixels[i] = new Color32(255, (byte)(255f * Mathf.Lerp(1f, roughRatio, l)), (byte)(255f * Mathf.Min(1f, Mathf.Lerp(metalRatio, 1f, l))), 255);
-        }
+        Color32 At(float l) => new Color32(255, (byte)(255f * Mathf.Lerp(1f, roughRatio, l)), (byte)(255f * Mathf.Min(1f, Mathf.Lerp(metalRatio, 1f, l))), 255);
+        if (_colors == null || _colors.Length != level.Length) _colors = new Color32[level.Length];
+        for (int i = 0; i < level.Length; i++) _colors[i] = At(level[i]);
+        var empty = At(0f);
+        for (int i = 0; i < _pixels.Length; i++) _pixels[i] = _cell[i] >= 0 ? _colors[_cell[i]] : empty;
         _texture.SetPixels32(_pixels);
         _texture.Apply(true);
     }

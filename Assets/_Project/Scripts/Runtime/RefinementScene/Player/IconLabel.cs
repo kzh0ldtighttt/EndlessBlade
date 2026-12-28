@@ -26,8 +26,8 @@ public class IconLabel : MonoBehaviour
     /// <summary>숫자를 format({0})으로 보인다. 이미 숫자가 보이는 중이면 지금 표시값에서 이어서, 아니면 from에서(없으면 바로 value).</summary>
     public void Count(int value, string format = "{0}", int? from = null)
     {
+        if (_counting && value == _count.Target && format == _format && (!from.HasValue || (_count.Done && from == value))) return;   // 매 프레임 같은 값
         bool restart = from.HasValue || !_counting;
-        if (!restart && value == _count.Target && format == _format) return;
         ShowLabel();   // 켜질 때 OnDisable이 지운 상태에서 시작
         if (restart) _count.Snap(from ?? value);
         _count.To(value);

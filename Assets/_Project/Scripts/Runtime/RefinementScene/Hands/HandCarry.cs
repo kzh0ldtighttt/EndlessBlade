@@ -73,8 +73,9 @@ public class HandCarry : MonoBehaviour
     /// <summary>손을 펴서 든 재료를 놓는다. 손은 그 자리에서 빈손으로 돌아오고, 재료가 떨어지는 움직임은 부르는 쪽이 맡는다.</summary>
     public IEnumerator Drop()
     {
-        _grip.SetParent(viewer, true);   // 손이 떨어지는 재료를 따라가지 않게
-        return LetGo();
+        _lifted = false;
+        _ore = null;
+        yield return hand.Release(still: true);
     }
 
     void LateUpdate()

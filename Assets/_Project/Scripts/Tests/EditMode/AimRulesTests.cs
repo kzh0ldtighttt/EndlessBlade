@@ -26,6 +26,8 @@ public class AimRulesTests
     [TestCase(AimKind.Woodpile, HandState.Tongs | HandState.TongsMaterial, false, AimAction.PickLog)]   // 왼손 집게는 상관없음
     [TestCase(AimKind.Woodpile, HandState.Hammer, false, AimAction.None)]
     [TestCase(AimKind.Woodpile, HandState.Log, false, AimAction.ReturnLog)]
+    [TestCase(AimKind.FallenLog, HandState.Tongs, false, AimAction.PickLog)]
+    [TestCase(AimKind.FallenLog, HandState.Log, false, AimAction.None)]   // 든 채로는 바닥 장작을 못 집음
     [TestCase(AimKind.Forge, HandState.Empty, false, AimAction.None)]
     [TestCase(AimKind.Forge, HandState.Log | HandState.Tongs, false, AimAction.AddFuel)]
     [TestCase(AimKind.Hammer, HandState.Log, false, AimAction.None)]   // 오른손이 장작을 듦

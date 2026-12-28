@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>빈 오른손으로 장작 더미에서 한 개를 들고 다니다 화로에 넣거나 더미에 되돌린다. 손목의 자리·각도와 들어 올리는 길은 맨손 광석(HandCarry)과 같고, 손가락만 장작 굵기에 맞춰 감싼다. 더미의 수는 Woodpile이 세고, 손에 드는 장작은 이 오브젝트 하나를 켜고 꺼서 쓴다.</summary>
+/// <summary>빈 오른손으로 장작 더미에서 한 개를 들고 다니다 화로에 넣거나 더미에 되돌리거나 바닥에 떨어뜨린다(바닥의 장작은 FloorLogs). 손목의 자리·각도와 들어 올리는 길은 맨손 광석(HandCarry)과 같고, 손가락만 장작 굵기에 맞춰 감싼다. 더미의 수는 Woodpile이 세고, 손에 드는 장작은 이 오브젝트 하나를 켜고 꺼서 쓴다.</summary>
 [DefaultExecutionOrder(100)]
 public class LogCarry : MonoBehaviour
 {
@@ -27,6 +27,7 @@ public class LogCarry : MonoBehaviour
     [SerializeField, Min(0.05f)] float moveSeconds = 0.5f;
     [SerializeField, Min(0.05f)] float dropSeconds = 0.25f;
 
+    readonly FloorLogs _floor = new FloorLogs();
     Pose _from;
     Pose _gripInLog;
     float _blend;
@@ -40,20 +41,29 @@ public class LogCarry : MonoBehaviour
     /// <summary>화구 입구에서 손이 닿아야 하는 점(월드).</summary>
     public Vector3 MouthPoint => mouth.position;
 
+    /// <summary>손에 든 장작.</summary>
+    public Transform Held => log;
+    /// <summary>판정 상자의 바닥 장작(없으면 null).</summary>
+    public Transform Find(Collider touch) => _floor.Find(touch);
+    /// <summary>바닥의 장작이 body와 겹침.</summary>
+    public bool FloorBlocked(in Footprint body) => _floor.Overlap(body);
+
     void Awake()
     {
         _gripInLog = new Pose(grip.localPosition, grip.localRotation);
         log.gameObject.SetActive(false);
     }
 
-    public IEnumerator Take()
+    /// <summary>더미의 맨 위 장작을, fallen이 있으면 바닥의 그 장작을 집어 든다.</summary>
+    public IEnumerator Take(Transform fallen = null)
     {
-        if (!stock.Take()) yield break;
+        if (!fallen && !stock.Take()) yield break;
         Holding = true;
         grip.SetParent(log, false);
         grip.SetLocalPositionAndRotation(_gripInLog.position, _gripInLog.rotation);
         var grab = hand.Grab(grip, gripRadius, new Pose(wristPosition, Quaternion.identity), straight: true);   // 부르는 순간 쥐는 각도(InHand)가 정해져 아래 Natural이 씀
-        var at = Natural(pile);
+        var at = Natural(fallen ? fallen : pile);
+        if (fallen) _floor.Remove(fallen);
         log.SetPositionAndRotation(at.position, at.rotation);
         log.gameObject.SetActive(true);
         yield return grab;
@@ -74,6 +84,17 @@ public class LogCarry : MonoBehaviour
         stock.Put();
         yield return hand.Release();
         End();
+    }
+
+    /// <summary>손을 펴서 장작을 floor에 떨어뜨린다.</summary>
+    public IEnumerator Drop(Pose floor)
+    {
+        _lifted = false;
+        var fallen = _floor.Add(log);
+        End();
+        var release = StartCoroutine(hand.Release(still: true));
+        yield return PoseTween.Fall(fallen, floor.position, floor.rotation);
+        yield return release;
     }
 
     /// <summary>화구 입구까지 옮겨 손을 놓고, 장작이 안에 떨어지는 순간 landed를 부른다(연료 더하기).</summary>

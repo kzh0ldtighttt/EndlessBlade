@@ -8,7 +8,7 @@ using UnityEngine.Serialization;
 [DefaultExecutionOrder(100)]
 public class TongsRig : MonoBehaviour
 {
-    enum Mode { Rest, Carry, Follow, Parked }
+    enum Mode { Rest, Carry, Follow, Parked, Dropped }
 
     [Tooltip("원석을 집는 점(집게 끝)")]
     [SerializeField] Transform grip;
@@ -67,9 +67,11 @@ public class TongsRig : MonoBehaviour
 
     public Collider Touch => touch;
     /// <summary>손에 들려 있음(작업대에 놓이지 않음).</summary>
-    public bool InHand => _mode != Mode.Rest && _mode != Mode.Parked;
+    public bool InHand => _mode != Mode.Rest && _mode != Mode.Parked && _mode != Mode.Dropped;
     /// <summary>작업대 원래 자리가 아닌 임시 자리에 세워 둠(조립대).</summary>
     public bool Parked => _mode == Mode.Parked;
+    /// <summary>손에서 떨어져 바닥에 있음.</summary>
+    public bool Dropped => _mode == Mode.Dropped;
     /// <summary>원석·칼날을 물고 있음.</summary>
     public bool Holding => _ore;
 
@@ -193,6 +195,15 @@ public class TongsRig : MonoBehaviour
         return Blend(Mode.Parked);
     }
 
+    /// <summary>손에서 풀려 floor로 떨어진다(문 재료도 놓음). 다시 들 때는 Carry.</summary>
+    public IEnumerator Drop(Pose floor)
+    {
+        _ore = null;
+        if (jaw) { jaw.SetHeld(false); jaw.Close(); }
+        _mode = Mode.Dropped;
+        return PoseTween.Fall(transform, floor.position, floor.rotation);
+    }
+
     IEnumerator Blend(Mode mode, bool pick = true)
     {
         _pace = pick ? pickPace : 1f;
@@ -207,6 +218,7 @@ public class TongsRig : MonoBehaviour
 
     void LateUpdate()
     {
+        if (_mode == Mode.Dropped) return;
         _blend = Mathf.Min(1f, _blend + Time.deltaTime / (moveSeconds * _pace));
         float s = _blend * _blend * (3f - 2f * _blend);
         if (_ore && _press && _mode == Mode.Follow)

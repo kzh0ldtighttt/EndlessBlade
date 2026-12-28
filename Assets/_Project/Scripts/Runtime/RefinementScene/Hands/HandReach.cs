@@ -80,6 +80,7 @@ public class HandReach : MonoBehaviour
     float _pace = 1f;   // 지금 쥔 것의 시간 배율: 쥘 때 정하고 놓을 때도 같은 값
     float _jolt = -1f;   // 일반 타격 떨림 경과(초, 음수 = 없음)
     float _backUp;   // 손등 하늘 맞춤 정도(0~1)
+    Pose? _still;   // 쥔 것을 떨어뜨리는 동안 손이 머무는 자세(카메라 기준). 떨어지는 것을 따라가지 않게
     Pose _loosePose;   // 잠깐 놓은 손이 머무는 자세(월드)
     float _loose, _looseTo, _looseSeconds = 0.1f;   // 0 = 쥠, 1 = 놓고 물러남
 
@@ -228,9 +229,10 @@ public class HandReach : MonoBehaviour
         var position = carry.position + carry.rotation * Quaternion.Inverse(rig.rotation) * (_anchor.position - rig.position);
         _toolGrip = Quaternion.Inverse(held) * GripRotation(held * axis, Vector3.ProjectOnPlane(elbow - position, held * axis));    }
 
-    /// <summary>손가락을 풀어 놓고, 손목이 돌아오는 동안 빈손 자세로 바뀐다.</summary>
-    public IEnumerator Release()
+    /// <summary>손가락을 풀어 놓고, 손목이 돌아오는 동안 빈손 자세로 바뀐다. still = 쥔 것이 떨어져도 따라가지 않고 그 자리에서 폄.</summary>
+    public IEnumerator Release(bool still = false)
     {
+        if (still) _still = new Pose(viewer.InverseTransformPoint(transform.position), Quaternion.Inverse(viewer.rotation) * transform.rotation);
         Pace(_pace);   // 뒤집기(Regrip)가 되돌린 손가락 빠르기를 쥘 때 값으로
         fingers.Loosen();
         while (fingers.Moving) yield return null;
@@ -244,6 +246,7 @@ public class HandReach : MonoBehaviour
     {
         _from = new Pose(transform.position, transform.rotation);
         _mode = mode;
+        _still = null;
         _bendFrom = _bend;
         _blend = 0f;
         _sway = 0f;   // 지금 자세(_from)에 이미 들어 있어 이어지고, 빈손으로 돌아온 뒤 0부터 다시 시작
@@ -253,7 +256,7 @@ public class HandReach : MonoBehaviour
     void LateUpdate()
     {
         var to = _mode == Mode.Held
-            ? GripPose()
+            ? _still is Pose still ? new Pose(viewer.TransformPoint(still.position), viewer.rotation * still.rotation) : GripPose()
             : RestPose;
         if (_blend < 1f)
         {

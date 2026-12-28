@@ -18971,11 +18971,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::SetDownSpot
   ores: {fileID: 938783886}
-  reach: {fileID: 12358290}
   work: {fileID: 938783883}
-  motions: {fileID: 938783884}
   player: {fileID: 12358284}
-  floorRange: {x: 0.3, y: 0.7}
+  view: {fileID: 1327036953}
+  forwardRange: {x: 0.4, y: 2.9}
+  step: 0.25
 --- !u!1 &939829195
 GameObject:
   m_ObjectHideFlags: 0

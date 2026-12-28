@@ -22,6 +22,14 @@ public readonly struct Footprint
         return new Footprint(new Vector2(c.x, c.z), local.size * 0.5f, pose.rotation.eulerAngles.y);
     }
 
+    /// <summary>바닥에 누운 판정 상자의 자리.</summary>
+    public static Footprint Of(BoxCollider box)
+    {
+        var t = box.transform;
+        Vector3 c = Vector3.Scale(box.center, t.lossyScale), s = Vector3.Scale(box.size, t.lossyScale);
+        return At(new Rect(c.x - s.x * 0.5f, c.z - s.z * 0.5f, s.x, s.z), new Pose(t.position, t.rotation));
+    }
+
     /// <summary>둘을 가르는 축이 하나도 없으면 겹침.</summary>
     public bool Overlaps(in Footprint o) => !Split(_x, o) && !Split(_y, o) && !Split(o._x, o) && !Split(o._y, o);
 

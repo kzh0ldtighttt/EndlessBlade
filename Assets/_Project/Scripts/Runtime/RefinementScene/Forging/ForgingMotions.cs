@@ -39,9 +39,9 @@ public class ForgingMotions : MonoBehaviour
     /// <summary>집게·망치가 작업대에 놓였을 때 왼손·오른손이 쥐는 점.</summary>
     public Vector3 LeftRest => leftHand.RestPoint;
     public Vector3 RightRest => rightHand.RestPoint;
-    /// <summary>놓인 집게·망치를 지금 자리에서 쥐는 점(작업대 원래 자리, 세워 두었으면 그 자리).</summary>
-    public Vector3 TongsPoint => tongs.Parked ? leftHand.ToolPoint : LeftRest;
-    public Vector3 HammerPoint => hammer.Parked ? rightHand.ToolPoint : RightRest;
+    /// <summary>놓인 집게·망치를 지금 자리에서 쥐는 점(작업대 원래 자리, 세워 두었거나 바닥이면 그 자리).</summary>
+    public Vector3 TongsPoint => tongs.Parked || tongs.Dropped ? leftHand.ToolPoint : LeftRest;
+    public Vector3 HammerPoint => hammer.Parked || hammer.Dropped ? rightHand.ToolPoint : RightRest;
 
     /// <summary>든 재료를 rest에 내려놓을 자세: 덩어리는 손안에서 돌지 않게 지금 향한 쪽 그대로 눕힌다.</summary>
     public Pose Rested(Pose rest) => ore.IsLong ? rest : new Pose(rest.position, Quaternion.LookRotation(Vector3.ProjectOnPlane(ore.transform.forward, Vector3.up), Vector3.up));
@@ -84,6 +84,10 @@ public class ForgingMotions : MonoBehaviour
 
     /// <summary>들고 있는 집게·망치를 한꺼번에 각자 작업대 원래 자리에 내려놓고 손을 뗀다.</summary>
     public IEnumerator PutToolsDown() => Both(tongs.InHand ? PutDown(leftHand, () => tongs.PutDown()) : Nothing(), hammer.InHand ? PutHammerDown() : Nothing());
+
+    /// <summary>손을 펴서 집게(문 재료도 풀림)·망치를 floor에 떨어뜨린다.</summary>
+    public IEnumerator DropTongs(Pose floor) => Both(tongs.Drop(floor), leftHand.Release(still: true));
+    public IEnumerator DropHammer(Pose floor) => Both(hammer.Drop(floor), rightHand.Release(still: true));
 
     /// <summary>망치를 들고 있을 때만 든 자세로(놓인 망치는 그대로).</summary>
     IEnumerator CarryHammer() => hammer.InHand ? hammer.Carry() : Nothing();

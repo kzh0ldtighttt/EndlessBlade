@@ -20,7 +20,7 @@ public class InteractionHud : MonoBehaviour
     [Tooltip("도안 아이콘에서 칼날 그림의 길이(기준 해상도 단위). 여백이 다른 그림도 이 길이로 맞추고 높이는 비율대로")]
     [SerializeField, Min(1f)] float designLength = 180f;
 
-    /// <summary>재료를 들고 있음: 자유 이동 중 우측 하단에 내려놓기 안내.</summary>
+    /// <summary>손에 무엇이든 들고 있음: 자유 이동 중 우측 하단에 내려놓기 안내.</summary>
     public bool Carrying { get; set; }
 
     AimAction _action;

@@ -23,6 +23,9 @@ public class AimSelector : MonoBehaviour
     /// <summary>Find가 AimKind.Bell일 때 조준한 종.</summary>
     public ServiceBell Bell { get; private set; }
 
+    /// <summary>Find가 AimKind.FallenLog일 때 조준한 바닥 장작.</summary>
+    public Transform FallenLog { get; private set; }
+
     /// <summary>마지막 Find에서 화면 중앙에 가장 먼저 닿은 콜라이더(손에 든 것 제외, 없으면 null).</summary>
     public Collider Nearest { get; private set; }
 
@@ -32,6 +35,7 @@ public class AimSelector : MonoBehaviour
         station = null;
         aimedOre = null;
         Bell = null;
+        FallenLog = null;
         Nearest = null;
         float nearest = float.MaxValue;
         float bellDistance = float.MaxValue, fuelDistance = float.MaxValue;
@@ -52,7 +56,13 @@ public class AimSelector : MonoBehaviour
             else if (c == work.TongsTouch) { if (tongsFree) tongsDistance = d; }
             else if (c == work.HammerTouch) { if (hammerFree) hammerDistance = d; }
             else if (assistant && c == assistant.Touch) { if (!assistant.Running) assistantDistance = d; }
-            else if (c == woodpile || c == forge) { if (d < fuelDistance) { fuelDistance = d; fuelKind = c == forge ? AimKind.Forge : AimKind.Woodpile; } }
+            else if (c == woodpile || c == forge || work.FindLog(c))
+            {
+                if (d >= fuelDistance) continue;
+                fuelDistance = d;
+                FallenLog = work.FindLog(c);
+                fuelKind = FallenLog ? AimKind.FallenLog : c == forge ? AimKind.Forge : AimKind.Woodpile;
+            }
             else
             {
                 if (d < stationDistance)

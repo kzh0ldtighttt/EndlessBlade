@@ -1,5 +1,5 @@
 /// <summary>화면 중앙이 가리키는 대상.</summary>
-public enum AimKind { None, Station, Display, Material, Tongs, Hammer, Assistant, Bell, Woodpile, Forge }
+public enum AimKind { None, Station, Display, Material, Tongs, Hammer, Assistant, Bell, Woodpile, Forge, FallenLog }
 /// <summary>두 손에 든 것(겹쳐 가짐): 왼손 집게(물고 있는 재료), 오른손 망치, 맨손으로 든 재료, 또는 장작.</summary>
 [System.Flags]
 public enum HandState { Empty = 0, Tongs = 1, Hammer = 2, TongsMaterial = 4, HandMaterial = 8, Log = 16 }
@@ -26,6 +26,7 @@ public static class AimRules
             case AimKind.Material when hands == HandState.Empty && !hot: return AimAction.PickByHand;
             case AimKind.Assistant: return hands == HandState.Empty ? AimAction.Interact : AimAction.None;   // 조수 볼 꼬집기는 두 손이 다 비었을 때만
             case AimKind.Woodpile: return Has(hands, HandState.Log) ? AimAction.ReturnLog : Has(hands, RightHand) ? AimAction.None : AimAction.PickLog;
+            case AimKind.FallenLog: return Has(hands, RightHand) ? AimAction.None : AimAction.PickLog;
             case AimKind.Forge: return Has(hands, HandState.Log) ? AimAction.AddFuel : AimAction.None;
             default: return AimAction.None;
         }

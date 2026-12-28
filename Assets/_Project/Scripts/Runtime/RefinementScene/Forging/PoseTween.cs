@@ -22,7 +22,15 @@ public static class PoseTween
         }
     }
 
-    /// <summary>놓은 물건이 toPos로 떨어짐: 높이만큼의 자유 낙하 시간 동안, 옆으로는 먼저 옮기고 아래로는 점점 빨라진다.</summary>
+    /// <summary>놓은 물건이 떨어지는 길의 k(0~1) 지점: 옆으로는 고르게, 아래로는 점점 빨라진다.</summary>
+    public static Vector3 FallPoint(Vector3 from, Vector3 to, float k)
+    {
+        var p = Vector3.Lerp(from, to, k);
+        p.y = Mathf.Lerp(from.y, to.y, k * k);
+        return p;
+    }
+
+    /// <summary>놓은 물건이 높이만큼의 자유 낙하 시간 동안 toPos로 떨어짐.</summary>
     public static IEnumerator Fall(Transform t, Vector3 toPos, Quaternion toRot)
     {
         var fromPos = t.position;
@@ -31,9 +39,7 @@ public static class PoseTween
         for (float k = 0f; k < 1f;)
         {
             k = Mathf.Min(1f, k + Time.deltaTime / seconds);
-            var p = Vector3.Lerp(fromPos, toPos, 1f - (1f - k) * (1f - k));
-            p.y = Mathf.Lerp(fromPos.y, toPos.y, k * k);
-            t.SetPositionAndRotation(p, Quaternion.Slerp(fromRot, toRot, k));
+            t.SetPositionAndRotation(FallPoint(fromPos, toPos, k), Quaternion.Slerp(fromRot, toRot, k));
             if (k < 1f) yield return null;
         }
     }

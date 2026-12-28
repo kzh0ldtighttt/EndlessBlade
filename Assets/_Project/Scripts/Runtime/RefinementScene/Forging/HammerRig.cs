@@ -53,6 +53,8 @@ public class HammerRig : MonoBehaviour
     [Tooltip("가장 약한 타격 강도(0~1). 매번 이 값과 1 사이에서 무작위")]
     [SerializeField, Range(0f, 1f)] float minStrength = 0.55f;
     [SerializeField, Min(0.05f)] float moveSeconds = 0.45f;
+    [Tooltip("자유 이동 중 벽·설비에 닿지 않게 운반 자세를 당김. 비우면 없음")]
+    [SerializeField] CarryClearance clearance;
 
     Mode _mode;
     Pose _rest, _from, _contact, _park, _ready;
@@ -164,6 +166,7 @@ public class HammerRig : MonoBehaviour
         var to = _mode == Mode.Carry ? CarryPose()
                : _mode == Mode.Ready ? _ready
                : _mode == Mode.Parked ? _park : _rest;
+        if (_mode == Mode.Carry && clearance) to.position += clearance.Offset(to, false);
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);

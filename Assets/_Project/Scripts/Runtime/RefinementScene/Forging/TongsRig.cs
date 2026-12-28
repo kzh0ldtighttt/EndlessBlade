@@ -46,6 +46,8 @@ public class TongsRig : MonoBehaviour
     [SerializeField, Min(0.05f)] float moveSeconds = 0.45f;
     [Tooltip("도구·재료를 집고 놓을 때만 moveSeconds와 집게 개폐 시간에 곱하는 배율(1 = 그대로). 담금질에는 적용하지 않음")]
     [SerializeField, Range(0.3f, 1f)] float pickPace = 1f;
+    [Tooltip("자유 이동 중 벽·설비에 닿지 않게 운반 자세를 당김(문 재료도 함께). 비우면 없음")]
+    [SerializeField] CarryClearance clearance;
 
     Mode _mode;
     OreView _ore;
@@ -217,6 +219,7 @@ public class TongsRig : MonoBehaviour
         bool follow = _mode == Mode.Follow && _attached && _ore;
         transform.SetPositionAndRotation(follow ? _ore.transform.TransformPoint(_bite) - rot * GripOffset : Vector3.Lerp(_from.position, to.position, s), rot);
         if (_mode == Mode.Carry && hand && !MirrorsHand) transform.position += Body * Vector3.right * (s * WristShift());
+        if (_mode == Mode.Carry && clearance) transform.position += s * clearance.Offset(Settling(to), _ore);
         if (jaw && _ore && (_attached || _mode == Mode.Carry) && _thickness != _gripped)   // 닿으면 닫고, 두드려 얇아지면 따라 조임
         {
             _gripped = _thickness;
@@ -235,6 +238,15 @@ public class TongsRig : MonoBehaviour
     /// <summary>왼손목을 정해진 좌우 자리에 두려면 집게를 오른쪽으로 옮길 거리(m).</summary>
     float WristShift() =>
         -wristLeft - (Quaternion.Inverse(Body) * (hand.HeldWrist - viewer.position)).x;
+
+    /// <summary>운반 자세 to에 손목 자리 맞춤까지 더한, 다 옮긴 뒤의 자세.</summary>
+    Pose Settling(Pose to)
+    {
+        if (!hand || MirrorsHand) return to;
+        var wrist = to.position + to.rotation * _handLocal.position;
+        to.position += Body * Vector3.right * (-wristLeft - (Quaternion.Inverse(Body) * (wrist - viewer.position)).x);
+        return to;
+    }
 
     /// <summary>덩어리 재료를 물고 들 때 왼손을 오른손의 좌우 반전 자세에 맞춤(긴 소재·칼날은 기존 운반 자세).</summary>
     bool MirrorsHand => _ore && !_ore.IsLong && mirrorHand && hand;

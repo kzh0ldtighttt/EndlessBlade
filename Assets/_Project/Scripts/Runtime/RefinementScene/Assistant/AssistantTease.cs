@@ -111,6 +111,6 @@ public class AssistantTease : MonoBehaviour
         var eye = view.transform.position;
         var at = face.Center;
         if (Vector3.Angle(view.transform.forward, at - eye) > viewAngle) return false;
-        return !Physics.Linecast(eye, at, out var hit, ~0, QueryTriggerInteraction.Ignore) || hit.transform.IsChildOf(walker.transform);
+        return !Physics.Linecast(eye, at, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || hit.transform.IsChildOf(walker.transform);
     }
 }

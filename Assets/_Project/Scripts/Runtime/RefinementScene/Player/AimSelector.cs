@@ -37,7 +37,7 @@ public class AimSelector : MonoBehaviour
         var hands = work.Hands;
         bool oreFree = !AimRules.Has(hands, HandState.TongsMaterial | HandState.HandMaterial);
         bool tongsFree = !AimRules.Has(hands, HandState.Tongs), hammerFree = !AimRules.Has(hands, HandState.Hammer);
-        int n = Physics.RaycastNonAlloc(new Ray(view.transform.position, view.transform.forward), _hits, reach, ~0, QueryTriggerInteraction.Collide);
+        int n = Physics.RaycastNonAlloc(new Ray(view.transform.position, view.transform.forward), _hits, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
         for (int i = 0; i < n; i++)
         {
             var c = _hits[i].collider;

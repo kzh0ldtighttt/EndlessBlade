@@ -70,7 +70,7 @@ public class HandReach : MonoBehaviour
     Transform _anchor;   // 지금 쥔 손잡이(도구 또는 재료)
     HammerRig _hammer;
     TongsJaw _jaw;
-    Quaternion _toolGrip, _restGrip;   // 손잡이 점 기준 손 회전: 든 뒤, 작업대에 놓였을 때
+    Quaternion _toolGrip;   // 손잡이 점 기준 손 회전(든 뒤)
     bool _holdingOre, _approach;   // _approach: 광석에 다가가는 중(손은 들고 다닐 각도, 닿으면 그 각도로 고정)
     Vector3 _axis;
     float _radius;
@@ -217,17 +217,14 @@ public class HandReach : MonoBehaviour
         return new Pose(viewer.TransformPoint(position) + worldAxis * slide - wristToGrip, rot);
     }
 
-    /// <summary>망치를 쥐는 손 회전을 미리 정한다: 든 뒤 = 드는 자세에서 손목이 팔꿈치 쪽, 작업대 = 손목이 위. 누워 있던 망치는 드는 동안 손안에서 돌아 세워지고, 든 뒤에는 고정된다.</summary>
+    /// <summary>망치를 든 뒤의 손 회전을 미리 정한다: 드는 자세에서 손목이 팔꿈치 쪽. 진열대에 걸린 망치도 손목이 팔꿈치 쪽인 채로 쥐고(GripPose), 드는 동안 망치가 손안에서 돌아 이 각도로 고정된다.</summary>
     void SetHammerGrip(Vector3 axis)
     {
         var rig = _hammer.transform;
         var carry = _hammer.CarryLocal;
         var held = carry.rotation * Quaternion.Inverse(rig.rotation) * _anchor.rotation;
         var position = carry.position + carry.rotation * Quaternion.Inverse(rig.rotation) * (_anchor.position - rig.position);
-        _toolGrip = Quaternion.Inverse(held) * GripRotation(held * axis, Vector3.ProjectOnPlane(elbow - position, held * axis));
-        var resting = _anchor.rotation * axis;
-        _restGrip = Quaternion.Inverse(_anchor.rotation) * GripRotation(resting, Vector3.ProjectOnPlane(Vector3.up, resting));
-    }
+        _toolGrip = Quaternion.Inverse(held) * GripRotation(held * axis, Vector3.ProjectOnPlane(elbow - position, held * axis));    }
 
     /// <summary>손가락을 풀어 놓고, 손목이 돌아오는 동안 빈손 자세로 바뀐다.</summary>
     public IEnumerator Release()
@@ -320,8 +317,8 @@ public class HandReach : MonoBehaviour
     {
         if (_pinch) return new Pose(_pinch.position - _pinchRotation * Vector3.Scale(fingers.PinchLocal, transform.lossyScale), _pinchRotation);
         var axis = (_anchor.rotation * _axis).normalized;
-        var rot = _approach ? OreRotation
-            : _anchor.rotation * (_hammer ? Quaternion.Slerp(_restGrip, _toolGrip, _hammer.Lift) : _toolGrip);
+        var rot = _approach ? OreRotation : _anchor.rotation * _toolGrip;
+        if (_hammer && _hammer.Lift < 1f) rot = Quaternion.Slerp(GripRotation(axis, Vector3.ProjectOnPlane(Elbow - _anchor.position, axis)), rot, _hammer.Lift);
         if (_backUp > 0f && !_approach) rot = Quaternion.Slerp(rot, BackUp(rot, axis), _backUp);
         return new Pose(GripPoint() + axis * (_anchor == anchor ? slide : 0f) - WristToGrip(rot), rot);
     }

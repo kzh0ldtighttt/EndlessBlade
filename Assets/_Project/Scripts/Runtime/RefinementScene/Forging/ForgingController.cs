@@ -199,7 +199,7 @@ public class ForgingController : MonoBehaviour
     {
         var result = ForgeTarget.None;
         float best = float.MaxValue;
-        int n = Physics.RaycastNonAlloc(ray, _hits, 50f, ~0, QueryTriggerInteraction.Collide);
+        int n = Physics.RaycastNonAlloc(ray, _hits, 50f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
         for (int i = 0; i < n; i++)
         {
             var c = _hits[i].collider;

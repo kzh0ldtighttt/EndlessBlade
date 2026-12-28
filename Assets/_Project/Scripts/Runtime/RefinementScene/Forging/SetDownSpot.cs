@@ -2,15 +2,17 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-/// <summary>손에 든 물건이 떨어질 앞쪽 바닥 자리를 물건마다 하나씩 찾는다. 카메라의 수평 전방으로 먼 자리(정면을 봐도 화면 하단에 보이는 거리)부터 보고, 막혔으면 옆이나 가까운 자리로 당긴다.
+/// <summary>손에 든 물건이 떨어질 앞쪽 바닥 자리를 물건마다 하나씩 찾는다. 들고 있던 손 바로 아래에서 카메라의 수평 전방으로 조금 나간 자리(코앞)부터 보고, 막혔으면 옆이나 더 가까운 자리로 당긴다.
 /// 벽·설비·놓인 물건·같이 놓는 물건과 겹치지 않고, 날아가는 길이 막히지 않으며, 걸어가서 다시 집을 수 있는 자리만 준다. 입력이 들어왔을 때만 부른다.</summary>
 public class SetDownSpot : MonoBehaviour
 {
     public struct Landing
     {
         public Pose pose;
+        /// <summary>물건 상자(물건 자세 기준 m).</summary>
+        public Bounds bounds;
         /// <summary>바닥에서 차지하는 크기(물건 로컬 x, z).</summary>
-        public Rect size;
+        public Rect Size => Rect.MinMaxRect(bounds.min.x, bounds.min.z, bounds.max.x, bounds.max.z);
     }
 
     [SerializeField] OreSet ores;
@@ -18,8 +20,12 @@ public class SetDownSpot : MonoBehaviour
     [SerializeField] PlayerRig player;
     [Tooltip("1인칭 카메라(수평 전방)")]
     [SerializeField] Transform view;
-    [Tooltip("발에서 착지 지점까지 전방 거리(m): 막혔을 때 가장 가까운 거리(x), 먼저 고르는 거리(y). 눈높이 1.6m·세로 화각 60도에서 정면을 볼 때 바닥은 2.77m부터 보임")]
-    [SerializeField] Vector2 forwardRange = new Vector2(0.4f, 2.9f);
+    [Tooltip("손 바로 아래 지점으로 보는 전방 거리 범위(m, 발 기준). 든 물건의 자리를 이 안으로 자름")]
+    [SerializeField] Vector2 handRange = new Vector2(0.3f, 0.7f);
+    [Tooltip("손 바로 아래에서 앞으로 밀리는 거리(m)")]
+    [SerializeField, Min(0f)] float push = 0.77f;
+    [Tooltip("막혔을 때 당겨 오는 가장 가까운 거리(m, 발 기준)")]
+    [SerializeField, Min(0f)] float nearest = 0.4f;
     [Tooltip("자리를 옮겨 가며 찾는 간격(m)")]
     [SerializeField, Min(0.05f)] float step = 0.25f;
 
@@ -27,7 +33,7 @@ public class SetDownSpot : MonoBehaviour
     const float WalkSlack = 0.5f;   // 착지 지점과 걸을 수 있는 바닥 사이(이 안에 서면 숙여서 닿음)
     static readonly Collider[] Overlaps = new Collider[32];
     static readonly RaycastHit[] Hits = new RaycastHit[32];
-    static readonly float[] Sides = { 0f, 0.3f, -0.3f, 0.6f, -0.6f, 0.9f, -0.9f };   // 옆으로 비키는 거리(m). 화면 하단에 보이는 깊이는 그대로
+    static readonly float[] Sides = { 0f, 0.3f, -0.3f, 0.6f, -0.6f };   // 옆으로 비키는 거리(m)
 
     readonly List<Footprint> _taken = new List<Footprint>();   // 이번에 같이 놓는 물건들의 자리
 
@@ -42,27 +48,29 @@ public class SetDownSpot : MonoBehaviour
     public bool Find(Transform item, out Landing landing)
     {
         var bounds = Measure(item, out var ore);
-        landing = new Landing { size = Rect.MinMaxRect(bounds.min.x, bounds.min.z, bounds.max.x, bounds.max.z) };
+        landing = new Landing { bounds = bounds };
         var feet = player.transform.position;
         var facing = Quaternion.Euler(0f, view.eulerAngles.y, 0f);
         float heading = (Quaternion.FromToRotation(item.up, Vector3.up) * item.rotation).eulerAngles.y;   // 들고 있던 방향에서 눕히기만
-        for (float far = forwardRange.y; ; far = Mathf.Max(forwardRange.x, far - step))
+        var held = Quaternion.Inverse(facing) * (item.position + item.rotation * bounds.center - feet);
+        float across = Mathf.Clamp(held.x, -0.4f, 0.4f);   // 왼손 것은 왼쪽, 오른손 것은 오른쪽에
+        for (float far = Mathf.Clamp(held.z, handRange.x, handRange.y) + push; ; far = Mathf.Max(nearest, far - step))
         {
             foreach (float side in Sides)
             {
-                var at = feet + facing * new Vector3(side, 0f, far);
+                var at = feet + facing * new Vector3(across + side, 0f, far);
                 if (!Walkable(feet, at)) continue;
                 for (int k = 0; k < 4; k++)   // 좁으면 돌려서
                 {
                     var pose = Lay(ore, bounds, at, heading + k * 45f);
-                    var body = Footprint.At(landing.size, pose);
+                    var body = Footprint.At(landing.Size, pose);
                     if (Taken(body) || !Free(pose, bounds) || Blocked(item, pose, bounds.center)) continue;
                     landing.pose = pose;
                     _taken.Add(body);
                     return true;
                 }
             }
-            if (far <= forwardRange.x) return false;
+            if (far <= nearest) return false;
         }
     }
 

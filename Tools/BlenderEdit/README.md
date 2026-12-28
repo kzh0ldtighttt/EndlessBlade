@@ -47,4 +47,5 @@
 - `cut_opening.py`: 벽 GLB에 아치 개구부를 관통(원본 법선 유지). `fix_part.py`: 기울거나 돌아간 부품 세우기·정면 맞추기·뒤쪽 잘라내기. 사용법은 각 파일 머리말.
 - `clean_blades.py <in 폴더> <out 폴더> <이름> ...`(블렌더): 기존 칼날의 흠만 정리(BladeA 과분할, BladeCleaver 앞면 덩어리, BladeEstoc 슴베 혹). 이름·재질·피벗 유지, Cleaver는 뒤에 `clean_patch_texture.py`. 블렌더 Decimate는 UV를 보지 않아 텍스처 직선이 물결치므로 `simplify()`를 쓴다. 검사 = `Tools/ModelInspect/mesh_defects.py`(결함)·`mesh_diff.py`(전후 편차·런타임 측정값)·`wire_views.py`(와이어 렌더), 2026-12-28.
 - `smooth_outline.py <in> <out> --range y0 y1 --fit a0 a1 b0 b1`(블렌더): 칼날 +x 윤곽의 턱·물결만 양옆 곡선에 맞춰 폄(정점·법선·UV까지). `heal_texture.py <in> <out> --poly/--box`: 색·노멀 텍스처의 그려진 주름만 둘레 색으로 메움. **요철이 보이면 단색 렌더로 먼저 가려 볼 것** — 단색에서 매끈하면 메시가 아니라 텍스처 문제. 확인 = `Tools/ModelInspect/light_sweep.py`(빛 5방향), `wire_views.py --zoom`. 2026-12-28 BladeKopis.
+- `widen_blade.py <in> <기준> <out> --root y --blend y0 y1`(시스템 파이썬): 날만 폭 방향으로 늘려 정면 면적을 기준 칼날에 맞춤. 탱·길이·두께·UV 유지, 법선은 다시 계산(2026-12-28 BladeA).
 - `split_long_edges.py`: 긴 엣지를 나눠 연마 칸마다 꼭짓점이 있게 함(모양·UV 그대로). `bake_lowpoly.py`: 고폴리 원본을 감면하고 새 UV에 색·노멀을 구움(단순 감면하면 면이 얼룩지는 칼날용). 사용법은 각 파일 머리말.

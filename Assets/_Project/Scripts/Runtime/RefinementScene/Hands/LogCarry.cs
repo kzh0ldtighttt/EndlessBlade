@@ -86,15 +86,13 @@ public class LogCarry : MonoBehaviour
         End();
     }
 
-    /// <summary>손을 펴서 장작을 floor에 떨어뜨린다.</summary>
-    public IEnumerator Drop(Pose floor)
+    /// <summary>손을 펴서 장작을 놓는다. 부르는 순간 바닥용 장작 fallen으로 바뀌고, 돌려주는 것은 손이 빈손으로 돌아오는 움직임이다.</summary>
+    public IEnumerator Drop(out Transform fallen)
     {
         _lifted = false;
-        var fallen = _floor.Add(log);
+        fallen = _floor.Add(log);
         End();
-        var release = StartCoroutine(hand.Release(still: true));
-        yield return PoseTween.Fall(fallen, floor.position, floor.rotation);
-        yield return release;
+        return hand.Release(still: true);
     }
 
     /// <summary>화구 입구까지 옮겨 손을 놓고, 장작이 안에 떨어지는 순간 landed를 부른다(연료 더하기).</summary>

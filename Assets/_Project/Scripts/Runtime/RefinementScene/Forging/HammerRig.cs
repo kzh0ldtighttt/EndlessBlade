@@ -97,12 +97,11 @@ public class HammerRig : MonoBehaviour
         return Blend(Mode.Parked);
     }
 
-    /// <summary>손에서 풀려 floor로 떨어진다. 다시 들 때는 Carry.</summary>
-    public IEnumerator Drop(Pose floor)
+    /// <summary>손에서 풀린다. 떨어지는 움직임은 DropImpact, 다시 들 때는 Carry.</summary>
+    public void Drop()
     {
         _mode = Mode.Dropped;
         Lift = 0f;   // 다시 쥘 때 진열대에서처럼 손목이 팔꿈치 쪽인 채로 쥠
-        return PoseTween.Fall(transform, floor.position, floor.rotation);
     }
 
     /// <summary>contact 위 대기 자세로 옮긴다. 다음 Ready까지 타격 뒤에도 이 자세로 돌아온다.</summary>
@@ -172,7 +171,7 @@ public class HammerRig : MonoBehaviour
 
     void LateUpdate()
     {
-        if (_mode == Mode.Swing || _mode == Mode.Dropped) return;   // 내려치기·떨어지기 코루틴이 직접 움직임
+        if (_mode == Mode.Swing || _mode == Mode.Dropped) return;   // 내려치기·떨어지는 동안은 코루틴이 직접 움직임
         var to = _mode == Mode.Carry ? CarryPose()
                : _mode == Mode.Ready ? _ready
                : _mode == Mode.Parked ? _park : _rest;

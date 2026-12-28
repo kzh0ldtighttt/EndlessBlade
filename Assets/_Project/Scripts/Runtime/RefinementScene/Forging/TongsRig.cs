@@ -195,13 +195,12 @@ public class TongsRig : MonoBehaviour
         return Blend(Mode.Parked);
     }
 
-    /// <summary>손에서 풀려 floor로 떨어진다(문 재료도 놓음). 다시 들 때는 Carry.</summary>
-    public IEnumerator Drop(Pose floor)
+    /// <summary>손에서 풀린다(문 재료도 놓음). 떨어지는 움직임은 DropImpact, 다시 들 때는 Carry.</summary>
+    public void Drop()
     {
         _ore = null;
         if (jaw) { jaw.SetHeld(false); jaw.Close(); }
         _mode = Mode.Dropped;
-        return PoseTween.Fall(transform, floor.position, floor.rotation);
     }
 
     IEnumerator Blend(Mode mode, bool pick = true)

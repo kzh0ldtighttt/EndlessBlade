@@ -37,6 +37,8 @@ public class WorkMode : MonoBehaviour
     [SerializeField] ArmReach reach;
     [Tooltip("바닥에 떨어뜨릴 자리 찾기")]
     [SerializeField] SetDownSpot setDown;
+    [Tooltip("떨어뜨린 물건의 낙하·착지음·반동")]
+    [SerializeField] DropImpact drops;
     [SerializeField] WorkStation anvil;
     [Tooltip("담금질 기름통(E 한 번에 담금질까지 하고 스스로 종료)")]
     [SerializeField] WorkStation barrel;
@@ -394,17 +396,27 @@ public class WorkMode : MonoBehaviour
     IEnumerator DropRun(SetDownSpot.Landing item, SetDownSpot.Landing tongs, SetDownSpot.Landing hammer, SetDownSpot.Landing log)
     {
         bool material = HeldItem;
-        var falls = new List<Coroutine>();
-        if (hand.Holding) falls.Add(StartCoroutine(hand.Drop()));
-        if (motions.Tongs.InHand) falls.Add(StartCoroutine(motions.DropTongs(tongs.pose)));
-        if (motions.Hammer.InHand) falls.Add(StartCoroutine(motions.DropHammer(hammer.pose)));
-        if (logs.Holding) falls.Add(StartCoroutine(logs.Drop(log.pose)));
-        if (material)
+        var steps = new List<Coroutine>();
+        if (hand.Holding) steps.Add(StartCoroutine(hand.Drop()));
+        if (motions.Tongs.InHand)
         {
-            yield return PoseTween.Fall(ore.transform, item.pose.position, item.pose.rotation);
-            ores.SetDown(item.size);
+            steps.Add(StartCoroutine(motions.DropTongs()));
+            steps.Add(StartCoroutine(drops.Drop(motions.Tongs.transform, tongs, DropKind.Tongs)));
         }
-        foreach (var fall in falls) yield return fall;
+        if (motions.Hammer.InHand)
+        {
+            steps.Add(StartCoroutine(motions.DropHammer()));
+            steps.Add(StartCoroutine(drops.Drop(motions.Hammer.transform, hammer, DropKind.Hammer)));
+        }
+        if (logs.Holding)
+        {
+            steps.Add(StartCoroutine(logs.Drop(out var fallen)));
+            steps.Add(StartCoroutine(drops.Drop(fallen, log, DropKind.Log)));
+        }
+        if (material) steps.Add(StartCoroutine(drops.Drop(ore.transform, item, ore.IsLong ? DropKind.Blade : DropKind.Ore)));
+        foreach (var step in steps) yield return step;
+        if (material) ores.SetDown(item.Size);
+        Physics.SyncTransforms();   // 바로 이어지는 조준이 정착한 자리로 판정하게
     }
 
     /// <summary>든 칼날·검을 rest(창구 받침)에 내려놓고 done을 부른다(판매). 놓는 동안 Busy. 들고 있지 않거나 움직이는 중이면 false.</summary>

@@ -47,7 +47,7 @@ public class InspectView : MonoBehaviour
     LayerMask _volumeMask;
     float _spin, _spinGoal, _blend, _distance, _zoom = 1f, _zoomGoal = 1f;
     Vector2 _pan, _panGoal;   // 화면 평면 이동(m, 카메라 오른쪽·위)
-    bool _closing, _post;
+    bool _closing, _post, _scaleTransition;
     int _lamp;
     Transform _item;
     float _held;
@@ -63,7 +63,7 @@ public class InspectView : MonoBehaviour
     {
         if (Active) return;
         _item = item;
-        _copy = new InspectCopy(item, layer, fadeMaterial);
+        CreateCopy();
         _spin = _spinGoal = _blend = 0f;
         _zoom = _zoomGoal = 1f;
         _pan = _panGoal = Vector2.zero;
@@ -117,13 +117,20 @@ public class InspectView : MonoBehaviour
     {
         if (!Active || _closing) return;
         _copy.Dispose();
-        _copy = new InspectCopy(_item, layer, fadeMaterial);
+        CreateCopy();
         Frame(_held);
         _panGoal = ClampPan(_panGoal);
         Draw();
     }
 
     float Depth(float zoom) => _distance / zoom;
+
+    void CreateCopy()
+    {
+        // 칼날과 조립 파츠는 깊이를 기록하는 원래 재질로 그려 면의 순서를 유지한다.
+        _scaleTransition = _item.TryGetComponent<OreView>(out var ore) && ore.IsFinished;
+        _copy = new InspectCopy(_item, layer, _scaleTransition ? null : fadeMaterial);
+    }
 
     /// <summary>대상 가운데가 화면 밖으로 나가지 않게(지금 확대 깊이에서 보이는 반폭·반높이 안).</summary>
     Vector2 ClampPan(Vector2 pan)
@@ -174,13 +181,16 @@ public class InspectView : MonoBehaviour
         var rotation = _base * Quaternion.AngleAxis(_spin, _axis);
         var cam = view.transform;
         var at = _target + cam.forward * (Depth(_zoom) - _distance) + cam.right * _pan.x + cam.up * _pan.y;   // 확대 = 카메라 쪽으로 당김
-        _copy.Root.SetPositionAndRotation(at - rotation * _center, rotation);
+        float blend = Mathf.SmoothStep(0f, 1f, _blend);
+        float scale = _scaleTransition ? Mathf.Lerp(0.05f, 1f, blend) : 1f;
+        _copy.Root.localScale = Vector3.one * scale;
+        _copy.Root.SetPositionAndRotation(at - rotation * (_center * scale), rotation);
         if (lamp && lamp.enabled)
         {
             var from = cam.position + cam.right * lampOffset.x + cam.up * lampOffset.y + cam.forward * lampOffset.z;
             lamp.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from, cam.up));
         }
-        _copy.Show(Mathf.SmoothStep(0f, 1f, _blend));
+        _copy.Show(_scaleTransition ? 1f : blend);
     }
 
     void Close()

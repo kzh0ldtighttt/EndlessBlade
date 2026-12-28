@@ -21,7 +21,7 @@ public sealed class InspectCopy
         _sources = System.Array.FindAll(item.GetComponentsInChildren<MeshRenderer>(), r => r.enabled);
         _copies = new Renderer[_sources.Length];
         _solid = new Material[_sources.Length][];
-        _faded = new Material[_sources.Length][];
+        _faded = fade ? new Material[_sources.Length][] : null;
         var level = Quaternion.Inverse(item.rotation);
         for (int i = 0; i < _sources.Length; i++)
         {
@@ -34,33 +34,41 @@ public sealed class InspectCopy
             var copy = _copies[i] = go.AddComponent<MeshRenderer>();
             copy.shadowCastingMode = ShadowCastingMode.Off;
             copy.sharedMaterials = _solid[i] = _sources[i].sharedMaterials;
-            _faded[i] = System.Array.ConvertAll(_solid[i], _ => fade);
+            if (_faded != null) _faded[i] = System.Array.ConvertAll(_solid[i], _ => fade);
         }
     }
 
     public void Show(float alpha)
     {
-        bool opaque = alpha >= 1f;
+        bool opaque = _faded == null || alpha >= 1f;
         for (int i = 0; i < _copies.Length; i++)
         {
             if (opaque != _opaque) _copies[i].sharedMaterials = opaque ? _solid[i] : _faded[i];
             _sources[i].GetPropertyBlock(_block);
-            var color = _block.GetColor(ColorId);
-            color.a *= alpha;
-            _block.SetColor(ColorId, color);
+            if (!opaque) Fade(alpha);
             _copies[i].SetPropertyBlock(_block);
             for (int m = 0; m < _solid[i].Length; m++)   // 슬롯마다 따로 칠한 값(염색)
             {
                 _sources[i].GetPropertyBlock(_block, m);
                 if (_block.isEmpty) continue;
-                color = _block.GetColor(ColorId);
-                color.a *= alpha;
-                _block.SetColor(ColorId, color);
+                if (!opaque) Fade(alpha);
                 _copies[i].SetPropertyBlock(_block, m);
             }
         }
         _opaque = opaque;
     }
 
-    public void Dispose() => Object.Destroy(Root.gameObject);
+    void Fade(float alpha)
+    {
+        var color = _block.GetColor(ColorId);
+        color.a *= alpha;
+        _block.SetColor(ColorId, color);
+    }
+
+    public void Dispose()
+    {
+        if (!Root) return;
+        Root.gameObject.SetActive(false);
+        Object.Destroy(Root.gameObject);
+    }
 }

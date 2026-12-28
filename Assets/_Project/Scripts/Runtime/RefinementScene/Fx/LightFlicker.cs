@@ -11,6 +11,9 @@ public class LightFlicker : MonoBehaviour
     [Tooltip("밝기가 한 번 출렁이는 평균 시간(초). 클수록 느리다")]
     [SerializeField, Min(0.05f)] float period = 0.67f;
 
+    /// <summary>불 세기에 따른 밝기 배율(1 = 그대로, 0 = 꺼짐).</summary>
+    public float Scale { get; set; } = 1f;
+
     Light _light;
     float _seed, _t;
 
@@ -20,6 +23,6 @@ public class LightFlicker : MonoBehaviour
     void Update()
     {
         _t += Time.deltaTime / period; // 누적이라 플레이 중 주기를 바꿔도 밝기가 튀지 않음
-        _light.intensity = intensity * Mathf.Lerp(minScale, 1f, Mathf.PerlinNoise(_seed, _t));
+        _light.intensity = intensity * Scale * Mathf.Lerp(minScale, 1f, Mathf.PerlinNoise(_seed, _t));
     }
 }

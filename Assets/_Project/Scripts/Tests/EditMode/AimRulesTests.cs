@@ -23,6 +23,14 @@ public class AimRulesTests
     [TestCase(AimKind.Assistant, HandState.Empty, false, AimAction.Interact)]
     [TestCase(AimKind.Assistant, HandState.Tongs, false, AimAction.None)]
     [TestCase(AimKind.Assistant, HandState.Hammer, false, AimAction.None)]
+    [TestCase(AimKind.Woodpile, HandState.Tongs | HandState.TongsMaterial, false, AimAction.PickLog)]   // 왼손 집게는 상관없음
+    [TestCase(AimKind.Woodpile, HandState.Hammer, false, AimAction.None)]
+    [TestCase(AimKind.Woodpile, HandState.Log, false, AimAction.ReturnLog)]
+    [TestCase(AimKind.Forge, HandState.Empty, false, AimAction.None)]
+    [TestCase(AimKind.Forge, HandState.Log | HandState.Tongs, false, AimAction.AddFuel)]
+    [TestCase(AimKind.Hammer, HandState.Log, false, AimAction.None)]   // 오른손이 장작을 듦
+    [TestCase(AimKind.Material, HandState.Log, false, AimAction.None)]
+    [TestCase(AimKind.Display, HandState.Log, false, AimAction.None)]   // 장작은 진열대에 놓지 않음
     public void Decide(AimKind aimed, HandState hands, bool hot, AimAction expected) => Assert.AreEqual(expected, AimRules.Decide(aimed, hands, hot));
 
     [TestCase(HandState.Empty, AimAction.PickByHand)]

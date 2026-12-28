@@ -1,28 +1,32 @@
 /// <summary>화면 중앙이 가리키는 대상.</summary>
-public enum AimKind { None, Station, Display, Material, Tongs, Hammer, Assistant, Bell }
-/// <summary>두 손에 든 것(겹쳐 가짐): 왼손 집게(물고 있는 재료), 오른손 망치 또는 맨손으로 든 재료.</summary>
+public enum AimKind { None, Station, Display, Material, Tongs, Hammer, Assistant, Bell, Woodpile, Forge }
+/// <summary>두 손에 든 것(겹쳐 가짐): 왼손 집게(물고 있는 재료), 오른손 망치, 맨손으로 든 재료, 또는 장작.</summary>
 [System.Flags]
-public enum HandState { Empty = 0, Tongs = 1, Hammer = 2, TongsMaterial = 4, HandMaterial = 8 }
-public enum AimAction { None, Use, PickByHand, PickWithTongs, PickTongs, PickHammer, PutDown, Interact }
+public enum HandState { Empty = 0, Tongs = 1, Hammer = 2, TongsMaterial = 4, HandMaterial = 8, Log = 16 }
+public enum AimAction { None, Use, PickByHand, PickWithTongs, PickTongs, PickHammer, PutDown, Interact, PickLog, ReturnLog, AddFuel }
 
 /// <summary>1인칭 자유 이동에서 조준 대상·손 상태·재료 온도로 E의 동작 하나를 정한다(씬과 무관한 순수 로직).
 /// 안내와 실행이 같은 결과를 쓰므로 표시와 동작이 어긋나지 않는다. 조준한 대상에 할 일이 없으면 None이고 뒤의 대상으로 넘어가지 않는다.
-/// 집게는 왼손, 망치는 오른손에만 들고 하나씩 집는다. 맨손으로 재료를 드는 손은 오른손이다.</summary>
+/// 집게는 왼손, 망치는 오른손에만 들고 하나씩 집는다. 맨손으로 재료·장작을 드는 손은 오른손이다.</summary>
 public static class AimRules
 {
+    const HandState RightHand = HandState.Hammer | HandState.HandMaterial | HandState.Log;
+
     /// <param name="hilted">조준한 재료가 손잡이가 달린 검: 오른손(망치·맨손 재료)이 비어 있을 때만 맨손으로 집는다(왼손 빈 집게는 상관없음).</param>
     public static AimAction Decide(AimKind aimed, HandState hands, bool hot, bool hilted = false)
     {
         switch (aimed)
         {
-            case AimKind.Material when hilted: return hot || Has(hands, HandState.Hammer | HandState.HandMaterial | HandState.TongsMaterial) ? AimAction.None : AimAction.PickByHand;
+            case AimKind.Material when hilted: return hot || Has(hands, RightHand | HandState.TongsMaterial) ? AimAction.None : AimAction.PickByHand;
             case AimKind.Station: return AimAction.Use;
-            case AimKind.Display: return hands == HandState.Empty ? AimAction.None : AimAction.PutDown;   // 진열대는 작업 모드가 없고 든 것을 내려놓기만
+            case AimKind.Display: return (hands & ~HandState.Log) == HandState.Empty ? AimAction.None : AimAction.PutDown;   // 진열대는 작업 모드가 없고 든 것을 내려놓기만
             case AimKind.Tongs: return Has(hands, HandState.Tongs) ? AimAction.None : AimAction.PickTongs;
-            case AimKind.Hammer: return Has(hands, HandState.Hammer | HandState.HandMaterial) ? AimAction.None : AimAction.PickHammer;
+            case AimKind.Hammer: return Has(hands, RightHand) ? AimAction.None : AimAction.PickHammer;
             case AimKind.Material when Has(hands, HandState.Tongs): return Has(hands, HandState.TongsMaterial) ? AimAction.None : AimAction.PickWithTongs;
             case AimKind.Material when hands == HandState.Empty && !hot: return AimAction.PickByHand;
             case AimKind.Assistant: return hands == HandState.Empty ? AimAction.Interact : AimAction.None;   // 조수 볼 꼬집기는 두 손이 다 비었을 때만
+            case AimKind.Woodpile: return Has(hands, HandState.Log) ? AimAction.ReturnLog : Has(hands, RightHand) ? AimAction.None : AimAction.PickLog;
+            case AimKind.Forge: return Has(hands, HandState.Log) ? AimAction.AddFuel : AimAction.None;
             default: return AimAction.None;
         }
     }

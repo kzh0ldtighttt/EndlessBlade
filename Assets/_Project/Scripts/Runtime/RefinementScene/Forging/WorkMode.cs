@@ -13,6 +13,7 @@ using UnityEngine.AI;
 /// 종료(E)하면 모루에 놓인 재료는 거기 두고 도구와 들고 있던 재료는 계속 든다. 진행 상태는 그대로다.
 /// 단조 한 단계를 마치거나 연마율이 100%가 되면(ForgingController.StageDone) 집게로 칼날을 들고 스스로 종료한다. 조립대는 E로 나올 때 칼날(집게)·검(오른손)을 들고 나오며,
 /// 손잡이가 달린 검이면 세워 둔 도구는 조립대에 남아 따로 집는다. 자동 종료와 E는 같은 Leave를 쓰므로 회수는 한 번이다.
+/// 장작은 빈 오른손으로 더미에서 한 개를 들어 화로에 넣고(가득이면 안내도 없음), 든 동안은 다른 작업대에 들어가지 않는다.
 /// 염색대는 가드·손잡이를 갖춘 검을 오른손에 들었을 때만 쓰고, 검을 받침에 두고 색을 고른 뒤(DyeStation) 다시 들고 나온다.
 /// 광석은 여러 개(OreSet)이고, 작업 중인 재료는 보관대 칼날 자리에, 손대지 않은 광석은 작업대 원래 자리에, 완성 칼날과 수리 중인 손님 검(임시)은 진열대 칼날 자리(최대 3개)에 놓는다.
 /// 손님이 맡긴 완제품은 맨손으로도 집게로도 손잡이를 쥐고(제작 검은 손잡이가 달리면 맨손만), 맨손으로 든 채 집게를 집으면 집게로 넘긴다.
@@ -25,6 +26,9 @@ public class WorkMode : MonoBehaviour
     [Tooltip("작업대의 광석들")]
     [SerializeField] OreSet ores;
     [SerializeField] HandCarry hand;
+    [Tooltip("장작 들기·화로에 넣기")]
+    [SerializeField] LogCarry logs;
+    [SerializeField] ForgeFuel fuel;
     [SerializeField] WorkStation bench;
     [Tooltip("집게·망치의 원래 자리(도구 진열대)")]
     [SerializeField] WorkStation toolRack;
@@ -95,6 +99,7 @@ public class WorkMode : MonoBehaviour
             if (motions.Tongs.InHand) h |= motions.Tongs.Holding ? HandState.Tongs | HandState.TongsMaterial : HandState.Tongs;
             if (motions.Hammer.InHand) h |= HandState.Hammer;
             if (hand.Holding) h |= HandState.HandMaterial;
+            if (logs.Holding) h |= HandState.Log;
             return h;
         }
     }
@@ -115,6 +120,7 @@ public class WorkMode : MonoBehaviour
         if (!target) target = ore;
         if (aimed == AimKind.Material && !ores.CanSelect(target)) return AimAction.None;   // 지금 재료를 모루·연마대에 둔 채로는 다른 광석을 집지 않음
         var action = AimRules.Decide(aimed, Hands, target == ore ? OreHot : forging.IsHotOre(target), aimed == AimKind.Material && target.HandOnly);
+        if (action == AimAction.AddFuel && !fuel.State.CanAdd) return AimAction.None;   // 가득
         if (action == AimAction.Use && !Usable(station)) return AimAction.None;   // 도구·칼날이 갖춰지지 않으면 안내도 없음
         return Reaches(action, station, target) ? action : AimAction.None;
     }
@@ -137,6 +143,7 @@ public class WorkMode : MonoBehaviour
     /// <summary>모루: 단조가 남았으면 망치를 들었을 때만, 손님 검은 손잡이가 뿔 반대쪽에 놓이는 면에서만. 연마대: 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만(망치는 진입 뒤 기대어 둠).</summary>
     bool Usable(WorkStation station)
     {
+        if (logs.Holding && !IsLectern(station)) return false;
         if (station == anvil) return (motions.Hammer.InHand || !forging.NeedsHammer) && !HiltOverHorn;
         if (station == barrel) return motions.Tongs.Holding && forging.CanQuench;   // 담금질할 차례의 칼날을 물었을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
@@ -156,6 +163,9 @@ public class WorkMode : MonoBehaviour
             case AimAction.PickHammer: return reach.ToHammer;
             case AimAction.PutDown: return HeldItem ? PutPose(station, out var rest, out _) && reach.ToRest(motions.Rested(rest)) : station == toolRack && reach.ToTools;
             case AimAction.Interact: return assistant && assistant.InReach;
+            case AimAction.PickLog:
+            case AimAction.ReturnLog: return reach.ToPoint(logs.PilePoint);
+            case AimAction.AddFuel: return reach.ToPoint(logs.MouthPoint);
             default: return reach.ToOreOf(target ? target : ore);
         }
     }
@@ -228,6 +238,9 @@ public class WorkMode : MonoBehaviour
         if (Busy || Working || !Reaches(action, station, target)) return false;
         if (action == AimAction.Interact) { assistantMenu.Open(); return true; }
         if ((action == AimAction.PickByHand || action == AimAction.PickWithTongs) && target && !forging.Select(target)) return false;
+        if (action == AimAction.PickLog) { StartCoroutine(Run(logs.Take())); return true; }
+        if (action == AimAction.ReturnLog) { StartCoroutine(Run(logs.Return())); return true; }
+        if (action == AimAction.AddFuel) { StartCoroutine(Run(logs.Feed(() => fuel.State.Add()))); return true; }
         StartCoroutine(Run(action == AimAction.PutDown ? PutRun(station) : PickRun(action)));
         return true;
     }

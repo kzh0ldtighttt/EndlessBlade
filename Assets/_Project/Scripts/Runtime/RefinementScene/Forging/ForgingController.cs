@@ -13,6 +13,8 @@ public class ForgingController : MonoBehaviour
     [SerializeField] OreSet ores;
     [SerializeField] StrikeFeedback feedback;
     [SerializeField] FireZone fire;
+    [Tooltip("화로의 연료(바닥나면 가열이 멈추고, 적을수록 느리게 달궈짐)")]
+    [SerializeField] ForgeFuel fuel;
     [SerializeField] ArmReach reach;
     [Tooltip("다음 타격 위치 표시(칼끝 → 몸통). 제때 누르면 보너스 타격")]
     [SerializeField] StrikeGuide guide;
@@ -156,7 +158,7 @@ public class ForgingController : MonoBehaviour
         for (int i = 0; i < _sessions.Length; i++)   // 내려놓은 광석도 각자 식는다
         {
             var s = _sessions[i];
-            s.Tick(Time.deltaTime, i == ores.Index && inFire, ores[i].IsFinished);
+            s.Tick(Time.deltaTime, i == ores.Index && inFire, ores[i].IsFinished, fuel.State.HeatRate);
             ores[i].SetSurface(s.Heat, s.TemperLevel);
         }
         if (guide)

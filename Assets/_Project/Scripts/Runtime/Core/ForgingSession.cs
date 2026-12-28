@@ -241,8 +241,9 @@ public sealed class ForgingSession
     }
 
     /// <summary>시간 경과. 불에 닿아 있으면(inFire) 열이 오르고, 빼면 바로 멈춰 형태 가공 중엔 선형으로 식는다(형태 완성 뒤에는 담금질까지 유지).
-    /// 형태 가공은 타격 하한(minHeat)을 넘으면 모루로, 완성 칼날은 끝까지 달궈지면 담금질로 넘어간다. 기름 속 냉각은 칼날 변형이 끝난 뒤에만 진행한다.</summary>
-    public void Tick(float dt, bool inFire = false, bool shapeReady = true)
+    /// 형태 가공은 타격 하한(minHeat)을 넘으면 모루로, 완성 칼날은 끝까지 달궈지면 담금질로 넘어간다. 기름 속 냉각은 칼날 변형이 끝난 뒤에만 진행한다.
+    /// fireHeat = 불의 세기(1 = heatSeconds 그대로, 0 = 꺼진 불: 닿아 있어도 달궈지지 않고 식음).</summary>
+    public void Tick(float dt, bool inFire = false, bool shapeReady = true, float fireHeat = 1f)
     {
         if (Step == ForgeStep.Quenching)
         {
@@ -252,10 +253,10 @@ public sealed class ForgingSession
             return;
         }
         bool nextCycle = Step == ForgeStep.ToGrind && Durability < _maxQuenches;   // 담금질 뒤 연마 전이면 다음 회차를 위해 다시 달굴 수 있음
-        bool heating = inFire && (!IsShaped || Step == ForgeStep.ToForge || Tempering || nextCycle);   // 연마를 시작한 칼날은 더 달구지 않음
+        bool heating = inFire && fireHeat > 0f && (!IsShaped || Step == ForgeStep.ToForge || Tempering || nextCycle);   // 연마를 시작한 칼날은 더 달구지 않음
         if (heating)
         {
-            Heat = Math.Min(1f, Heat + dt / _heatSeconds);
+            Heat = Math.Min(1f, Heat + dt * fireHeat / _heatSeconds);
             _cooling = !IsShaped || Step != ForgeStep.ToForge;   // 1차를 막 마친 칼날은 회차 재가열 전까지 열 유지
         }
         else if (_cooling) Heat = Math.Max(0f, Heat - dt / _coolSeconds);

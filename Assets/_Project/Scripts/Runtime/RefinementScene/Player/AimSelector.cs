@@ -10,6 +10,8 @@ public class AimSelector : MonoBehaviour
     [SerializeField] AssistantPinch assistant;
     [Tooltip("창구 호출 종(창구 판정 상자 안에 있어도 종을 먼저 고름)")]
     [SerializeField] ServiceBell[] bells;
+    [Tooltip("장작 더미와 화로의 판정 상자(장작 집기·넣기)")]
+    [SerializeField] Collider woodpile, forge;
     [Tooltip("조준 광선 길이(m). 실제로 쓸 수 있는 거리는 ArmReach가 정함(도안서는 조준되면 바로 씀)")]
     [SerializeField, Min(0.1f)] float reach = 2f;
 
@@ -32,7 +34,8 @@ public class AimSelector : MonoBehaviour
         Bell = null;
         Nearest = null;
         float nearest = float.MaxValue;
-        float bellDistance = float.MaxValue;
+        float bellDistance = float.MaxValue, fuelDistance = float.MaxValue;
+        var fuelKind = AimKind.None;
         float stationDistance = float.MaxValue, oreDistance = float.MaxValue, tongsDistance = float.MaxValue, hammerDistance = float.MaxValue, assistantDistance = float.MaxValue;
         var hands = work.Hands;
         bool oreFree = !AimRules.Has(hands, HandState.TongsMaterial | HandState.HandMaterial);
@@ -49,6 +52,7 @@ public class AimSelector : MonoBehaviour
             else if (c == work.TongsTouch) { if (tongsFree) tongsDistance = d; }
             else if (c == work.HammerTouch) { if (hammerFree) hammerDistance = d; }
             else if (assistant && c == assistant.Touch) { if (!assistant.Running) assistantDistance = d; }
+            else if (c == woodpile || c == forge) { if (d < fuelDistance) { fuelDistance = d; fuelKind = c == forge ? AimKind.Forge : AimKind.Woodpile; } }
             else
             {
                 if (d < stationDistance)
@@ -63,6 +67,7 @@ public class AimSelector : MonoBehaviour
         if (assistantDistance < Mathf.Min(Mathf.Min(oreDistance, toolDistance), stationDistance)) return AimKind.Assistant;
         bool ore = oreDistance <= toolDistance;
         float item = Mathf.Min(oreDistance, toolDistance);
+        if (fuelDistance < Mathf.Min(Mathf.Min(item, stationDistance), bellDistance)) { station = null; aimedOre = null; return fuelKind; }
         if (Bell && bellDistance < item) { station = null; aimedOre = null; return AimKind.Bell; }   // 종은 창구가 아님: 거래로 넘어가지 않음
         if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.RestOf(aimedOre) : tongsDistance <= hammerDistance ? work.TongsAt : work.HammerAt)))
             return ore ? AimKind.Material : tongsDistance <= hammerDistance ? AimKind.Tongs : AimKind.Hammer;

@@ -51,7 +51,8 @@ public class AssistantFuel : AssistantJob
                 if (MayStart && !ToLog()) Finish();
                 return;
             case State.ToLog:
-                if (Yielding || !fuel.CanAdd || (_target ? !logs.Floor.Has(_target) : !logs.Stocked) || Stuck()) Finish();
+                if (Yielding || !fuel.CanAdd || Stuck()) Finish();
+                else if (ReferenceEquals(_target, null) ? !logs.Stocked : !logs.Floor.Has(_target)) { if (!ToLog()) Finish(); }   // 플레이어가 먼저 집음: 남은 장작으로
                 else if (walker.Holding) Begin(State.Pick, _target && Footprint.OnFloor(_target.position.y));
                 return;
             case State.Pick:

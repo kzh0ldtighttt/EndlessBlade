@@ -23,7 +23,7 @@ public static class AssistantPartSprites
         }
         var log = AssetDatabase.LoadAssetAtPath<GameObject>(Log);
         var body = Size(log, Vector3.one);
-        Shoot("Firewood", log, null, Quaternion.Euler(0f, 90f, 0f), new Vector2(body.z, body.y));   // 길이(z)를 가로로
+        Shoot("Firewood", log, null, Quaternion.identity, body);   // 모델의 길이 = x
     }
 
     static void Shoot(string name, GameObject model, PartDefinition part, Quaternion turn, Vector2 size)

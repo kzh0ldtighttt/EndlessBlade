@@ -5,9 +5,10 @@
 - 두께 층 실루엣(Carry/{방향}/Mask/*.png, 256x400)은 최종 알파에서 walk_frames.py와 같은 방식으로 새로 만든다.
 - 파츠: SourceArt/.../Parts/{파츠}.png(검수된 예시)가 있으면 그대로, 없으면 Parts/Raw(유니티 메뉴 EndlessBlade/조수 파츠 그림 원본 뽑기, 4배)를 줄여 같은 윤곽선을 입힌다 → Parts/{파츠}.png
 새 그림에는 기존 걷기 그림의 임포트 설정(.meta)을 복사한다.
-실행(프로젝트 루트): python Tools/CharacterFrames/carry_frames.py
+실행(프로젝트 루트): python Tools/CharacterFrames/carry_frames.py [parts]   (parts = 든 물건 그림만. 조수 자세 그림은 건드리지 않음)
 """
 import re
+import sys
 import uuid
 from pathlib import Path
 import numpy as np
@@ -65,7 +66,7 @@ def outlined(raw):
     return out
 
 
-for side in ("Front", "Rear", "Left", "Right"):
+for side in () if "parts" in sys.argv[1:] else ("Front", "Rear", "Left", "Right"):
     for i in range(1, 5):
         frame(SRC / "CarryWalk" / side / f"frame-0{i}.png", side, f"Walk_{i}")
     for file, name in POSES.items():

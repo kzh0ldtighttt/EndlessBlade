@@ -118,6 +118,7 @@ public class RoomLayout : MonoBehaviour
             surface.BuildNavMesh();
             return false;
         }
+        if (assistant && assistant.isActiveAndEnabled) assistant.Replan();
         PropLayoutStore.Save(prop.Id, new Vector2(pose.position.x, pose.position.z), pose.rotation.eulerAngles.y);
         return true;
     }

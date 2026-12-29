@@ -129,8 +129,9 @@ public class LogCarry : MonoBehaviour
     /// <summary>조수의 손이 더미의 장작(fallen이 있으면 바닥의 그 장작)에 닿음: 하나 가져간다. 없으면 false.</summary>
     public bool Lend(Transform fallen = null)
     {
+        if (!ReferenceEquals(fallen, null) && !Floor.Has(fallen)) return false;   // 플레이어가 먼저 집음(더미에서 대신 가져가지 않음)
         var at = fallen ? fallen.position : PilePoint;
-        if (fallen ? !Floor.Has(fallen) : !stock.Take()) return false;
+        if (!fallen && !stock.Take()) return false;
         if (fallen) Floor.Remove(fallen);
         _lent++;
         drops.Knock(DropKind.Log, at, pickVolume);

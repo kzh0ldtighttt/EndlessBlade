@@ -78,7 +78,7 @@ public class AssistantWalker : MonoBehaviour
     int _cornerCount, _corner;
     float _speedScale = 1f;
     Bounds _room;   // 걸을 수 있는 바닥 전체(배회 목적지를 고르는 범위)
-    bool _roaming, _hasLook, _faceViewer, _watchArrive;   // _faceViewer: 서 있는 동안 계속 플레이어 쪽으로 몸만 돌림
+    bool _roaming, _moved, _hasLook, _faceViewer, _watchArrive;   // _faceViewer: 서 있는 동안 계속 플레이어 쪽으로 몸만 돌림
     Vector3 _look;
     AssistantSprites _sprites;
     System.Func<Vector2, bool> _clear;
@@ -161,6 +161,13 @@ public class AssistantWalker : MonoBehaviour
         return true;
     }
 
+    /// <summary>설비가 옮겨져 길이 바뀜: 가던 곳까지 다시 찾고, 못 가면 배회로(부린 쪽은 Trip이 바뀐 것을 보고 든 것을 내려놓음).</summary>
+    public void Replan()
+    {
+        if (_mode == Mode.Wander) { _roaming = false; _to = _at; }
+        else if (_mode == Mode.Travel) { if (Plan(_corners[_cornerCount - 1])) BeginSegment(); else Resume(); }
+    }
+
     /// <summary>그 자리에 서서 기다린다(faceTo가 있으면 앞면이 그쪽을 봄). Resume 전까지 배회하지 않는다.</summary>
     public void Hold(Vector3? faceTo)
     {
@@ -235,8 +242,9 @@ public class AssistantWalker : MonoBehaviour
         _at = Unblocked(Vector2.MoveTowards(_at, _to, CurrentSpeed * dt));
         _walked += (_at - before).magnitude;
         card.SetPositionAndRotation(World(_at), Quaternion.RotateTowards(card.rotation, _facing, turnSpeed * dt));
-        if (_at != before) Face(World(_at) - World(before));   // 실제 이동 방향·지금 보는 쪽으로 그림·판 방향 다시 고름
-        Draw(_at != before);
+        _moved = _at != before;
+        if (_moved) Face(World(_at) - World(before));   // 실제 이동 방향·지금 보는 쪽으로 그림·판 방향 다시 고름
+        Draw(_moved);
     }
 
     void Draw(bool moved)
@@ -279,7 +287,7 @@ public class AssistantWalker : MonoBehaviour
         toViewer.y = 0f;
         bool inTheWay = Crowds(World(_at));   // 작업대 앞: 쉬지 않고 비켜남
         if (inTheWay && !_schedule.Walking) _schedule.Walk();
-        _schedule.Tick(_roaming ? 0f : dt, inTheWay ? float.MaxValue : toViewer.magnitude);   // 걷기는 시간이 아니라 도착으로 끝남
+        _schedule.Tick(_roaming && _moved ? 0f : dt, inTheWay ? float.MaxValue : toViewer.magnitude);   // 걷기는 시간이 아니라 도착으로 끝남. 1초쯤 막혀 있으면 그만두고 다른 곳으로
         if (!_schedule.Walking) { _roaming = false; _to = _at; return; }   // 가까이 오면 걷던 중에도 그 자리에서 멈춤
         if (!_roaming) { if (!Roam()) _schedule.Rest(); }
         else if (_at == _to)

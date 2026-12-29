@@ -11,7 +11,7 @@ powershell -ExecutionPolicy Bypass -File Tools\PlayCopy\play_copy.ps1 -Open
 ## 평소 동기화
 - **작업이 끝났을 때:** `play_copy.ps1`을 옵션 없이 실행한다. 플레이용 에디터가 열려 있으면 요청만 남기고, 에디터가 스스로 동기화한다. 플레이 중이면 Play를 끈 뒤 시작한다.
 - **직접 할 때:** 플레이용의 Play를 끄고 메뉴 **EndlessBlade/원본에서 동기화**.
-- Console에 "[PlayCopy] 동기화 완료"가 나오면 Play를 누른다. 열려 있던 씬은 다시 열린다.
+- Console에 "[PlayCopy] 동기화 완료"가 나오면 Play를 누른다. 끝나면 항상 재련 씬(RefinementScene)이 열리고, Play도 어떤 씬이 열려 있든 재련 씬에서 시작한다(다른 씬으로 바꾸려면 Menu/PlayCopyMenu.cs의 ScenePath).
 - 원본에서 **저장한 것만** 반영된다. 사본에서 고친 것은 동기화 때 사라진다.
 
 ## 실패했을 때

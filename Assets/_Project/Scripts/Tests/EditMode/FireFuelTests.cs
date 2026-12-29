@@ -40,6 +40,18 @@ public class FireFuelTests
     }
 
     [Test]
+    public void Share_KeepsAssistantUnderHalf()
+    {
+        var f = New(5);
+        Assert.IsFalse(f.Fits(1, 0.5f), "이미 절반");
+        Assert.IsTrue(f.Fits(1), "시키면 가득까지");
+        f.Burn(60f);
+        Assert.IsTrue(f.Fits(1, 0.5f));
+        Assert.IsFalse(f.Fits(2, 0.5f));
+        Assert.IsFalse(New(0).Fits(1, 0f), "0이면 스스로 넣지 않음");
+    }
+
+    [Test]
     public void HeatRate_SameAsBeforeUpToFive_ThenOnlyBrighterAndLonger()
     {
         for (int n = 1; n <= 5; n++) Assert.AreEqual(Mathf.Lerp(0.3f, 1f, n / 5f), New(n).HeatRate, 0.001f, n + "개");

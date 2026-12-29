@@ -24260,7 +24260,7 @@ MonoBehaviour:
   - {fileID: 1023396553}
   - {fileID: 2045261668}
   pickReach: 0.15
-  autoBelow: 0
+  autoShare: 0.5
   retrySeconds: 3
 --- !u!1 &1158966024
 GameObject:

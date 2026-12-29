@@ -10,7 +10,9 @@ public class ForgeFuel : MonoBehaviour
 
     public FireFuel State => fuel;
     /// <summary>날아오는 것까지 다 들어가고도 하나 더 넣을 자리가 있음.</summary>
-    public bool CanAdd => fuel.Fits(_incoming + 1);
+    public bool CanAdd => CanAddWithin(1f);
+    /// <summary>날아오는 것까지 다 들어가고 하나 더 넣어도 가득의 share(0~1)를 넘지 않음.</summary>
+    public bool CanAddWithin(float share) => fuel.Fits(_incoming + 1, share);
 
     /// <summary>장작 하나의 자리를 맡는다. 가득이면 false. 맡았으면 반드시 Land로 끝낼 것.</summary>
     public bool Reserve()

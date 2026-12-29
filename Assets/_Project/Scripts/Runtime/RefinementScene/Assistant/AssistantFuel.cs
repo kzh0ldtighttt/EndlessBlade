@@ -1,7 +1,8 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-/// <summary>조수의 장작 보충: 보관대의 장작 하나를 집어 화로까지 들고 가 안에 던져 넣는다. 사지 않으며 값도 치르지 않는다.
+/// <summary>조수의 장작 보충: 보관대의 장작을 하나씩 집어 화로까지 들고 가 안에 던져 넣는다. 사지 않으며 값도 치르지 않는다.
+/// 시키면 화로가 가득 차거나 장작이 떨어질 때까지, 스스로 할 때는 가득의 autoShare까지만 넣는다.
 /// 재고(Woodpile)·화로 용량(ForgeFuel)·던지는 길은 플레이어와 같은 것을 쓴다(LogCarry). 장작은 손이 닿는 순간에만 옮기고, 드는 동안은 AssistantParts가 그림으로 보인다.
 /// 그 사이 화로가 가득 차거나 화로 앞이 막히면 보관대에 돌려놓고, 다른 행동이 끼어들면 발치에 내려놓는다(이어서 할 때 그것부터 집음).</summary>
 [DefaultExecutionOrder(10)]   // 도착한 프레임에 바로 자세를 잡도록 AssistantWalker 다음에
@@ -20,8 +21,8 @@ public class AssistantFuel : AssistantJob
     [SerializeField] Transform[] spots;
     [Tooltip("바닥의 장작에서 이만큼(m) 떨어져 섬")]
     [SerializeField, Min(0f)] float pickReach = 0.15f;
-    [Tooltip("화로에 남은 장작이 이 수보다 적으면 스스로 넣음. 0 = 기준 미정이라 시킬 때만")]
-    [SerializeField, Min(0f)] float autoBelow;
+    [Tooltip("스스로 넣는 한도(화로 가득의 비율). 0 = 시킬 때만")]
+    [SerializeField, Range(0f, 1f)] float autoShare = 0.5f;
     [Tooltip("그만둔 뒤 스스로 다시 살피는 간격(초)")]
     [SerializeField, Min(0.1f)] float retrySeconds = 3f;
 
@@ -38,6 +39,8 @@ public class AssistantFuel : AssistantJob
     public override bool CanOrder => !Ordered && Possible;
 
     bool Possible => _carrying || (fuel.CanAdd && (logs.Stocked || Fallen));
+    /// <summary>지금 하나 더 넣어도 됨(시킨 일이면 가득까지, 스스로면 한도까지).</summary>
+    bool Room => fuel.CanAddWithin(Ordered ? 1f : autoShare);
     Transform Fallen => _fallen && logs.Floor.Has(_fallen) ? _fallen : null;
 
     void Update()
@@ -47,11 +50,11 @@ public class AssistantFuel : AssistantJob
         {
             case State.Wait:
                 if (Ordered && !Possible) Ordered = false;   // 기다리는 사이 장작이 떨어졌거나 화로가 참
-                if (!Ordered && ((_wait -= Time.deltaTime) > 0f || fuel.State.Logs >= autoBelow || !Possible)) return;
+                if (!Ordered && ((_wait -= Time.deltaTime) > 0f || !Room || !Possible)) return;
                 if (MayStart && !ToLog()) Finish();
                 return;
             case State.ToLog:
-                if (Yielding || !fuel.CanAdd || Stuck()) Finish();
+                if (Yielding || !Room || Stuck()) Finish();
                 else if (ReferenceEquals(_target, null) ? !logs.Stocked : !logs.Floor.Has(_target)) { if (!ToLog()) Finish(); }   // 플레이어가 먼저 집음: 남은 장작으로
                 else if (walker.Holding) Begin(State.Pick, _target && Footprint.OnFloor(_target.position.y));
                 return;
@@ -63,18 +66,19 @@ public class AssistantFuel : AssistantJob
                 else if (!ToForge()) ToPile();
                 return;
             case State.ToForge:
-                if (!fuel.CanAdd || Stuck()) ToPile();
+                if (!Room || Stuck()) ToPile();
                 else if (walker.Holding) Begin(State.Throw, false);
                 return;
             case State.Throw:
-                if (Touching() && fuel.Reserve())
+                if (Touching() && Room && fuel.Reserve())
                 {
                     logs.ThrowIn(new Pose(hands.HeldPoint, Quaternion.LookRotation(walker.Card.right)), fuel.Land);
                     Carry(false);
                 }
                 ShowHandling();
                 if (!timeline.Done) return;
-                if (_carrying) ToPile(); else Finish();   // 손을 뻗는 사이 가득 참
+                if (_carrying) ToPile();   // 손을 뻗는 사이 가득 참
+                else if (!Ordered || !Room || !ToLog()) Finish();   // 시킨 일이면 가득 찰 때까지 되풀이
                 return;
             case State.ToPile:
                 if (walker.Holding) Begin(State.PutBack, false);
@@ -83,7 +87,7 @@ public class AssistantFuel : AssistantJob
             case State.PutBack:
                 if (Touching()) { logs.TakeBack(); Carry(false); }
                 ShowHandling();
-                if (timeline.Done) Finish();
+                if (timeline.Done && (!Ordered || !Room || !ToLog())) Finish();   // Ordered = 돌려놓는 사이 다시 시킴
                 return;
         }
     }
@@ -115,7 +119,15 @@ public class AssistantFuel : AssistantJob
         return false;
     }
 
-    void ToPile() { if (!GoBeside(logs.PilePoint, State.ToPile)) Finish(); }
+    /// <summary>더 넣을 수 없음: 시킨 일은 여기서 끝내고 든 장작만 보관대에 돌려놓는다.</summary>
+    void ToPile()
+    {
+        Ordered = false;
+        if (!GoBeside(logs.PilePoint, State.ToPile)) Finish();
+    }
+
+    /// <summary>장작을 돌려놓으러 가는 길에 시키면 그대로 화로로 간다.</summary>
+    protected override void OnOrdered() { if (_state == State.ToPile && !Taken && Room) ToForge(); }
 
     bool GoBeside(Vector3 at, State state)
     {

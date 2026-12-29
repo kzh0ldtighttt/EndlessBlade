@@ -3,7 +3,9 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>조수의 조립대 정리: 플레이어가 시키면(Order) 바닥이나 설비 위에 놓인 가드·핸들·보석을 가까운 것부터 주워 조립대 트레이에 되돌려 놓는다. 값은 치르지 않는다(유료 보충은 AssistantRestock).
-/// 하던 행동은 끊지 않고 마친 뒤에 간다. 플레이어가 먼저 집었거나, 갈 수 없거나, 트레이에 자리가 없는 파츠는 건너뛴다. 도중에 그만두거나 자리가 없어지면 든 것을 발치에 도로 내려놓는다.</summary>
+/// 하던 행동은 끊지 않고 마친 뒤에 간다. 플레이어가 먼저 집었거나, 갈 수 없거나, 트레이에 자리가 없는 파츠는 건너뛴다. 도중에 그만두거나 자리가 없어지면 든 것을 발치에 도로 내려놓는다.
+/// 파츠는 손이 닿는 순간에만 옮긴다(바닥 → 손은 Floor.Claim, 손 → 트레이는 Shelf.Return). 드는 동안 실제 파츠는 숨기고 AssistantParts가 그림으로 보인다.</summary>
+[DefaultExecutionOrder(10)]   // 도착한 프레임에 바로 자세를 잡도록 AssistantWalker 다음에
 public class AssistantTidy : MonoBehaviour
 {
     [SerializeField] AssistantWalker walker;
@@ -15,10 +17,11 @@ public class AssistantTidy : MonoBehaviour
     [SerializeField] SetDownSpot setDown;
     [Tooltip("조립대 옆 설 자리(앞에서부터 갈 수 있는 곳)")]
     [SerializeField] Transform[] spots;
-    [Tooltip("든 파츠의 자리(조수 판 기준 m, 앞면 = -z). 위로 쌓음")]
-    [SerializeField] Vector3 carryOffset = new Vector3(0f, 0.75f, -0.14f);
-    [Tooltip("도착해서 줍거나 내려놓을 때까지(초)")]
-    [SerializeField, Min(0f)] float handleSeconds = 0.4f;
+    [Tooltip("손에 든 파츠 표시")]
+    [SerializeField] AssistantParts hands;
+    [SerializeField] HandleTimeline timeline = new HandleTimeline();
+    [Tooltip("바닥의 파츠에서 이만큼(m) 떨어져 섬")]
+    [SerializeField, Min(0f)] float pickReach = 0.15f;
     [Tooltip("이만큼(초) 제자리면 막힌 것으로 봄")]
     [SerializeField, Min(0.5f)] float stuckSeconds = 5f;
 
@@ -31,8 +34,8 @@ public class AssistantTidy : MonoBehaviour
     State _state;
     LoosePart _target;
     int _trip;
-    float _wait, _stuck;
-    Vector3 _last;
+    float _stuck;
+    Vector3 _last, _at;   // _at = 다루는 물건 쪽
 
     /// <summary>시킨 정리가 남아 있음(다른 행동은 새로 시작하지 않음).</summary>
     public bool Ordered { get; private set; }
@@ -73,22 +76,22 @@ public class AssistantTidy : MonoBehaviour
                 return;
             case State.ToPart:
                 if (!parts.Floor.Has(_target)) Next();   // 플레이어가 먼저 집음
-                else if (walker.Holding) Handle(State.Pick);
+                else if (walker.Holding) Handle(State.Pick, Footprint.OnFloor(_target.Body.position.y));
                 else if (Stuck()) { _skipped.Add(_target); Next(); }
                 return;
             case State.Pick:
-                if ((_wait -= Time.deltaTime) > 0f) return;
-                if (parts.Floor.Claim(_target)) Lift(_target);
-                Next();
+                if (timeline.Tick(Time.deltaTime) && parts.Floor.Claim(_target)) Lift(_target);
+                walker.Work(timeline.Step, _at);
+                if (timeline.Done) Next();
                 return;
             case State.ToBench:
-                if (walker.Holding) Handle(State.Place);
+                if (walker.Holding) Handle(State.Place, false);
                 else if (Stuck()) Finish();
                 return;
             case State.Place:
-                if ((_wait -= Time.deltaTime) > 0f) return;
-                Shelve();
-                Next();
+                if (timeline.Tick(Time.deltaTime)) Shelve();
+                walker.Work(timeline.Step, _at);
+                if (timeline.Done) Next();
                 return;
         }
     }

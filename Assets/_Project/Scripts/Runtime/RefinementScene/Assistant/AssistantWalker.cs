@@ -5,6 +5,7 @@ using UnityEngine.AI;
 /// 구역 안에서 걷기·대기를 무작위 시간으로 되풀이한다(8방향, 길 전체가 내비메시 위인 곳만). 플레이어가 가까우면 멈춰 대기한다(WanderSchedule).
 /// 판은 걷는 방향에 맞춰 짧게 돌고 멈춘 동안은 그대로다. 걷는 동안엔 실제 이동 방향(몸 충돌로 비켜 가는 방향 포함)과 플레이어 쪽을 매 프레임 다시 보고,
 /// 앞뒤 ↔ 옆 그림이 경계를 sideKeep 넘게 바뀔 때만 판을 돌린다(구간 도중 상대 각도가 바뀌어도 판 모서리만 보이며 걷지 않음).
+/// 줍기·들기·놓기 그림(AssistantCarrySet)은 Work로 부르거나 파츠를 든 동안 쓴다.
 /// 다른 행동(구경·메롱·볼 꼬집기)은 TravelTo(구역 밖도 NavMesh 경로로, 속도 배율)·Hold(그 자리에 서서 한 점을 봄)·Resume(배회로, 구역 밖이면 먼저 돌아옴)으로 부린다.</summary>
 public class AssistantWalker : MonoBehaviour
 {
@@ -17,6 +18,10 @@ public class AssistantWalker : MonoBehaviour
     [Tooltip("앞뒤 그림 사이의 흰 판 층(두께 단면)")]
     [SerializeField] MeshRenderer[] edges;
     [SerializeField] AssistantFace face;
+    [Tooltip("줍기·들기·놓기 그림. 비우면 걷기·대기 그림만 씀")]
+    [SerializeField] AssistantCarrySet carry;
+    [Tooltip("손에 든 파츠 표시")]
+    [SerializeField] AssistantParts parts;
     [Tooltip("1인칭 카메라")]
     [SerializeField] Transform viewer;
 
@@ -78,6 +83,8 @@ public class AssistantWalker : MonoBehaviour
     Quaternion _facing;
     WalkSide _side;
     float _walked;
+    HandleStep? _work;   // 물건을 다루는 자세(없으면 걷기·대기)
+    Vector3 _workAt;
 
     public bool IsJwg { get; private set; }
 
@@ -99,6 +106,21 @@ public class AssistantWalker : MonoBehaviour
     /// <summary>TravelTo·Hold·Resume이 불릴 때마다 바뀌는 번호(부린 쪽이 자기 이동이 아직 이어지는지 확인).</summary>
     public int Trip { get; private set; }
 
+    /// <summary>선 자리에서 point의 물건을 다루는 자세를 보인다. TravelTo·Hold·Resume 때 저절로 풀린다.</summary>
+    public void Work(HandleStep step, Vector3 point)
+    {
+        _work = step;
+        _workAt = point;
+        if (IsJwg || !carry) FaceToward(point);
+        Draw(false);
+    }
+
+    void NewTrip()
+    {
+        Trip++;
+        _work = null;
+    }
+
     /// <summary>NavMesh 경로로 world까지 speedScale배 속도로 걸어가 멈춘다(도착하면 Hold, lookAt이 있으면 앞면이 그 점을 봄). 끝까지 가는 경로가 없으면 false(지금 행동 그대로).</summary>
     public bool TravelTo(Vector3 world, float speedScale, Vector3? lookAt) => TravelTo(world, speedScale, lookAt, false);
 
@@ -110,7 +132,7 @@ public class AssistantWalker : MonoBehaviour
         _cornerCount = _path.GetCornersNonAlloc(_corners);
         if (_cornerCount < 1) return false;
         _corner = 0;
-        Trip++;
+        NewTrip();
         _speedScale = speedScale;
         _hasLook = lookAt.HasValue;
         if (_hasLook) _look = lookAt.Value;
@@ -125,7 +147,7 @@ public class AssistantWalker : MonoBehaviour
     /// <summary>그 자리에 서서 기다린다(faceTo가 있으면 앞면이 그쪽을 봄). Resume 전까지 배회하지 않는다.</summary>
     public void Hold(Vector3? faceTo)
     {
-        Trip++;
+        NewTrip();
         _mode = Mode.Hold;
         _to = _at;
         _faceViewer = false;
@@ -135,7 +157,7 @@ public class AssistantWalker : MonoBehaviour
     /// <summary>배회로 돌아간다. 구역 밖이면 구역 가운데까지 먼저 걸어온다.</summary>
     public void Resume()
     {
-        Trip++;
+        NewTrip();
         _speedScale = 1f;
         _faceViewer = false;
         if (Inside(_at) || !TravelTo(transform.position, 1f, null)) { _mode = Mode.Wander; _to = _at; _schedule.Rest(); return; }
@@ -195,11 +217,30 @@ public class AssistantWalker : MonoBehaviour
         _at = Unblocked(Vector2.MoveTowards(_at, _to, CurrentSpeed * dt));
         _walked += (_at - before).magnitude;
         card.SetPositionAndRotation(World(_at), Quaternion.RotateTowards(card.rotation, _facing, turnSpeed * dt));
+        if (_at != before) Face(World(_at) - World(before));   // 실제 이동 방향·지금 보는 쪽으로 그림·판 방향 다시 고름
+        Draw(_at != before);
+    }
+
+    void Draw(bool moved)
+    {
         bool backSeen = Vector3.Dot(card.forward, viewer.position - card.position) > 0f;   // 앞면 그림 = 판 -z 쪽 → 카메라가 +z 쪽이면 뒷모습이 보임
-        if (_at != before)
+        float cycle = _walked / strideMeters;
+        bool loaded = parts && parts.Count > 0;
+        if (carry && !IsJwg && (loaded || _work.HasValue))
         {
-            Face(World(_at) - World(before));   // 실제 이동 방향·지금 보는 쪽으로 그림·판 방향 다시 고름
-            float cycle = _walked / strideMeters;
+            if (_work.HasValue) Face(_workAt - World(_at));
+            var step = _work ?? HandleStep.Stand;
+            var seen = carry.Facing(_side);
+            var a = moved ? seen.Walk(cycle) : seen.At(step, loaded);
+            var z = moved ? carry.rear.Walk(cycle) : carry.rear.At(step, loaded);
+            Show(a.picture, a.mask, z.picture, z.mask, backSeen);
+            if (loaded) parts.Follow(a.hand);
+            face.Show(-1);
+            return;
+        }
+        if (loaded) parts.FollowPlain();
+        if (moved)
+        {
             int i = (int)(cycle * _frames.Length) % _frames.Length;
             int b = (int)(cycle * back.Length) % back.Length;
             Show(_frames[i], _masks[i], back[b], At(backMask, b), backSeen);
@@ -277,6 +318,8 @@ public class AssistantWalker : MonoBehaviour
     /// <summary>step 방향으로 걷는 그림(앞·좌·우)과 판 방향을 정한다.</summary>
     void Face(Vector3 step)
     {
+        step.y = 0f;
+        if (step.sqrMagnitude < 1e-10f) return;
         var toViewer = viewer.position - World(_at);
         var move = new Vector2(step.x, step.z);
         var seen = new Vector2(toViewer.x, toViewer.z);

@@ -1,0 +1,7 @@
+{
+  "name": "EndlessBlade.PlayCopy",
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false
+}

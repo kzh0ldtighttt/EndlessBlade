@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>화면 중앙이 가리키는 대상 하나를 고른다(재료·도구·작업대). 들고 있는 것은 대상에서 뺀다. 손이 닿는지는 WorkMode.Decide가 본다.</summary>
+/// <summary>화면 중앙이 가리키는 대상 하나를 고른다(재료·도구·파츠·작업대). 들고 있는 것은 대상에서 뺀다. 손이 닿는지는 WorkMode.Decide가 본다.</summary>
 public class AimSelector : MonoBehaviour
 {
     [SerializeField] Camera view;
@@ -26,6 +26,9 @@ public class AimSelector : MonoBehaviour
     /// <summary>Find가 AimKind.FallenLog일 때 조준한 바닥 장작.</summary>
     public Transform FallenLog { get; private set; }
 
+    /// <summary>Find가 AimKind.Part일 때 조준한 파츠(바닥이나 조립대 트레이).</summary>
+    public Collider Part { get; private set; }
+
     /// <summary>마지막 Find에서 화면 중앙에 가장 먼저 닿은 콜라이더(손에 든 것 제외, 없으면 null).</summary>
     public Collider Nearest { get; private set; }
 
@@ -36,9 +39,12 @@ public class AimSelector : MonoBehaviour
         aimedOre = null;
         Bell = null;
         FallenLog = null;
+        Part = null;
         Nearest = null;
         float nearest = float.MaxValue;
         float bellDistance = float.MaxValue, fuelDistance = float.MaxValue;
+        float partDistance = float.MaxValue;
+        bool onTray = false;
         var fuelKind = AimKind.None;
         float stationDistance = float.MaxValue, oreDistance = float.MaxValue, tongsDistance = float.MaxValue, hammerDistance = float.MaxValue, assistantDistance = float.MaxValue;
         var hands = work.Hands;
@@ -56,6 +62,13 @@ public class AimSelector : MonoBehaviour
             else if (c == work.TongsTouch) { if (tongsFree) tongsDistance = d; }
             else if (c == work.HammerTouch) { if (hammerFree) hammerDistance = d; }
             else if (assistant && c == assistant.Touch) { if (!assistant.Running) assistantDistance = d; }
+            else if (work.OnFloorPart(c) || work.OnTrayPart(c))
+            {
+                if (d >= partDistance) continue;
+                partDistance = d;
+                Part = c;
+                onTray = !work.OnFloorPart(c);
+            }
             else if (c == woodpile || c == forge || work.FindLog(c))
             {
                 if (d >= fuelDistance) continue;
@@ -74,9 +87,15 @@ public class AimSelector : MonoBehaviour
             }
         }
         float toolDistance = Mathf.Min(tongsDistance, hammerDistance);
-        if (assistantDistance < Mathf.Min(Mathf.Min(oreDistance, toolDistance), stationDistance)) return AimKind.Assistant;
+        if (assistantDistance < Mathf.Min(Mathf.Min(oreDistance, toolDistance), Mathf.Min(stationDistance, partDistance))) return AimKind.Assistant;
         bool ore = oreDistance <= toolDistance;
         float item = Mathf.Min(oreDistance, toolDistance);
+        if (Part && partDistance < Mathf.Min(Mathf.Min(item, fuelDistance), bellDistance) && AimRules.ItemWins(partDistance, stationDistance, onTray && station && station == work.Assembly.Station))
+        {
+            station = null;
+            aimedOre = null;
+            return AimKind.Part;
+        }
         if (fuelDistance < Mathf.Min(Mathf.Min(item, stationDistance), bellDistance)) { station = null; aimedOre = null; return fuelKind; }
         if (Bell && bellDistance < item) { station = null; aimedOre = null; return AimKind.Bell; }   // 종은 창구가 아님: 거래로 넘어가지 않음
         if (item < float.MaxValue && AimRules.ItemWins(item, stationDistance, station && station == (ore ? work.RestOf(aimedOre) : tongsDistance <= hammerDistance ? work.TongsAt : work.HammerAt)))

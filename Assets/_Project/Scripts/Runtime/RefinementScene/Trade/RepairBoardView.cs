@@ -27,10 +27,13 @@ public class RepairBoardView : MonoBehaviour
     /// <summary>수락 버튼을 누름(고른 의뢰 번호).</summary>
     public event Action<int> Picked;
 
+    /// <summary>플레이어가 의뢰 한 장을 고름(열 때의 초기화에는 부르지 않음).</summary>
+    public event Action Selected;
+
     void Awake()
     {
         root.SetActive(false);
-        for (int i = 0; i < slips.Length; i++) { int n = i; slips[i].button.onClick.AddListener(() => Pick(n)); }
+        for (int i = 0; i < slips.Length; i++) { int n = i; slips[i].button.onClick.AddListener(() => { Pick(n); Selected?.Invoke(); }); }
         accept.onClick.AddListener(() => { if (_picked >= 0) Picked?.Invoke(_picked); });
     }
 

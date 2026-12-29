@@ -7,6 +7,8 @@ public class AssistantMenu : MonoBehaviour
     [SerializeField] GameObject root;
     [SerializeField] AssistantRestock restock;
     [SerializeField] Button restockButton;
+    [SerializeField] AssistantTidy tidy;
+    [SerializeField] Button tidyButton;
 
     public bool IsOpen => root.activeSelf;
 
@@ -14,13 +16,20 @@ public class AssistantMenu : MonoBehaviour
     {
         root.SetActive(false);
         restockButton.onClick.AddListener(() => { restock.Order(); Close(); });
+        tidyButton.onClick.AddListener(() => { tidy.Order(); Close(); });
     }
 
-    void Update() { if (IsOpen) restockButton.interactable = restock.CanOrder; }
+    void Update() { if (IsOpen) Refresh(); }
+
+    void Refresh()
+    {
+        restockButton.interactable = restock.CanOrder;
+        tidyButton.interactable = tidy.CanOrder;
+    }
 
     public void Open()
     {
-        restockButton.interactable = restock.CanOrder;
+        Refresh();
         root.SetActive(true);
     }
 

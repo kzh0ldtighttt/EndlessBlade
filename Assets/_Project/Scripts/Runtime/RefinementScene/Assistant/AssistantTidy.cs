@@ -1,0 +1,193 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+/// <summary>조수의 조립대 정리: 플레이어가 시키면(Order) 바닥의 가드·핸들·보석을 가까운 것부터 주워 조립대 트레이에 되돌려 놓는다. 값은 치르지 않는다(유료 보충은 AssistantRestock).
+/// 하던 행동은 끊지 않고 마친 뒤에 간다. 플레이어가 먼저 집었거나, 갈 수 없거나, 트레이에 자리가 없는 파츠는 건너뛴다. 도중에 그만두거나 자리가 없어지면 든 것을 발치에 도로 내려놓는다.</summary>
+public class AssistantTidy : MonoBehaviour
+{
+    [SerializeField] AssistantWalker walker;
+    [SerializeField] AssemblyBench bench;
+    [Tooltip("바닥의 파츠(플레이어와 함께 씀)")]
+    [SerializeField] PartCarry parts;
+    [Tooltip("도로 내려놓을 빈 자리 찾기")]
+    [SerializeField] SetDownSpot setDown;
+    [Tooltip("조립대 옆 설 자리(앞에서부터 갈 수 있는 곳)")]
+    [SerializeField] Transform[] spots;
+    [Tooltip("든 파츠의 자리(조수 판 기준 m, 앞면 = -z). 위로 쌓음")]
+    [SerializeField] Vector3 carryOffset = new Vector3(0f, 0.75f, -0.14f);
+    [Tooltip("도착해서 줍거나 내려놓을 때까지(초)")]
+    [SerializeField, Min(0f)] float handleSeconds = 0.4f;
+    [Tooltip("이만큼(초) 제자리면 막힌 것으로 봄")]
+    [SerializeField, Min(0.5f)] float stuckSeconds = 5f;
+
+    const float ReachSlack = 0.5f;   // 파츠와 걸을 수 있는 바닥 사이
+
+    enum State { Wait, ToPart, Pick, ToBench, Place }
+
+    readonly List<LoosePart> _carried = new List<LoosePart>();
+    readonly HashSet<LoosePart> _skipped = new HashSet<LoosePart>();
+    State _state;
+    LoosePart _target;
+    int _trip;
+    float _wait, _stuck;
+    Vector3 _last;
+
+    /// <summary>시킨 정리가 남아 있음(다른 행동은 새로 시작하지 않음).</summary>
+    public bool Ordered { get; private set; }
+
+    /// <summary>시킬 수 있음: 바닥에 트레이가 받을 수 있는 파츠가 있고, 이미 시키지 않았음.</summary>
+    public bool CanOrder
+    {
+        get
+        {
+            if (Ordered) return false;
+            for (int i = 0; i < parts.Floor.Count; i++) if (HasRoom(parts.Floor[i])) return true;
+            return false;
+        }
+    }
+
+    public void Order()
+    {
+        if (!CanOrder) return;
+        _skipped.Clear();
+        Ordered = true;
+    }
+
+    void Update()
+    {
+        if (!Ordered) return;
+        if (_state != State.Wait && walker.Trip != _trip)   // 다른 행동이 조수를 데려감: 다시 한가해지면 이어서
+        {
+            PutBackAll();
+            _state = State.Wait;
+            return;
+        }
+        switch (_state)
+        {
+            case State.Wait:
+                if (walker.Idle) Next();
+                return;
+            case State.ToPart:
+                if (!parts.Floor.Has(_target)) Next();   // 플레이어가 먼저 집음
+                else if (walker.Holding) Handle(State.Pick);
+                else if (Stuck()) { _skipped.Add(_target); Next(); }
+                return;
+            case State.Pick:
+                if ((_wait -= Time.deltaTime) > 0f) return;
+                if (parts.Floor.Claim(_target)) Lift(_target);
+                Next();
+                return;
+            case State.ToBench:
+                if (walker.Holding) Handle(State.Place);
+                else if (Stuck()) Finish();
+                return;
+            case State.Place:
+                if ((_wait -= Time.deltaTime) > 0f) return;
+                Shelve();
+                Next();
+                return;
+        }
+    }
+
+    /// <summary>다음 파츠로, 더 들 것이 없으면 조립대로, 든 것도 없으면 끝.</summary>
+    void Next()
+    {
+        while (_carried.Count < PartCarry.Max && Nearest() is LoosePart part)
+        {
+            if (NavMesh.SamplePosition(part.Body.position, out var hit, ReachSlack, NavMesh.AllAreas) && Go(hit.position, part.Body.position, State.ToPart)) { _target = part; return; }
+            _skipped.Add(part);
+        }
+        if (_carried.Count > 0)
+            foreach (var s in spots) if (Go(s.position, bench.Cradle.position, State.ToBench)) return;
+        Finish();
+    }
+
+    LoosePart Nearest()
+    {
+        LoosePart best = null;
+        float distance = float.MaxValue;
+        for (int i = 0; i < parts.Floor.Count; i++)
+        {
+            var p = parts.Floor[i];
+            float d = (p.Body.position - walker.Feet).sqrMagnitude;
+            if (d >= distance || _skipped.Contains(p) || !HasRoom(p)) continue;
+            best = p;
+            distance = d;
+        }
+        return best;
+    }
+
+    /// <summary>이미 든 것까지 놓아도 트레이에 자리가 남음.</summary>
+    bool HasRoom(LoosePart part)
+    {
+        int room = bench.Shelf.Room(part.Part);
+        foreach (var c in _carried) if (c.Part == part.Part) room--;
+        return room > 0;
+    }
+
+    bool Go(Vector3 to, Vector3 lookAt, State state)
+    {
+        if (!walker.TravelTo(to, 1f, lookAt)) return false;
+        _trip = walker.Trip;
+        _state = state;
+        _stuck = 0f;
+        _last = walker.Feet;
+        return true;
+    }
+
+    void Handle(State state)
+    {
+        _state = state;
+        _wait = handleSeconds;
+    }
+
+    bool Stuck()
+    {
+        _stuck = (walker.Feet - _last).sqrMagnitude > 1e-6f ? 0f : _stuck + Time.deltaTime;
+        _last = walker.Feet;
+        return _stuck >= stuckSeconds;
+    }
+
+    void Lift(LoosePart part)
+    {
+        float height = part.Size.y * 0.5f;
+        foreach (var c in _carried) height += c.Size.y;
+        part.Body.SetParent(walker.Card, true);
+        part.Body.localPosition = carryOffset + Vector3.up * height;
+        part.Body.localRotation = Quaternion.Euler(0f, 90f, 0f);
+        _carried.Add(part);
+    }
+
+    void Shelve()
+    {
+        foreach (var c in _carried)
+        {
+            if (bench.Shelf.Return(c.Part)) c.Destroy();
+            else PutBack(c);   // 오는 사이 자리가 참
+        }
+        _carried.Clear();
+    }
+
+    void Finish()
+    {
+        PutBackAll();
+        Ordered = false;
+        _state = State.Wait;
+        walker.Resume();
+    }
+
+    void PutBackAll()
+    {
+        foreach (var c in _carried) PutBack(c);
+        _carried.Clear();
+    }
+
+    void PutBack(LoosePart part)
+    {
+        part.Body.SetParent(null, true);
+        if (!setDown.RestNear(part.Body, walker.Feet, out var pose)) pose = new Pose(walker.Feet + Vector3.up * part.Size.y * 0.5f, Quaternion.Euler(0f, part.Body.eulerAngles.y, 0f));
+        part.Body.SetPositionAndRotation(pose.position, pose.rotation);
+        parts.Floor.Add(part);
+    }
+}

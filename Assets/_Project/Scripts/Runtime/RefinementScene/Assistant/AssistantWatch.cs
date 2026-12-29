@@ -14,7 +14,7 @@ public class AssistantWatch : MonoBehaviour
     }
 
     [SerializeField] AssistantWalker walker;
-    [Tooltip("시킨 보충이 있으면 구경을 새로 시작하지 않음")]
+    [Tooltip("시킨 일(보충·정리)이 있으면 구경을 새로 시작하지 않음")]
     [SerializeField] AssistantRestock restock;
     [SerializeField] ForgingController forging;
     [SerializeField] WorkMode work;
@@ -61,7 +61,7 @@ public class AssistantWatch : MonoBehaviour
         if (now == _work) return;
         if (Watching) { Watching = false; walker.Resume(); }
         _work = now;
-        if (now < 0 || restock.Ordered) return;
+        if (now < 0 || restock.AnyOrder) return;
         Rolls++;
         if (_rng.NextDouble() >= chance) return;
         Watching = Go(now > 0 ? stations[now - 1].station : null);

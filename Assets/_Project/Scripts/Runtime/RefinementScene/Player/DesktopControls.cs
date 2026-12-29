@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 염색대·보조·상점 화면은 마우스로 고름, 설비 조준 휠 클릭 = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능), Q = 두 손에 든 것을 모두 앞쪽 바닥에 떨어뜨리기. 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 염색대·보조·상점 화면은 마우스로 고름, 설비 조준 휠 클릭 = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능), Q = 두 손에 든 것을 모두 보는 쪽 바닥에 던져 놓기(정착할 때까지 이동·시점만 됨). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -111,6 +111,13 @@ public class DesktopControls : MonoBehaviour
             if (!placement.Drive(aim.Ray, wheel, use, keyboard[PlayKeys.Cancel].wasPressedThisFrame)) sound.Cannot();
             return;   // 배치를 취소한 Q는 내려놓기로 이어지지 않음
         }
+        if (work.Dropping)   // 놓은 것이 정착할 때까지 이동·시점만: 공중에서 다시 집거나 거듭 놓지 않게
+        {
+            hud.Carrying = false;
+            hud.ShowPrompt("");
+            hud.ShowDesign(null);
+            return;
+        }
         var item = work.HeldItem;
         bool carrying = work.Hands != HandState.Empty;
         hud.Carrying = carrying;
@@ -124,7 +131,7 @@ public class DesktopControls : MonoBehaviour
         }
         if (carrying && keyboard[PlayKeys.SetDown].wasPressedThisFrame)
         {
-            if (work.Drop()) hud.Clear(); else sound.Cannot();   // 앞에 모두 떨어뜨릴 자리가 없음
+            if (!work.Drop()) sound.Cannot();   // 떨어질 자리가 없음
             return;
         }
         var aimed = aim.Find(out var station, out var aimedOre);
@@ -141,12 +148,12 @@ public class DesktopControls : MonoBehaviour
         if (canEdit && keyboard[PlayKeys.WidthEdit].wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
         var movable = placement ? placement.Candidate(aim.Nearest) : null;
         if (movable && mouse.middleButton.wasPressedThisFrame) { placement.Begin(movable); hud.ShowPlacing(); return; }
-        var action = work.Decide(aimed, station, aimedOre, aim.FallenLog);
-        hud.ShowAim(action, action == AimAction.Use || action == AimAction.PutDown ? station : null, canEdit, movable);
+        var action = work.Decide(aimed, station, aimedOre, aim.FallenLog, aim.Part);
+        hud.ShowAim(action, action == AimAction.StorePart ? work.Assembly.Station : action == AimAction.Use || action == AimAction.PutDown ? station : null, canEdit, movable);
         if (use && action == AimAction.None && work.HornBlocks(aimed, station)) sound.Cannot();
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
-        else work.Handle(action, station, aimedOre, aim.FallenLog);
+        else work.Handle(action, station, aimedOre, aim.FallenLog, aim.Part);
     }
 
     Vector2 MoveInput(Keyboard keyboard) => new Vector2(Axis(keyboard.dKey, keyboard.aKey), _muteWS ? 0f : Axis(keyboard.wKey, keyboard.sKey));

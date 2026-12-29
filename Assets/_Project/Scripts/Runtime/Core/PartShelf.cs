@@ -6,12 +6,14 @@ public sealed class PartShelf
 {
     readonly SupplyTable.Item[] _items;
     readonly int[] _count;
+    readonly int[] _out;   // 트레이에서 들고 나가 아직 돌아오지 않은 수(손·바닥·조수)
     public event Action Changed;
 
     public PartShelf(SupplyTable table)
     {
         _items = table ? (SupplyTable.Item[])table.items.Clone() : new SupplyTable.Item[0];
         _count = Array.ConvertAll(_items, i => Math.Min(i.start, i.max));
+        _out = new int[_items.Length];
     }
 
     int IndexOf(PartDefinition part)
@@ -24,7 +26,14 @@ public sealed class PartShelf
     public IReadOnlyList<SupplyTable.Item> Items => _items;
     public int Count(PartDefinition part) => _count[IndexOf(part)];
 
-    /// <summary>사 온 파츠 하나를 넣는다. 목록에 없거나 가득이면 그대로 두고 false.</summary>
+    /// <summary>더 받을 수 있는 개수(목록에 없으면 0).</summary>
+    public int Room(PartDefinition part)
+    {
+        int i = IndexOf(part);
+        return i < 0 ? 0 : Math.Max(0, _items[i].max - _count[i]);
+    }
+
+    /// <summary>사 온 파츠나 되가져온 파츠 하나를 넣는다. 목록에 없거나 가득이면 그대로 두고 false.</summary>
     public bool Add(PartDefinition part)
     {
         int i = IndexOf(part);
@@ -51,20 +60,38 @@ public sealed class PartShelf
         return true;
     }
 
-    /// <summary>money로 채울 수 있는 빈 품목이 있음.</summary>
-    public bool CanRefill(int money)
+    /// <summary>쓰지 않고 들고 나간다. 재고가 없으면 false.</summary>
+    public bool Borrow(PartDefinition part)
     {
-        for (int i = 0; i < _items.Length; i++) if (_count[i] == 0 && _items[i].price <= money) return true;
+        if (!Take(part)) return false;
+        int i = IndexOf(part);
+        if (i >= 0) _out[i]++;
+        return true;
+    }
+
+    /// <summary>들고 나간 것을 되돌려 놓는다. 자리가 없으면 false.</summary>
+    public bool Return(PartDefinition part)
+    {
+        if (!Add(part)) return false;
+        int i = IndexOf(part);
+        _out[i] = Math.Max(0, _out[i] - 1);
+        return true;
+    }
+
+    /// <summary>money로 채울 수 있는 빈 품목이 있음. skipOut = 들고 나간 것이 남은 품목은 비지 않은 것으로 봄(저절로 보충할 때).</summary>
+    public bool CanRefill(int money, bool skipOut = false)
+    {
+        for (int i = 0; i < _items.Length; i++) if (_count[i] == 0 && !(skipOut && _out[i] > 0) && _items[i].price <= money) return true;
         return false;
     }
 
     /// <summary>하나도 없는 품목마다 값을 치르고 하나씩 채운다. 돈이 모자란 품목은 빈 채로 둔다. 채운 개수.</summary>
-    public int Refill(Purse purse)
+    public int Refill(Purse purse, bool skipOut = false)
     {
         int filled = 0;
         for (int i = 0; i < _items.Length; i++)
         {
-            if (_count[i] > 0 || !purse.Spend(_items[i].price)) continue;
+            if (_count[i] > 0 || (skipOut && _out[i] > 0) || !purse.Spend(_items[i].price)) continue;
             _count[i]++;
             filled++;
         }

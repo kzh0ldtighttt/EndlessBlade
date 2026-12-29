@@ -72,6 +72,7 @@ public class InteractionHud : MonoBehaviour
     {
         switch (_action)
         {
+            case AimAction.StorePart: return "prompt.use";
             case AimAction.Use: return lectern && _station == lectern ? "prompt.design" : "prompt.use";
             case AimAction.PickTongs: return "prompt.pickTongs";
             case AimAction.PutDown: return "prompt.display";

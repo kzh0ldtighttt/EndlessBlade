@@ -2,9 +2,9 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-public enum DropKind { Ore, Blade, Tongs, Hammer, Log }
+public enum DropKind { Ore, Blade, Tongs, Hammer, Log, Part }
 
-/// <summary>손에서 놓은 물건을 착지 자리까지 떨어뜨리고, 닿는 순간 그 자리에서 물건에 맞는 소리를 한 번 낸 뒤 작은 반동으로 정착시킨다. 자리는 SetDownSpot, 언제 놓을지는 WorkMode가 정한다.
+/// <summary>손에서 놓은 물건을 정해진 길로 날려 보내고, 바닥에 닿는 순간 그 자리에서 물건에 맞는 소리를 한 번 낸 뒤 작은 반동으로 정착시킨다. 길과 자리는 SetDownSpot, 언제 놓을지는 HandDrop이 정한다.
 /// 소리마다 AudioSource 하나(이 오브젝트 자식)라 여러 물건이 함께 떨어져도 끊기지 않고, 환경설정 볼륨은 이 오브젝트의 SfxVolume이 곱한다.</summary>
 [RequireComponent(typeof(SfxVolume))]
 public class DropImpact : MonoBehaviour
@@ -27,15 +27,24 @@ public class DropImpact : MonoBehaviour
     [Tooltip("길어진 소재·칼날·완성 검")]
     [SerializeField] Feel blade;
     [SerializeField] Feel tongs, hammer, log;
+    [Tooltip("가드·핸들·보석")]
+    [SerializeField] Feel part;
 
-    /// <summary>item을 landing 자리로 떨어뜨려 정착까지. 끝나면 정확히 착지 자세에 있다.</summary>
+    /// <summary>item을 landing 자리로 날려 정착까지. 끝나면 정확히 착지 자세에 있다.</summary>
     public IEnumerator Drop(Transform item, SetDownSpot.Landing landing, DropKind kind)
     {
         var rest = landing.pose;
-        yield return PoseTween.Fall(item, rest.position, rest.rotation);
+        for (float t = 0f; t < landing.flight.Seconds;)
+        {
+            yield return null;
+            t += Time.deltaTime;
+            var air = landing.flight.At(t);
+            item.SetPositionAndRotation(air.position - air.rotation * landing.bounds.center, air.rotation);
+        }
+        item.SetPositionAndRotation(rest.position, rest.rotation);
         var feel = Of(kind);
         feel.sound.transform.position = rest.position + rest.rotation * landing.bounds.center;
-        feel.sound.Play();
+        feel.sound.PlayOneShot(feel.sound.clip);   // 파츠 여러 개가 잇달아 떨어져도 앞 소리가 끊기지 않게
         for (float k = 0f; k < 1f;)
         {
             yield return null;
@@ -53,6 +62,7 @@ public class DropImpact : MonoBehaviour
             case DropKind.Blade: return blade;
             case DropKind.Tongs: return tongs;
             case DropKind.Hammer: return hammer;
+            case DropKind.Part: return part;
             default: return log;
         }
     }

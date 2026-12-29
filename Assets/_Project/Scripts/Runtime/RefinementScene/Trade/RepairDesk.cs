@@ -16,7 +16,7 @@ public class RepairDesk : MonoBehaviour
     [SerializeField] Transform rest;
     [Tooltip("수락하면 한 번 울릴 접수 창구 종")]
     [SerializeField] ServiceBell bell;
-    [Tooltip("게시판이 열리는 순간의 소리")]
+    [Tooltip("게시판이 열리는 순간과 의뢰를 고르는 순간의 소리")]
     [SerializeField] UiSound sound;
 
     readonly System.Random _rng = new System.Random();
@@ -28,7 +28,11 @@ public class RepairDesk : MonoBehaviour
     public RepairOffer Order { get; private set; }
     public event Action Accepted;
 
-    void Awake() => view.Picked += Accept;
+    void Awake()
+    {
+        view.Picked += Accept;
+        view.Selected += sound.Click;
+    }
 
     public void OpenBoard()
     {

@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -12,7 +11,8 @@ using UnityEngine.AI;
 /// 작업 모드 안의 클릭은 모루의 타격 판정(ForgingController.Tap)으로 넘긴다.
 /// 기름통은 담금질할 차례의 칼날을 집게로 물었을 때만 쓰고, E 한 번에 담금질까지 마치고 나온다.
 /// 종료(E)하면 모루에 놓인 재료는 단조가 끝났든 아니든 집게로(집게가 없으면 맨손으로) 들고 나온다. 형태와 진행 상태는 그대로다.
-/// 자유 이동 중에는 무엇을 조준하든 두 손에 든 것(재료·집게·망치·장작)을 모두 앞쪽 바닥에 떨어뜨릴 수 있다(Drop, 자리는 SetDownSpot).
+/// 자유 이동 중에는 무엇을 조준하든 두 손에 든 것(재료·집게·망치·장작·파츠)을 모두 보는 쪽 바닥에 던져 놓을 수 있다(HandDrop). 정착할 때까지 이동·시점은 되고 집기·작업 진입은 안 된다(Dropping).
+/// 가드·핸들·보석은 조립대 트레이나 바닥에서 집어 들고(PartCarry), 든 채 조립대에 쓰면 트레이에 되돌려 놓는다. 파츠를 든 동안은 다른 작업대에 들어가지 않는다.
 /// 단조 한 단계를 마치거나 연마율이 100%가 되면(ForgingController.StageDone) 집게로 칼날을 들고 스스로 종료한다. 조립대는 E로 나올 때 칼날(집게)·검(오른손)을 들고 나오며,
 /// 손잡이가 달린 검이면 세워 둔 도구는 조립대에 남아 따로 집는다. 자동 종료와 E는 같은 Leave를 쓰므로 회수는 한 번이다.
 /// 장작은 빈 오른손으로 더미에서 한 개를 들어 화로에 넣고(가득이면 안내도 없음), 든 동안은 다른 작업대에 들어가지 않는다.
@@ -35,10 +35,10 @@ public class WorkMode : MonoBehaviour
     [Tooltip("집게·망치의 원래 자리(도구 진열대)")]
     [SerializeField] WorkStation toolRack;
     [SerializeField] ArmReach reach;
-    [Tooltip("바닥에 떨어뜨릴 자리 찾기")]
-    [SerializeField] SetDownSpot setDown;
-    [Tooltip("떨어뜨린 물건의 낙하·착지음·반동")]
-    [SerializeField] DropImpact drops;
+    [Tooltip("든 것을 모두 바닥에 던져 놓기")]
+    [SerializeField] HandDrop dropping;
+    [Tooltip("가드·핸들·보석 들기와 바닥의 파츠")]
+    [SerializeField] PartCarry parts;
     [SerializeField] WorkStation anvil;
     [Tooltip("담금질 기름통(E 한 번에 담금질까지 하고 스스로 종료)")]
     [SerializeField] WorkStation barrel;
@@ -67,6 +67,8 @@ public class WorkMode : MonoBehaviour
 
     public bool Working { get; private set; }
     public bool Busy => _busy || forging.Busy || (assistant && assistant.Running) || (assembly && assembly.Busy);
+    /// <summary>놓은 물건이 날아가 정착하는 중(이동·시점은 됨).</summary>
+    public bool Dropping => dropping.Active;
     public AssemblyBench Assembly => assembly;
     /// <summary>조립대 작업 모드(들어가는 중부터 나올 때까지).</summary>
     public bool Assembling => Working && IsAssembly(_at);
@@ -106,6 +108,7 @@ public class WorkMode : MonoBehaviour
             if (motions.Hammer.InHand) h |= HandState.Hammer;
             if (hand.Holding) h |= HandState.HandMaterial;
             if (logs.Holding) h |= HandState.Log;
+            if (parts.Count > 0) h |= parts.OnPalm ? HandState.PartStack : HandState.Part;
             return h;
         }
     }
@@ -118,24 +121,32 @@ public class WorkMode : MonoBehaviour
     public WorkStation HammerAt => motions.Hammer.Parked ? _hammerAt : motions.Hammer.Dropped ? null : toolRack;
     /// <summary>판정 상자의 바닥 장작(없으면 null).</summary>
     public Transform FindLog(Collider touch) => logs.Find(touch);
-    /// <summary>바닥에 떨어뜨린 도구·장작이 body와 겹침(재료는 OreSet.FloorBlocked).</summary>
+    /// <summary>판정 상자가 바닥의 파츠임.</summary>
+    public bool OnFloorPart(Collider touch) => parts.Floor.Find(touch) != null;
+    /// <summary>판정 상자가 지금 집을 대상이 되는 조립대 트레이의 파츠임(조립할 칼날을 들었으면 조립대 사용이 먼저라 대상이 아님).</summary>
+    public bool OnTrayPart(Collider touch) => assembly && assembly.PickOf(touch) != null && (parts.Count > 0 || !Usable(assembly.Station));
+    /// <summary>바닥에 떨어뜨린 도구·장작·파츠가 body와 겹침(재료는 OreSet.FloorBlocked).</summary>
     public bool FloorBlocked(in Footprint body) =>
-        (motions.Tongs.Dropped && body.Overlaps(Footprint.Of((BoxCollider)TongsTouch))) || (motions.Hammer.Dropped && body.Overlaps(Footprint.Of((BoxCollider)HammerTouch))) || logs.FloorBlocked(body);
+        (motions.Tongs.Dropped && body.Overlaps(Footprint.Of((BoxCollider)TongsTouch))) || (motions.Hammer.Dropped && body.Overlaps(Footprint.Of((BoxCollider)HammerTouch))) || logs.FloorBlocked(body) || parts.Floor.Overlap(body);
 
     bool NeedsTools => forging.Step != ForgeStep.SelectTongs && !forging.IsDone && !motions.Tongs.InHand;
     bool NeedsOre => motions.Tongs.InHand && !motions.Tongs.Holding && !forging.IsDone && !(forging.Step == ForgeStep.PickOre && OreAt == bench);
 
-    /// <summary>조준한 대상에 지금 할 일. 손이 닿지 않으면 None(안내도 실행도 없음). target = 조준한 광석(재료를 조준했을 때), log = 조준한 바닥 장작.</summary>
-    public AimAction Decide(AimKind aimed, WorkStation station, OreView target = null, Transform log = null)
+    /// <summary>조준한 대상에 지금 할 일. 손이 닿지 않으면 None(안내도 실행도 없음). target = 조준한 광석(재료를 조준했을 때), log = 조준한 바닥 장작, part = 조준한 파츠.</summary>
+    public AimAction Decide(AimKind aimed, WorkStation station, OreView target = null, Transform log = null, Collider part = null)
     {
+        if (parts.Count > 0 && aimed == AimKind.Station && IsAssembly(station)) return StoreOrNone;
         if (!target) target = ore;
         if (aimed == AimKind.Material && !ores.CanSelect(target)) return AimAction.None;   // 지금 재료를 모루·연마대에 둔 채로는 다른 광석을 집지 않음
         var action = AimRules.Decide(aimed, Hands, target == ore ? OreHot : forging.IsHotOre(target), aimed == AimKind.Material && target.HandOnly);
+        if (aimed == AimKind.Part && (action == AimAction.None || parts.Full)) return parts.Count > 0 && !OnFloorPart(part) ? StoreOrNone : AimAction.None;   // 더 못 집으면 트레이에는 되돌려 놓기만
         if (action == AimAction.AddFuel && !fuel.State.CanAdd) return AimAction.None;   // 가득
         if (action == AimAction.PickLog && !log && !logs.Stocked) return AimAction.None;   // 빈 더미
         if (action == AimAction.Use && !Usable(station)) return AimAction.None;   // 도구·칼날이 갖춰지지 않으면 안내도 없음
-        return Reaches(action, station, target, log) ? action : AimAction.None;
+        return Reaches(action, station, target, log, part) ? action : AimAction.None;
     }
+
+    AimAction StoreOrNone => parts.CanStore && Reaches(AimAction.StorePart, assembly.Station) ? AimAction.StorePart : AimAction.None;
 
     /// <summary>든 재료를 진열대에 놓을 자리: 손대지 않은 덩어리(원래 자리)나 완성 칼날·손님 검(진열 자리). 없으면 false.</summary>
     bool PutPose(WorkStation station, out Pose pose, out bool slot)
@@ -155,12 +166,12 @@ public class WorkMode : MonoBehaviour
 
     /// <summary>모루를 쓸 준비는 됐는데 손님 검의 손잡이가 뿔 쪽이라 들어갈 수 없음(E를 누른 순간 동작 불가음).</summary>
     public bool HornBlocks(AimKind aimed, WorkStation station) =>
-        aimed == AimKind.Station && station == anvil && !logs.Holding && AnvilReady && HiltOverHorn && reach.ToAnvil;
+        aimed == AimKind.Station && station == anvil && !logs.Holding && parts.Count == 0 && AnvilReady && HiltOverHorn && reach.ToAnvil;
 
     /// <summary>모루: 단조가 남았으면 망치를 들었을 때만, 손님 검은 손잡이가 뿔 반대쪽에 놓이는 면에서만. 연마대: 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만(망치는 진입 뒤 기대어 둠).</summary>
     bool Usable(WorkStation station)
     {
-        if (logs.Holding && !IsLectern(station)) return false;
+        if ((logs.Holding || parts.Count > 0) && !IsLectern(station)) return false;
         if (station == anvil) return AnvilReady && !HiltOverHorn;
         if (station == barrel) return motions.Tongs.Holding && forging.CanQuench;   // 담금질할 차례의 칼날을 물었을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
@@ -171,7 +182,7 @@ public class WorkMode : MonoBehaviour
     }
 
     // 도안서는 집는 것이 없어 팔 길이를 보지 않는다: 조준 거리(AimSelector.reach) 안이면 도안 아이콘과 E가 함께 된다
-    bool Reaches(AimAction action, WorkStation station, OreView target = null, Transform log = null)
+    bool Reaches(AimAction action, WorkStation station, OreView target = null, Transform log = null, Collider part = null)
     {
         switch (action)
         {
@@ -184,6 +195,8 @@ public class WorkMode : MonoBehaviour
             case AimAction.PickLog:
             case AimAction.ReturnLog: return reach.ToPoint(logs.PilePoint);
             case AimAction.AddFuel: return reach.ToPoint(logs.MouthPoint);
+            case AimAction.PickPart: return part && (OnFloorPart(part) ? reach.ToFloor(part.bounds.center) : reach.ToPoint(part.bounds.center));
+            case AimAction.StorePart: return reach.ToPoint(assembly.Cradle.position);
             default: return reach.ToOreOf(target ? target : ore);
         }
     }
@@ -191,7 +204,7 @@ public class WorkMode : MonoBehaviour
     /// <summary>작업 모드로 들어간다. 이미 작업 중이거나 움직이는 중, 손이 닿지 않거나 모루 앞에 설 자리가 없으면 false.</summary>
     public bool Enter(WorkStation station)
     {
-        if (Busy || Working || !Usable(station) || !Reaches(AimAction.Use, station)) return false;
+        if (Busy || Dropping || Working || !Usable(station) || !Reaches(AimAction.Use, station)) return false;
         if (IsLectern(station)) { lectern.Next(); return true; }   // 도안만 넘김(작업 모드 없음)
         Pose? spot = null;
         if (station == anvil)
@@ -250,13 +263,15 @@ public class WorkMode : MonoBehaviour
         return true;
     }
 
-    /// <summary>조준 결과대로 재료나 도구를 집거나 진열대에 내려놓는다(station = 조준한 작업대, target = 조준한 광석, log = 조준한 바닥 장작).</summary>
-    public bool Handle(AimAction action, WorkStation station = null, OreView target = null, Transform log = null)
+    /// <summary>조준 결과대로 재료나 도구를 집거나 진열대에 내려놓는다(station = 조준한 작업대, target = 조준한 광석, log = 조준한 바닥 장작, part = 조준한 파츠).</summary>
+    public bool Handle(AimAction action, WorkStation station = null, OreView target = null, Transform log = null, Collider part = null)
     {
-        if (Busy || Working || !Reaches(action, station, target, log)) return false;
+        if (Busy || Dropping || Working || !Reaches(action, station, target, log, part)) return false;
         if (action == AimAction.Interact) { assistantMenu.Open(); return true; }
         if ((action == AimAction.PickByHand || action == AimAction.PickWithTongs) && target && !forging.Select(target)) return false;
         if (action == AimAction.PickLog) { StartCoroutine(Run(logs.Take(log))); return true; }
+        if (action == AimAction.PickPart) { StartCoroutine(Run(parts.Take(part))); return true; }
+        if (action == AimAction.StorePart) { StartCoroutine(Run(parts.Store())); return true; }
         if (action == AimAction.ReturnLog) { StartCoroutine(Run(logs.Return())); return true; }
         if (action == AimAction.AddFuel) { StartCoroutine(Run(logs.Feed(() => fuel.State.Add()))); return true; }
         StartCoroutine(Run(action == AimAction.PutDown ? PutRun(station) : PickRun(action)));
@@ -381,43 +396,8 @@ public class WorkMode : MonoBehaviour
         ores.Place(station, slot ? rest : (Pose?)null);
     }
 
-    /// <summary>두 손을 펴서 든 것을 모두 앞쪽 바닥에 떨어뜨린다(완료 판정 없음). 빈손이거나 하나라도 놓을 자리가 없으면 모두 든 채 false.</summary>
-    public bool Drop()
-    {
-        if (Busy || Working || Hands == HandState.Empty) return false;
-        SetDownSpot.Landing item = default, tongs = default, hammer = default, log = default;
-        setDown.Begin();
-        if ((HeldItem && !setDown.Find(HeldItem, out item)) || (motions.Tongs.InHand && !setDown.Find(motions.Tongs.transform, out tongs))
-            || (motions.Hammer.InHand && !setDown.Find(motions.Hammer.transform, out hammer)) || (logs.Holding && !setDown.Find(logs.Held, out log))) return false;
-        StartCoroutine(Run(DropRun(item, tongs, hammer, log)));
-        return true;
-    }
-
-    IEnumerator DropRun(SetDownSpot.Landing item, SetDownSpot.Landing tongs, SetDownSpot.Landing hammer, SetDownSpot.Landing log)
-    {
-        bool material = HeldItem;
-        var steps = new List<Coroutine>();
-        if (hand.Holding) steps.Add(StartCoroutine(hand.Drop()));
-        if (motions.Tongs.InHand)
-        {
-            steps.Add(StartCoroutine(motions.DropTongs()));
-            steps.Add(StartCoroutine(drops.Drop(motions.Tongs.transform, tongs, DropKind.Tongs)));
-        }
-        if (motions.Hammer.InHand)
-        {
-            steps.Add(StartCoroutine(motions.DropHammer()));
-            steps.Add(StartCoroutine(drops.Drop(motions.Hammer.transform, hammer, DropKind.Hammer)));
-        }
-        if (logs.Holding)
-        {
-            steps.Add(StartCoroutine(logs.Drop(out var fallen)));
-            steps.Add(StartCoroutine(drops.Drop(fallen, log, DropKind.Log)));
-        }
-        if (material) steps.Add(StartCoroutine(drops.Drop(ore.transform, item, ore.IsLong ? DropKind.Blade : DropKind.Ore)));
-        foreach (var step in steps) yield return step;
-        if (material) ores.SetDown(item.Size);
-        Physics.SyncTransforms();   // 바로 이어지는 조준이 정착한 자리로 판정하게
-    }
+    /// <summary>두 손에 든 것을 모두 보는 쪽 바닥에 던져 놓는다(완료 판정 없음). 빈손이거나 하나라도 떨어질 자리가 없으면 모두 든 채 false.</summary>
+    public bool Drop() => !Busy && !Working && Hands != HandState.Empty && dropping.Begin();
 
     /// <summary>든 칼날·검을 rest(창구 받침)에 내려놓고 done을 부른다(판매). 놓는 동안 Busy. 들고 있지 않거나 움직이는 중이면 false.</summary>
     public bool HandOver(Pose rest, System.Action done)
@@ -428,7 +408,7 @@ public class WorkMode : MonoBehaviour
     }
 
     /// <summary>든 것을 rest에 내려놓을 수 있음(움직이는 중이 아니고 손이 닿음, 내려놓기와 같은 거리 판정).</summary>
-    public bool CanHandOver(Pose rest) => !Busy && HeldItem && reach.ToRest(motions.Rested(rest));
+    public bool CanHandOver(Pose rest) => !Busy && !Dropping && HeldItem && reach.ToRest(motions.Rested(rest));
 
     IEnumerator HandOverRun(Pose rest, System.Action done)
     {

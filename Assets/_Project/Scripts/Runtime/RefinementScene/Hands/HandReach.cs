@@ -50,6 +50,10 @@ public class HandReach : MonoBehaviour
     [Tooltip("쥔 도구를 잠깐 놓을 때(Loosen) 손등 쪽으로 물러나는 거리(m)")]
     [SerializeField, Min(0f)] float looseLift = 0.03f;
 
+    [Header("손바닥 받침(파츠를 쌓아 듦)")]
+    [Tooltip("손바닥을 위로 폈을 때 손목의 카메라 기준 위치(m)")]
+    [SerializeField] Vector3 palmPosition = new Vector3(-0.24f, -0.36f, 0.4f);
+
     [Header("빈손 대기(정지해 있을 때만, 이 손만)")]
     [Tooltip("손목이 오르내리는 폭(m, 가운데에서 한쪽)")]
     [SerializeField, Min(0f)] float swayHeight = 0.0075f;
@@ -104,6 +108,34 @@ public class HandReach : MonoBehaviour
         fingers.Pinch(point.position, _pinchRotation * fingers.ThumbLocal, radius);
         while (fingers.Moving) yield return null;
     }
+
+    bool _offer;   // 손바닥을 위로 편 중
+    /// <summary>빈손을 앞으로 내밀어 손바닥을 위로 편다. 고개를 숙이거나 들어도 손바닥은 수평이고, Release로 돌아온다.</summary>
+    public IEnumerator Offer()
+    {
+        Pace(pickPace);
+        _offer = true;
+        _anchor = null; _jaw = null; _hammer = null; _pinch = null;
+        _holdingOre = _approach = _straight = false;
+        fingers.Ready();
+        return Blend(Mode.Held);
+    }
+
+    Pose OfferPose => new Pose(viewer.TransformPoint(palmPosition),
+        Body * Quaternion.LookRotation(Vector3.forward, Vector3.down) * Quaternion.Inverse(Quaternion.LookRotation(fingers.FingerLocal, fingers.BackLocal)));
+
+    /// <summary>위로 편 손바닥에 물건이 놓이는 점과 몸 방향(월드, 이번 프레임 카메라 기준).</summary>
+    public Pose PalmTop
+    {
+        get
+        {
+            var palm = OfferPose;
+            return new Pose(palm.position + palm.rotation * Vector3.Scale(fingers.PalmLocal + fingers.FingerLocal * fingerShift, transform.lossyScale) + Vector3.up * palmGap, Body);
+        }
+    }
+
+    Quaternion Body => Quaternion.Euler(0f, viewer.eulerAngles.y, 0f);
+
     WristJoint _wrist;
 
     void Start() => _wrist = new WristJoint(transform, -fingers.FingerLocal);   // GloveFingers.Awake 뒤
@@ -240,6 +272,7 @@ public class HandReach : MonoBehaviour
         yield return Blend(Mode.Idle);
         _holdingOre = _straight = false;
         _pinch = null;
+        _offer = false;
     }
 
     IEnumerator Blend(Mode mode)
@@ -320,6 +353,7 @@ public class HandReach : MonoBehaviour
     /// <summary>손잡이를 쥔 장갑 루트 자세(월드). 엄지 = 손잡이 축, 손목(손가락 반대쪽) = 팔꿈치 쪽.</summary>
     Pose GripPose()
     {
+        if (_offer) return OfferPose;
         if (_pinch) return new Pose(_pinch.position - _pinchRotation * Vector3.Scale(fingers.PinchLocal, transform.lossyScale), _pinchRotation);
         var axis = (_anchor.rotation * _axis).normalized;
         var rot = _approach ? OreRotation : _anchor.rotation * _toolGrip;

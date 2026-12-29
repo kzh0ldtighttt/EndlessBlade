@@ -57,6 +57,7 @@ dye.handle	손잡이	グリップ	剑柄	Grip
 corner.dye	[{0}] 확정 / [{1}] 취소	[{0}] 決定 / [{1}] キャンセル	[{0}] 确定 / [{1}] 取消	[{0}] Confirm / [{1}] Cancel
 corner.confirm	[{0}] 확인	[{0}] OK	[{0}] 确认	[{0}] OK
 assistant.restock	파츠 보충	パーツを補充	补充部件	Restock Parts
+assistant.tidy	조립대 정리	組立台を整理	整理组装台	Tidy Assembly Table
 station.shop	상점	商店	商店	Shop
 shop.firewood	장작	薪	木柴	Firewood
 shop.ore	광석	鉱石	矿石	Ore

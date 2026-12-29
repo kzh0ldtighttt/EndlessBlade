@@ -54,6 +54,14 @@ public class AssemblyBench : MonoBehaviour
     public bool Active => _ore;
     public bool Busy { get; private set; }
 
+    /// <summary>트레이의 파츠(판정 상자나 종류로 찾음, 없으면 null).</summary>
+    public Pick PickOf(Collider touch)
+    {
+        foreach (var p in picks) if (p.touch == touch) return p;
+        return null;
+    }
+    public Pick PickOf(PartDefinition part) => Array.Find(picks, p => p.part == part);
+
     void OnDestroy() => PartVisuals.DestroyGhost(_ghost);   // 고른 채로 씬이 내려갈 때 고스트 전용 재질
 
     void Awake()

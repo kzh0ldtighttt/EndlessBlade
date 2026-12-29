@@ -10103,6 +10103,10 @@ PrefabInstance:
       value: AssistantScreen
       objectReference: {fileID: 0}
     - target: {fileID: 3329900092887185884, guid: 5d4f438878d7607489f98f0f903d65de, type: 3}
+      propertyPath: tidy
+      value: 
+      objectReference: {fileID: 1158519641}
+    - target: {fileID: 3329900092887185884, guid: 5d4f438878d7607489f98f0f903d65de, type: 3}
       propertyPath: restock
       value: 
       objectReference: {fileID: 1158519640}
@@ -10557,6 +10561,11 @@ MonoBehaviour:
     hop: 0.025
     tilt: 6
     seconds: 0.3
+  part:
+    sound: {fileID: 1676549331}
+    hop: 0.015
+    tilt: 5
+    seconds: 0.24
 --- !u!114 &719225081
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10588,6 +10597,7 @@ Transform:
   - {fileID: 1455627307}
   - {fileID: 1706651016}
   - {fileID: 227775890}
+  - {fileID: 1676549332}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &730788149
@@ -19017,6 +19027,7 @@ GameObject:
   - component: {fileID: 938783889}
   - component: {fileID: 938783890}
   - component: {fileID: 938783891}
+  - component: {fileID: 938783892}
   m_Layer: 0
   m_Name: Forging
   m_TagString: Untagged
@@ -19231,8 +19242,8 @@ MonoBehaviour:
   bench: {fileID: 1364191512}
   toolRack: {fileID: 820130052}
   reach: {fileID: 12358290}
-  setDown: {fileID: 938783891}
-  drops: {fileID: 719225080}
+  dropping: {fileID: 938783892}
+  parts: {fileID: 1666587470}
   anvil: {fileID: 1376984580}
   barrel: {fileID: 1780512786}
   grind: {fileID: 1647815590}
@@ -19450,10 +19461,29 @@ MonoBehaviour:
   work: {fileID: 938783883}
   player: {fileID: 12358284}
   view: {fileID: 1327036953}
-  handRange: {x: 0.3, y: 0.7}
-  push: 0.77
-  nearest: 0.4
-  step: 0.25
+  speed: 2.6
+  gravity: 16
+  nearest: 0.5
+--- !u!114 &938783892
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 938783878}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26ff414dac6e2294fb31469d4a5fd717, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::HandDrop
+  setDown: {fileID: 938783891}
+  drops: {fileID: 719225080}
+  motions: {fileID: 938783884}
+  ores: {fileID: 938783886}
+  hand: {fileID: 1666587468}
+  logs: {fileID: 1666587469}
+  parts: {fileID: 1666587470}
+  partFan: 9
 --- !u!1 &939829195
 GameObject:
   m_ObjectHideFlags: 0
@@ -22505,6 +22535,7 @@ MonoBehaviour:
   joltDecay: 0.03
   reachArc: 0.06
   looseLift: 0.03
+  palmPosition: {x: -0.24, y: -0.36, z: 0.4}
   swayHeight: 0.0075
   swayTilt: {x: 2.4, y: 1.8}
   swaySeconds: 4.4
@@ -22965,6 +22996,7 @@ GameObject:
   - component: {fileID: 1158519639}
   - component: {fileID: 1158519638}
   - component: {fileID: 1158519640}
+  - component: {fileID: 1158519641}
   m_Layer: 0
   m_Name: BlacksmithAssistant
   m_TagString: Untagged
@@ -23336,11 +23368,34 @@ MonoBehaviour:
   walker: {fileID: 1158519632}
   bench: {fileID: 416173881}
   trade: {fileID: 64836045}
+  tidy: {fileID: 1158519641}
   spots:
   - {fileID: 2142400880}
   - {fileID: 1165390805}
   placeSeconds: 0.6
   retrySeconds: 3
+  stuckSeconds: 5
+--- !u!114 &1158519641
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1158519631}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8773b62145596a64bb08042cab681ff5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::AssistantTidy
+  walker: {fileID: 1158519632}
+  bench: {fileID: 416173881}
+  parts: {fileID: 1666587470}
+  setDown: {fileID: 938783891}
+  spots:
+  - {fileID: 2142400880}
+  - {fileID: 1165390805}
+  carryOffset: {x: 0, y: 0.75, z: -0.14}
+  handleSeconds: 0.4
   stuckSeconds: 5
 --- !u!1 &1158966024
 GameObject:
@@ -31027,7 +31082,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 235245213c5c70140a79b84ba48efc00, type: 3}
   - {fileID: 8300000, guid: 676da29b108a87e449526ed45ef503dc, type: 3}
   - {fileID: 8300000, guid: b9d4e7569b1de374a84fbe8e7296ba4a, type: 3}
-  - {fileID: 8300000, guid: a5ed5e321a3735f46a2a4ed245d46c8f, type: 3}
   - {fileID: 8300000, guid: 4f2ca7c59455bcd41b86386199820f52, type: 3}
   stride: 0.75
   minSpeed: 0.2
@@ -37751,6 +37805,7 @@ MonoBehaviour:
   joltDecay: 0.03
   reachArc: 0.06
   looseLift: 0.03
+  palmPosition: {x: -0.24, y: -0.36, z: 0.4}
   swayHeight: 0.0075
   swayTilt: {x: 2.4, y: 1.8}
   swaySeconds: 5.1
@@ -41305,6 +41360,7 @@ GameObject:
   - component: {fileID: 1666587467}
   - component: {fileID: 1666587468}
   - component: {fileID: 1666587469}
+  - component: {fileID: 1666587470}
   m_Layer: 0
   m_Name: Hands
   m_TagString: Untagged
@@ -41374,6 +41430,155 @@ MonoBehaviour:
   wristPosition: {x: 0.212, y: -0.169, z: 0.422}
   moveSeconds: 0.3333
   dropSeconds: 0.25
+--- !u!114 &1666587470
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1666587466}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f712b45f5bd5454ea4dfadcd28df67c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::PartCarry
+  right: {fileID: 1450997182}
+  left: {fileID: 1102215086}
+  viewer: {fileID: 834845807}
+  bench: {fileID: 416173881}
+  wristPosition: {x: 0.212, y: -0.169, z: 0.422}
+  gripRadius: {x: 0.012, y: 0.045}
+  stackTurn: 8
+  moveSeconds: 0.33
+--- !u!1 &1676549330
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1676549332}
+  - component: {fileID: 1676549331}
+  m_Layer: 0
+  m_Name: PartDrop
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!82 &1676549331
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1676549330}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 8300000, guid: d9d0bf4c8e942644abd92692a4eaebaa, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 0.17
+  m_Pitch: 1.25
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 0
+  MinDistance: 1
+  MaxDistance: 8
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.7
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!4 &1676549332
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1676549330}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 719225082}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1686889504
 GameObject:
   m_ObjectHideFlags: 0

@@ -9,7 +9,7 @@ public class AssistantTease : MonoBehaviour
     [SerializeField] AssistantFace face;
     [SerializeField] AssistantWatch watch;
     [SerializeField] AssistantPinch pinch;
-    [Tooltip("시킨 보충이 있으면 메롱을 새로 시작하지 않음")]
+    [Tooltip("시킨 일(보충·정리)이 있으면 메롱을 새로 시작하지 않음")]
     [SerializeField] AssistantRestock restock;
     [Tooltip("1인칭 카메라")]
     [SerializeField] Camera view;
@@ -66,7 +66,7 @@ public class AssistantTease : MonoBehaviour
         if (_timer.Active) { if (_timer.Tick(Time.deltaTime, Visible())) End(); return; }
         if (_startled) { if (!face.Overridden) { _startled = false; RunAway(); } return; }   // 놀란 표정 시간은 AssistantFace가 잼
         if (_fleeing) { if (!walker.Traveling) { _fleeing = false; walker.Resume(); } return; }
-        if (!walker.Idle || face.Overridden || restock.Ordered) { _next = checkInterval; return; }   // 화난 얼굴 등이 떠 있는 동안은 시작 안 함
+        if (!walker.Idle || face.Overridden || restock.AnyOrder) { _next = checkInterval; return; }   // 화난 얼굴 등이 떠 있는 동안은 시작 안 함
         if ((_next -= Time.deltaTime) > 0f) return;
         _next = checkInterval;
         if (Looking() || _rng.NextDouble() >= chance) return;   // 등을 보이고 있어도 쳐다보고 있으면 시작하지 않음

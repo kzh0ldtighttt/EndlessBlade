@@ -39594,10 +39594,8 @@ MonoBehaviour:
   wear:
     maxDips: 10
   surface: {fileID: 1208936379}
-  freshColor: {r: 0.62, g: 0.36, b: 0.08, a: 1}
-  spentColor: {r: 0.16, g: 0.14, b: 0.11, a: 1}
-  freshSmoothness: 0.94
-  spentSmoothness: 0.3
+  spentColor: {r: 0.4, g: 0.35, b: 0.27, a: 1}
+  spentSmoothness: 0.2
   fadeSeconds: 1.6
   sfx: {fileID: 1509227712}
   pour: {fileID: 8300000, guid: 7f35dbb8116167f4b83fb2ba48e26aab, type: 3}

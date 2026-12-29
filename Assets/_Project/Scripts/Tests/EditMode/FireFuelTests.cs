@@ -34,6 +34,7 @@ public class FireFuelTests
         f.Burn(59f);
         Assert.IsFalse(f.CanAdd);
         f.Burn(1f);
+        Assert.IsFalse(f.Fits(2), "두 개가 함께 날아오면 하나만");
         Assert.IsTrue(f.Add());
         Assert.AreEqual(600f, f.Left, 0.01f);
     }

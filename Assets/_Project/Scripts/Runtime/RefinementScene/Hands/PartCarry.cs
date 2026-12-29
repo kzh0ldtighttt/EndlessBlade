@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>가드·핸들·보석을 들고 다니기. 하나는 오른손에 쥐고, 두 번째를 집으면 둘 다 위로 편 왼손바닥에 쌓으며 모두 Max개까지 든다.
+/// <summary>가드·핸들·보석을 들고 다니기. 하나는 오른손에 쥐고(보석은 엄지·검지 끝으로 집음), 두 번째를 집으면 둘 다 위로 편 왼손바닥에 쌓으며 모두 Max개까지 든다.
 /// 트레이에서 집는 순간 재고(PartShelf)가 하나 줄고 되돌려 놓은 순간 하나 는다. 바닥의 파츠는 Floor가 갖고 있고, 언제 집고 놓을지는 WorkMode가 정한다.</summary>
 [DefaultExecutionOrder(100)]
 public class PartCarry : MonoBehaviour
@@ -19,6 +19,14 @@ public class PartCarry : MonoBehaviour
     [SerializeField] Vector3 wristPosition = new Vector3(0.212f, -0.169f, 0.422f);
     [Tooltip("손가락으로 감싸는 반지름 범위(m)")]
     [SerializeField] Vector2 gripRadius = new Vector2(0.012f, 0.045f);
+    [Tooltip("보석을 손끝으로 들 때 손가락 사이 점의 카메라 기준 위치(m)")]
+    [SerializeField] Vector3 pinchPosition = new Vector3(0.17f, -0.19f, 0.56f);
+    [Tooltip("보석을 집는 손가락이 아래로 숙인 각도(도): 집을 때, 들고 다닐 때")]
+    [SerializeField] Vector2 pinchPitch = new Vector2(50f, 15f);
+    [Tooltip("보석을 집는 손가락이 안쪽으로 향한 각도(도)")]
+    [SerializeField, Range(0f, 60f)] float pinchInward = 20f;
+    [Tooltip("엄지와 검지로 집는 두께의 반(m) 범위")]
+    [SerializeField] Vector2 pinchRadius = new Vector2(0.006f, 0.025f);
     [Tooltip("손바닥에 쌓을 때 하나씩 번갈아 비트는 각도(도)")]
     [SerializeField, Range(0f, 45f)] float stackTurn = 8f;
     [SerializeField, Min(0.05f)] float moveSeconds = 0.33f;
@@ -27,7 +35,7 @@ public class PartCarry : MonoBehaviour
     Transform _grip;   // 오른손이 쥔 점(쥔 파츠의 자식)
     Pose _from;
     float _blend;
-    bool _lifted;
+    bool _lifted, _pinching;   // _pinching: 오른손이 보석을 손끝으로 집음
 
     /// <summary>바닥에 놓인 파츠.</summary>
     public LooseParts Floor { get; } = new LooseParts();
@@ -120,6 +128,13 @@ public class PartCarry : MonoBehaviour
     {
         if (!_grip) _grip = new GameObject("PartCarryGrip").transform;
         _grip.SetParent(part.Body, false);
+        _pinching = part.Part.slot == PartSlot.Ornament;
+        if (_pinching)
+        {
+            _grip.localPosition = Vector3.up * (part.Size.y * 0.25f);   // 위쪽 절반을 집어 손끝이 바닥에 덜 묻힘
+            _grip.rotation = Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) * Quaternion.Euler(pinchPitch.x, -pinchInward, 0f);
+            return right.Pinch(_grip, _grip.forward, _grip.up, Mathf.Clamp(Mathf.Min(part.Size.x, part.Size.y) * 0.5f, pinchRadius.x, pinchRadius.y), pick: true);
+        }
         _grip.localPosition = Vector3.zero;
         float radius = Mathf.Clamp(Mathf.Min(part.Size.x, part.Size.y) * 0.5f, gripRadius.x, gripRadius.y);
         var grab = right.Grab(_grip, radius, new Pose(wristPosition, Quaternion.identity), straight: true);   // 부르는 순간 쥐는 각도(InHand)가 정해져 아래 Natural이 씀
@@ -154,6 +169,11 @@ public class PartCarry : MonoBehaviour
     IEnumerator Stack(LoosePart part, int i)
     {
         float turn = i % 2 == 0 ? stackTurn : -stackTurn;
+        if (_pinching)   // 손끝으로 든 보석은 돌리지 않고 그대로 얹음(손목이 꺾이지 않게)
+        {
+            part.Yaw = Mathf.DeltaAngle(left.PalmTop.rotation.eulerAngles.y, part.Body.eulerAngles.y);
+            return Move(part, () => Slot(i, part));
+        }
         part.Yaw = 90f + turn;
         float angle = Quaternion.Angle(part.Body.rotation, Slot(i, part).rotation);
         part.Yaw = turn - 90f;
@@ -170,8 +190,8 @@ public class PartCarry : MonoBehaviour
         return new Pose(palm.position + Vector3.up * (height + part.Size.y * 0.5f), palm.rotation * Quaternion.Euler(0f, part.Yaw, 0f));
     }
 
-    /// <summary>손이 광석을 든 각도 그대로일 때 쥐는 점의 회전(월드).</summary>
-    Quaternion Natural => right.OreRotation * Quaternion.Inverse(right.InHand);
+    /// <summary>들고 다닐 때 쥐는 점의 회전(월드): 손이 광석을 든 각도 그대로, 보석은 손끝이 앞을 향하게.</summary>
+    Quaternion Natural => _pinching ? viewer.rotation * Quaternion.Euler(pinchPitch.y, -pinchInward, 0f) : right.OreRotation * Quaternion.Inverse(right.InHand);
 
     void LateUpdate()
     {
@@ -186,7 +206,7 @@ public class PartCarry : MonoBehaviour
         }
         if (!_lifted) return;
         var rotation = Natural * Quaternion.Inverse(_grip.localRotation);
-        var point = viewer.TransformPoint(wristPosition) + right.WristToGrip(right.OreRotation);
+        var point = _pinching ? viewer.TransformPoint(pinchPosition) : viewer.TransformPoint(wristPosition) + right.WristToGrip(right.OreRotation);
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>조수가 든 파츠를 조수 판 앞에 별도 그림판으로 겹쳐 보인다(실제 파츠는 드는 동안 숨김). 그림 1픽셀의 크기가 조수 그림과 같아 파츠가 실제 크기로 보인다.
+/// <summary>조수가 든 파츠(또는 장작 하나)를 조수 판 앞에 별도 그림판으로 겹쳐 보인다(실제 파츠는 드는 동안 숨김). 그림 1픽셀의 크기가 조수 그림과 같아 파츠가 실제 크기로 보인다.
 /// 큰 것을 뒤·아래에 두고 조금씩 올려 포갠다. 판 앞면에만 있으므로 뒤에서 보면 보이지 않는다.</summary>
 public class AssistantParts : MonoBehaviour
 {
@@ -32,6 +32,8 @@ public class AssistantParts : MonoBehaviour
     Vector2 _hand;
 
     public int Count { get; private set; }
+    /// <summary>든 물건 그림의 가운데(월드).</summary>
+    public Vector3 HeldPoint => _plates[0].transform.position;
 
     void Awake()
     {
@@ -62,6 +64,20 @@ public class AssistantParts : MonoBehaviour
             while (at < _pictures.Count && Area(_pictures[at]) >= Area(picture)) at++;
             _pictures.Insert(at, picture);
         }
+        Display();
+    }
+
+    /// <summary>그림 하나를 든다(null = 빈손).</summary>
+    public void Show(Texture2D picture)
+    {
+        _pictures.Clear();
+        if (picture) _pictures.Add(picture);
+        Count = _pictures.Count;
+        Display();
+    }
+
+    void Display()
+    {
         for (int i = 0; i < _plates.Length; i++)
         {
             _plates[i].enabled = i < _pictures.Count;

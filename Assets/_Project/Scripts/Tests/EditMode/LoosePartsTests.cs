@@ -19,8 +19,7 @@ public class LoosePartsTests
             var shelf = new PartShelf(table);
             loose = LoosePart.Copy(part, model.transform);
             Assert.IsTrue(shelf.Borrow(part));
-            Assert.IsTrue(shelf.CanRefill(10));
-            Assert.IsFalse(shelf.CanRefill(10, skipOut: true), "들고 나간 파츠는 저절로 다시 사지 않음");
+            Assert.IsFalse(shelf.CanRefill(10), "들고 나간 파츠는 저절로 다시 사지 않음");
             Assert.AreEqual(1, shelf.Room(part));
             Assert.AreEqual(0.4f, loose.Size.z, 1e-3f, "긴 쪽 = z");
             Assert.AreEqual(0.05f, loose.Size.y, 1e-3f, "누운 두께 = y");
@@ -38,7 +37,7 @@ public class LoosePartsTests
             Assert.IsTrue(shelf.Return(part));
             Assert.IsFalse(shelf.Return(part), "자리 없음");
             Assert.IsTrue(shelf.Take(part));
-            Assert.IsTrue(shelf.CanRefill(10, skipOut: true), "써서 빈 것은 보충 대상");
+            Assert.IsTrue(shelf.CanRefill(10), "써서 빈 것은 보충 대상");
             Assert.IsTrue(shelf.Add(part));
             Assert.AreEqual(0, shelf.Room(part));
         }

@@ -41,8 +41,11 @@ public class WanderSchedule
         if ((_left -= dt) <= 0f) Begin(!Walking);
     }
 
-    /// <summary>갈 곳이 없을 때 대기로 넘김.</summary>
+    /// <summary>갈 곳이 없거나 도착했을 때 대기로 넘김.</summary>
     public void Rest() => Begin(false);
+
+    /// <summary>쉬는 시간을 기다리지 않고 걷기 시작.</summary>
+    public void Walk() => Begin(true);
 
     void Begin(bool walk)
     {

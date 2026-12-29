@@ -173,7 +173,7 @@ public class WorkMode : MonoBehaviour
             return motions.Barrel.Oil.Used && Reaches(AimAction.ChangeOil, station) ? AimAction.ChangeOil : AimAction.None;
         var action = AimRules.Decide(aimed, Hands, target == ore ? OreHot : forging.IsHotOre(target), aimed == AimKind.Material && target.HandOnly);
         if (aimed == AimKind.Part && (action == AimAction.None || parts.Full)) return parts.Count > 0 && !OnFloorPart(part) ? StoreOrNone : AimAction.None;   // 더 못 집으면 트레이에는 되돌려 놓기만
-        if (action == AimAction.AddFuel && !fuel.State.CanAdd) return AimAction.None;   // 가득
+        if (action == AimAction.AddFuel && !fuel.CanAdd) return AimAction.None;   // 가득
         if (action == AimAction.PickLog && !log && !logs.Stocked) return AimAction.None;   // 빈 더미
         if (action == AimAction.Use && !Usable(station)) return AimAction.None;   // 도구·칼날이 갖춰지지 않으면 안내도 없음
         return Reaches(action, station, target, log, part) ? action : AimAction.None;
@@ -324,7 +324,12 @@ public class WorkMode : MonoBehaviour
         if (action == AimAction.PickPart) { StartCoroutine(Run(parts.Take(part))); return true; }
         if (action == AimAction.StorePart) { StartCoroutine(Run(parts.Store())); return true; }
         if (action == AimAction.ReturnLog) { StartCoroutine(Run(logs.Return())); return true; }
-        if (action == AimAction.AddFuel) { StartCoroutine(Run(logs.Feed(() => fuel.State.Add()))); return true; }
+        if (action == AimAction.AddFuel)
+        {
+            if (!fuel.Reserve()) return false;
+            StartCoroutine(Run(logs.Feed(fuel.Land)));
+            return true;
+        }
         if (action == AimAction.PutDown && HeldItem && PutPose(station, out var rest, out _))   // 놓을 자리에 던져 둔 물건부터 치움
         {
             if (!clearing.Plan(station, null, null, Footprint.At(SetDownSpot.SizeOf(HeldItem), motions.Rested(rest)))) { ClearFailed = true; return false; }

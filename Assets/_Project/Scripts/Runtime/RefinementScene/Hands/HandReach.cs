@@ -52,7 +52,7 @@ public class HandReach : MonoBehaviour
 
     [Header("손바닥 받침(파츠를 쌓아 듦)")]
     [Tooltip("손바닥을 위로 폈을 때 손목의 카메라 기준 위치(m)")]
-    [SerializeField] Vector3 palmPosition = new Vector3(-0.24f, -0.36f, 0.4f);
+    [SerializeField] Vector3 palmPosition = new Vector3(-0.24f, -0.36f, 0.58f);
 
     [Header("빈손 대기(정지해 있을 때만, 이 손만)")]
     [Tooltip("손목이 오르내리는 폭(m, 가운데에서 한쪽)")]
@@ -90,24 +90,26 @@ public class HandReach : MonoBehaviour
 
     /// <summary>쥔 채 손등을 하늘 쪽으로 유지: 손잡이 축을 중심으로만 돌려 맞춰, 도구가 굴러도 손은 구르지 않는다(연마 중 집게·크랭크).</summary>
     public bool KeepBackUp { get; set; }
-    Transform _pinch;   // 엄지·검지로 집은 점(조수 볼). 있으면 손이 이 점을 따라간다
-    Quaternion _pinchRotation;
+    Transform _pinch;   // 엄지·검지로 집은 점(조수 볼·보석). 있으면 손이 이 점을 따라간다
+    Quaternion _pinchRotation;   // 집은 점 기준 손 회전
     /// <summary>엄지·검지 사이 점(월드).</summary>
     public Vector3 PinchPoint => transform.TransformPoint(fingers.PinchLocal);
 
-    /// <summary>빈손으로 point까지 뻗어 엄지·검지로 집는다. 손가락은 fingerDir, 손등은 backDir 쪽. 이후 point를 따라가고 Release로 놓는다.</summary>
-    public IEnumerator Pinch(Transform point, Vector3 fingerDir, Vector3 backDir, float radius = 0.006f)
+    /// <summary>빈손으로 point까지 뻗어 엄지·검지로 집는다. 손가락은 fingerDir, 손등은 backDir 쪽. 이후 point의 위치와 회전을 따라가고 Release로 놓는다. pick = 들고 다닐 물건을 집음(집기 배율 적용).</summary>
+    public IEnumerator Pinch(Transform point, Vector3 fingerDir, Vector3 backDir, float radius = 0.006f, bool pick = false)
     {
-        Pace(1f);
+        Pace(pick ? pickPace : 1f);
         _pinch = point;
         _anchor = null; _jaw = null; _hammer = null;
         _holdingOre = _approach = _straight = false;
-        _pinchRotation = Quaternion.LookRotation(fingerDir, backDir) * Quaternion.Inverse(Quaternion.LookRotation(fingers.FingerLocal, fingers.BackLocal));
+        _pinchRotation = Quaternion.Inverse(point.rotation) * Quaternion.LookRotation(fingerDir, backDir) * Quaternion.Inverse(Quaternion.LookRotation(fingers.FingerLocal, fingers.BackLocal));
         fingers.Ready();
         yield return Blend(Mode.Held);
-        fingers.Pinch(point.position, _pinchRotation * fingers.ThumbLocal, radius);
+        fingers.Pinch(point.position, PinchTurn * fingers.ThumbLocal, radius);
         while (fingers.Moving) yield return null;
     }
+
+    Quaternion PinchTurn => _pinch.rotation * _pinchRotation;
 
     bool _offer;   // 손바닥을 위로 편 중
     /// <summary>빈손을 앞으로 내밀어 손바닥을 위로 편다. 고개를 숙이거나 들어도 손바닥은 수평이고, Release로 돌아온다.</summary>
@@ -354,7 +356,7 @@ public class HandReach : MonoBehaviour
     Pose GripPose()
     {
         if (_offer) return OfferPose;
-        if (_pinch) return new Pose(_pinch.position - _pinchRotation * Vector3.Scale(fingers.PinchLocal, transform.lossyScale), _pinchRotation);
+        if (_pinch) return new Pose(_pinch.position - PinchTurn * Vector3.Scale(fingers.PinchLocal, transform.lossyScale), PinchTurn);
         var axis = (_anchor.rotation * _axis).normalized;
         var rot = _approach ? OreRotation : _anchor.rotation * _toolGrip;
         if (_hammer && _hammer.Lift < 1f) rot = Quaternion.Slerp(GripRotation(axis, Vector3.ProjectOnPlane(Elbow - _anchor.position, axis)), rot, _hammer.Lift);

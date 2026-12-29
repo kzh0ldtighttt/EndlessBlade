@@ -27,6 +27,28 @@ public class ShopTests
     }
 
     [Test]
+    public void Shelf_OrderedStock_FillsToTheMiddle_LowestFirst()
+    {
+        var a = ScriptableObject.CreateInstance<PartDefinition>();
+        var b = ScriptableObject.CreateInstance<PartDefinition>();
+        var table = ScriptableObject.CreateInstance<SupplyTable>();
+        table.items = new[] { new SupplyTable.Item { part = a, price = 10, start = 2, max = 5 }, new SupplyTable.Item { part = b, price = 10, start = 0, max = 5 } };
+        var shelf = new PartShelf(table);
+        var purse = new Purse();
+        purse.Earn(25, 0);
+        Assert.AreEqual(2, shelf.Stock(purse));
+        Assert.AreEqual((2, 2, 5), (shelf.Count(a), shelf.Count(b), purse.Money), "적은 품목부터");
+        purse.Earn(100, 0);
+        Assert.AreEqual(2, shelf.Stock(purse));
+        Assert.AreEqual((3, 3, 85), (shelf.Count(a), shelf.Count(b), purse.Money), "5개의 가운데 = 3개");
+        Assert.IsFalse(shelf.CanStock(1000));
+        for (int i = 0; i < 3; i++) Assert.IsTrue(shelf.Borrow(a));
+        for (int i = 0; i < 2; i++) Assert.IsTrue(shelf.Deliver(a));
+        Assert.IsFalse(shelf.CanStock(1000), "밖에 나온 것까지 합쳐 최대치를 넘지 않음");
+        foreach (var o in new Object[] { a, b, table }) Object.DestroyImmediate(o);
+    }
+
+    [Test]
     public void Shelf_ShopFillsToMax_AssistantOnlyEmpty()
     {
         var guard = ScriptableObject.CreateInstance<PartDefinition>();

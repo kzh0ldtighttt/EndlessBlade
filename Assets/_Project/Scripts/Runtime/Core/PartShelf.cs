@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-/// <summary>조립대 파츠 재고(순수 로직). 붙인 순간 Take로 하나 줄고, 조수가 도착한 순간 Refill로 값을 치르고 빈 품목이 하나씩 찬다. 상점에서 산 것은 Deliver로 트레이 밖에 나온다. 목록에 없는 파츠는 줄지 않는다.</summary>
+/// <summary>조립대 파츠 재고(순수 로직). 붙인 순간 Take로 하나 줄고, 조수가 도착한 순간 값을 치르고 찬다(스스로 = Refill, 시켜서 = Stock). 상점에서 산 것은 Deliver로 트레이 밖에 나온다. 목록에 없는 파츠는 줄지 않는다.</summary>
 public sealed class PartShelf
 {
     readonly SupplyTable.Item[] _items;
@@ -94,23 +94,50 @@ public sealed class PartShelf
         return true;
     }
 
-    /// <summary>money로 채울 수 있는 빈 품목이 있음. skipOut = 들고 나간 것이 남은 품목은 비지 않은 것으로 봄(저절로 보충할 때).</summary>
-    public bool CanRefill(int money, bool skipOut = false)
+    bool Gone(int i) => _count[i] + _out[i] == 0;
+    /// <summary>트레이에 최대치의 가운데(5개면 3개)까지 차지 않았고, 들고 나간 것까지 합쳐 더 가질 수 있음.</summary>
+    bool Low(int i) => _count[i] < (_items[i].max + 1) / 2 && _count[i] + _out[i] < _items[i].max;
+
+    /// <summary>money로 살 수 있는, 하나도 없는 품목이 있음(트레이가 비어도 손·바닥·창구에 있으면 없는 것이 아님).</summary>
+    public bool CanRefill(int money)
     {
-        for (int i = 0; i < _items.Length; i++) if (_count[i] == 0 && !(skipOut && _out[i] > 0) && _items[i].price <= money) return true;
+        for (int i = 0; i < _items.Length; i++) if (Gone(i) && _items[i].price <= money) return true;
         return false;
     }
 
     /// <summary>하나도 없는 품목마다 값을 치르고 하나씩 채운다. 돈이 모자란 품목은 빈 채로 둔다. 채운 개수.</summary>
-    public int Refill(Purse purse, bool skipOut = false)
+    public int Refill(Purse purse)
     {
         int filled = 0;
         for (int i = 0; i < _items.Length; i++)
         {
-            if (_count[i] > 0 || (skipOut && _out[i] > 0) || !purse.Spend(_items[i].price)) continue;
+            if (!Gone(i) || !purse.Spend(_items[i].price)) continue;
             _count[i]++;
             filled++;
         }
+        if (filled > 0) Changed?.Invoke();
+        return filled;
+    }
+
+    /// <summary>money로 최대치의 가운데까지 채울 품목이 있음.</summary>
+    public bool CanStock(int money)
+    {
+        for (int i = 0; i < _items.Length; i++) if (Low(i) && _items[i].price <= money) return true;
+        return false;
+    }
+
+    /// <summary>품목마다 최대치의 가운데까지 값을 치르고 채운다. 돈이 모자라도 고르게 차도록 적은 품목부터 하나씩. 채운 개수.</summary>
+    public int Stock(Purse purse)
+    {
+        int filled = 0, most = 0;
+        foreach (var item in _items) most = Math.Max(most, item.max);
+        for (int level = 0; level < most; level++)
+            for (int i = 0; i < _items.Length; i++)
+            {
+                if (_count[i] != level || !Low(i) || !purse.Spend(_items[i].price)) continue;
+                _count[i]++;
+                filled++;
+            }
         if (filled > 0) Changed?.Invoke();
         return filled;
     }

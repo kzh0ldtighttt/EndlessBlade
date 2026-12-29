@@ -26,7 +26,6 @@ public class ForgeLogs : MonoBehaviour
     readonly System.Random _rng = new System.Random();
     BurningLogs _burning;
     LogHeap _heap;   // _burning과 같은 순서
-    LogHeap.Lying _aimed;
     Renderer[] _renderers;
     MaterialPropertyBlock _look;
     Transform Hearth => logs[0].parent;
@@ -50,18 +49,18 @@ public class ForgeLogs : MonoBehaviour
     }
 
     /// <summary>지금 던지는 장작이 멎을 자리(월드, 길이 = z). 부를 때마다 달라진다.</summary>
-    public Pose Aim()
+    public Pose Aim(out LogHeap.Lying spot)
     {
-        _aimed = _heap.Throw(_rng, tries);
-        return new Pose(Hearth.TransformPoint(_aimed.at), Hearth.rotation * Quaternion.LookRotation(_aimed.Axis));
+        spot = _heap.Throw(_rng, tries);
+        return new Pose(Hearth.TransformPoint(spot.at), Hearth.rotation * Quaternion.LookRotation(spot.Axis));
     }
 
-    /// <summary>방금 연료로 더한 장작이 Aim 자리에 at 자세로 떨어져 있음: 그 자세 그대로 타기 시작한다.</summary>
-    public void Receive(Pose at)
+    /// <summary>방금 연료로 더한 장작이 Aim이 준 spot에 at 자세로 떨어져 있음: 그 자세 그대로 타기 시작한다.</summary>
+    public void Receive(LogHeap.Lying spot, Pose at)
     {
         _burning.Set(fuel.State.Logs);
         while (_heap.Count >= _burning.Count) _heap.RemoveOldest();
-        _heap.Add(_aimed);
+        _heap.Add(spot);
         Show(_burning.Id(_burning.Count - 1), Hearth.InverseTransformPoint(at.position), Quaternion.Inverse(Hearth.rotation) * at.rotation);
     }
 

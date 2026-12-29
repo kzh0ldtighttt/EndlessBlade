@@ -1,12 +1,13 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-/// <summary>대장간 구석의 2D 조수(이 오브젝트 = 이동 구역 가운데, +z = 방 안쪽). 두께 1cm 흰 판(등신대) 앞면에 그림, 뒷면에 뒷모습을 붙여
-/// 구역 안에서 걷기·대기를 무작위 시간으로 되풀이한다(8방향, 길 전체가 내비메시 위인 곳만). 플레이어가 가까우면 멈춰 대기한다(WanderSchedule).
+/// <summary>대장간의 2D 조수(이 오브젝트 = 처음 서 있는 자리). 두께 1cm 흰 판(등신대) 앞면에 그림, 뒷면에 뒷모습을 붙여
+/// 작업실 곳곳의 갈 수 있는 곳을 무작위로 골라 NavMesh 경로로 다녀오고, 도착하면 잠시 쉰다. 플레이어가 가까우면 멈춰 대기한다(WanderSchedule).
+/// 작업대 앞(keepClear 둘레)은 목적지로 고르지 않고, 거기 서게 되면 쉬지 않고 비켜난다(플레이어의 작업을 막지 않게).
 /// 판은 걷는 방향에 맞춰 짧게 돌고 멈춘 동안은 그대로다. 걷는 동안엔 실제 이동 방향(몸 충돌로 비켜 가는 방향 포함)과 플레이어 쪽을 매 프레임 다시 보고,
 /// 앞뒤 ↔ 옆 그림이 경계를 sideKeep 넘게 바뀔 때만 판을 돌린다(구간 도중 상대 각도가 바뀌어도 판 모서리만 보이며 걷지 않음).
 /// 줍기·들기·놓기 그림(AssistantCarrySet)은 Work로 부르거나 파츠를 든 동안 쓴다.
-/// 다른 행동(구경·메롱·볼 꼬집기)은 TravelTo(구역 밖도 NavMesh 경로로, 속도 배율)·Hold(그 자리에 서서 한 점을 봄)·Resume(배회로, 구역 밖이면 먼저 돌아옴)으로 부린다.</summary>
+/// 다른 행동(구경·메롱·볼 꼬집기)은 TravelTo(NavMesh 경로로, 속도 배율)·Hold(그 자리에 서서 한 점을 봄)·Resume(그 자리에서 배회로)으로 부린다.</summary>
 public class AssistantWalker : MonoBehaviour
 {
     [Tooltip("움직이는 판(이 오브젝트 자식, 원점 = 발바닥, 앞면 = -z 쪽)")]
@@ -26,19 +27,22 @@ public class AssistantWalker : MonoBehaviour
     [SerializeField] Transform viewer;
 
     [Header("이동")]
-    [Tooltip("이동 구역의 절반 크기(m: 좌우, 앞뒤)")]
-    [SerializeField] Vector2 halfSize = new Vector2(0.7f, 0.7f);
-    [Tooltip("한 번에 걷는 거리(m, 최소·최대)")]
-    [SerializeField] Vector2 stepRange = new Vector2(0.4f, 1f);
-    [SerializeField, Min(0.05f)] float speed = 0.65f;
+    [Tooltip("기본 속도(m/s): 배회·스스로 하는 일·구경")]
+    [SerializeField, Min(0.05f)] float speed = 0.845f;
+    [Tooltip("플레이어가 시킨 일을 하러 다니는 속도(m/s)")]
+    [SerializeField, Min(0.05f)] float orderSpeed = 0.975f;
+    [Tooltip("배회할 때 한 번에 가는 가장 짧은 직선 거리(m)")]
+    [SerializeField, Min(0f)] float minTrip = 2f;
+    [Tooltip("배회 중 머물지 않을 곳(작업대·창구·화로·보관대의 판정 상자)")]
+    [SerializeField] Collider[] keepClear = new Collider[0];
+    [Tooltip("keepClear에서 떨어질 거리(m)")]
+    [SerializeField, Min(0f)] float clearMargin = 1f;
     [Tooltip("걸음을 시작할 때 판이 도는 속도(도/초)")]
     [SerializeField, Min(10f)] float turnSpeed = 540f;
     [Tooltip("걷는 도중 앞뒤 ↔ 옆 그림을 바꾸기 전에 경계(45°)를 더 넘어야 하는 각도(도). 클수록 덜 바뀌고 판이 더 비스듬히 보임")]
     [SerializeField, Range(0f, 30f)] float sideKeep = 10f;
 
     [Header("걷기·대기")]
-    [Tooltip("한 번 걷는 시간(초, 최소·최대)")]
-    [SerializeField] Vector2 walkSeconds = new Vector2(2f, 5f);
     [Tooltip("한 번 멈춰 있는 시간(초, 최소·최대)")]
     [SerializeField] Vector2 idleSeconds = new Vector2(2f, 6f);
     [Tooltip("플레이어가 이 거리(m, 수평) 안으로 오면 멈춰 대기")]
@@ -73,7 +77,8 @@ public class AssistantWalker : MonoBehaviour
     Mode _mode;
     int _cornerCount, _corner;
     float _speedScale = 1f;
-    bool _homing, _hasLook, _faceViewer, _watchArrive;   // _faceViewer: 서 있는 동안 계속 플레이어 쪽으로 몸만 돌림
+    Bounds _room;   // 걸을 수 있는 바닥 전체(배회 목적지를 고르는 범위)
+    bool _roaming, _hasLook, _faceViewer, _watchArrive;   // _faceViewer: 서 있는 동안 계속 플레이어 쪽으로 몸만 돌림
     Vector3 _look;
     AssistantSprites _sprites;
     System.Func<Vector2, bool> _clear;
@@ -91,12 +96,17 @@ public class AssistantWalker : MonoBehaviour
     public bool Walking => _schedule.Walking;
     public bool PlayerNear => _schedule.PlayerNear;
     /// <summary>배회 중 제자리에 서 있음(다른 행동을 시작해도 되는 때).</summary>
-    public bool Idle => _mode == Mode.Wander && !_schedule.Walking && _at == _to;
+    public bool Idle => Wandering && !_schedule.Walking && _at == _to;
+    /// <summary>배회 중(걷거나 쉬거나).</summary>
+    public bool Wandering => _mode == Mode.Wander;
     public bool Traveling => _mode == Mode.Travel;
     public bool Holding => _mode == Mode.Hold;
     /// <summary>지금 이동 속도(m/s, 검증용).</summary>
     public float CurrentSpeed => speed * (_mode == Mode.Travel ? _speedScale : 1f);
-    public float BaseSpeed => speed;
+    /// <summary>시킨 일을 하러 다닐 때 TravelTo에 줄 속도 배율.</summary>
+    public float OrderPace => orderSpeed / speed;
+    /// <summary>가던 길의 속도 배율만 바꾼다.</summary>
+    public void SetPace(float speedScale) => _speedScale = speedScale;
     public Vector3 Feet => World(_at);
     public Transform Card => card;
     /// <summary>1인칭 카메라(플레이어 위치).</summary>
@@ -119,6 +129,7 @@ public class AssistantWalker : MonoBehaviour
     {
         Trip++;
         _work = null;
+        _roaming = false;
     }
 
     /// <summary>NavMesh 경로로 world까지 speedScale배 속도로 걸어가 멈춘다(도착하면 Hold, lookAt이 있으면 앞면이 그 점을 봄). 끝까지 가는 경로가 없으면 false(지금 행동 그대로).</summary>
@@ -127,20 +138,26 @@ public class AssistantWalker : MonoBehaviour
     /// <summary>faceViewer = 도착한 뒤 발은 그대로 두고 몸만 돌려 계속 플레이어에게 앞면을 보임(구경).</summary>
     public bool TravelTo(Vector3 world, float speedScale, Vector3? lookAt, bool faceViewer)
     {
-        if (!NavMesh.SamplePosition(world, out var hit, 0.3f, NavMesh.AllAreas)) return false;
-        if (!NavMesh.CalculatePath(Feet, hit.position, NavMesh.AllAreas, _path) || _path.status != NavMeshPathStatus.PathComplete) return false;
-        _cornerCount = _path.GetCornersNonAlloc(_corners);
-        if (_cornerCount < 1) return false;
-        _corner = 0;
+        if (!NavMesh.SamplePosition(world, out var hit, 0.3f, NavMesh.AllAreas) || !Plan(hit.position)) return false;
         NewTrip();
         _speedScale = speedScale;
         _hasLook = lookAt.HasValue;
         if (_hasLook) _look = lookAt.Value;
-        _homing = false;
         _faceViewer = false;
         _watchArrive = faceViewer;
         _mode = Mode.Travel;
         BeginSegment();
+        return true;
+    }
+
+    /// <summary>바닥 위의 점 to까지 끝까지 가는 경로를 _corners에 담는다. 없으면 false.</summary>
+    bool Plan(Vector3 to)
+    {
+        if (!NavMesh.CalculatePath(Feet, to, NavMesh.AllAreas, _path) || _path.status != NavMeshPathStatus.PathComplete) return false;
+        int count = _path.GetCornersNonAlloc(_corners);
+        if (count < 1) return false;
+        _cornerCount = count;
+        _corner = 0;
         return true;
     }
 
@@ -154,14 +171,15 @@ public class AssistantWalker : MonoBehaviour
         if (faceTo.HasValue) FaceToward(faceTo.Value);
     }
 
-    /// <summary>배회로 돌아간다. 구역 밖이면 구역 가운데까지 먼저 걸어온다.</summary>
+    /// <summary>선 자리에서 배회로 돌아간다.</summary>
     public void Resume()
     {
         NewTrip();
         _speedScale = 1f;
         _faceViewer = false;
-        if (Inside(_at) || !TravelTo(transform.position, 1f, null)) { _mode = Mode.Wander; _to = _at; _schedule.Rest(); return; }
-        _homing = true;
+        _mode = Mode.Wander;
+        _to = _at;
+        _schedule.Rest();
     }
 
     void Awake()
@@ -169,7 +187,7 @@ public class AssistantWalker : MonoBehaviour
         _sprites = new AssistantSprites(picture, backPicture, edges);
         _path = new NavMeshPath();
         _clear = to => !NavMesh.Raycast(World(_at), World(to), out _, NavMesh.AllAreas);
-        _schedule = new WanderSchedule(walkSeconds, idleSeconds, nearDistance, farDistance, _rng);
+        _schedule = new WanderSchedule(Vector2.one, idleSeconds, nearDistance, farDistance, _rng);
         _frames = front;
         _masks = frontMask;
         _facing = card.rotation;
@@ -259,9 +277,46 @@ public class AssistantWalker : MonoBehaviour
     {
         var toViewer = viewer.position - World(_at);
         toViewer.y = 0f;
-        _schedule.Tick(dt, toViewer.magnitude);
-        if (!_schedule.Walking) _to = _at;   // 가까이 오면 걷던 중에도 그 자리에서 멈춤
-        else if (_at == _to && !NextStep()) _schedule.Rest();
+        bool inTheWay = Crowds(World(_at));   // 작업대 앞: 쉬지 않고 비켜남
+        if (inTheWay && !_schedule.Walking) _schedule.Walk();
+        _schedule.Tick(_roaming ? 0f : dt, inTheWay ? float.MaxValue : toViewer.magnitude);   // 걷기는 시간이 아니라 도착으로 끝남
+        if (!_schedule.Walking) { _roaming = false; _to = _at; return; }   // 가까이 오면 걷던 중에도 그 자리에서 멈춤
+        if (!_roaming) { if (!Roam()) _schedule.Rest(); }
+        else if (_at == _to)
+        {
+            if (++_corner < _cornerCount) BeginSegment();
+            else { _roaming = false; _schedule.Rest(); }
+        }
+    }
+
+    /// <summary>작업실 아무 곳이나 골라 걷기 시작한다. 마땅한 곳을 못 찾으면 false.</summary>
+    bool Roam()
+    {
+        if (_room.size == Vector3.zero)
+        {
+            foreach (var v in NavMesh.CalculateTriangulation().vertices)
+                if (_room.size == Vector3.zero && _room.center == Vector3.zero) _room = new Bounds(v, Vector3.one * 0.01f); else _room.Encapsulate(v);
+        }
+        for (int i = 0; i < 12; i++)
+        {
+            var p = new Vector3(Mathf.Lerp(_room.min.x, _room.max.x, (float)_rng.NextDouble()), Feet.y, Mathf.Lerp(_room.min.z, _room.max.z, (float)_rng.NextDouble()));
+            if ((p - Feet).sqrMagnitude < minTrip * minTrip || Crowds(p) || !NavMesh.SamplePosition(p, out var hit, 0.2f, NavMesh.AllAreas) || !Plan(hit.position)) continue;
+            _roaming = true;
+            BeginSegment();
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>작업대·창구 앞이라 서 있으면 방해가 되는 자리.</summary>
+    bool Crowds(Vector3 p)
+    {
+        foreach (var c in keepClear)
+        {
+            var b = c.bounds;
+            if (b.SqrDistance(new Vector3(p.x, b.center.y, p.z)) < clearMargin * clearMargin) return true;
+        }
+        return false;
     }
 
     void BeginSegment()
@@ -272,7 +327,6 @@ public class AssistantWalker : MonoBehaviour
 
     void Arrive()
     {
-        if (_homing) { _homing = false; _mode = Mode.Wander; _schedule.Rest(); return; }
         _mode = Mode.Hold;
         _faceViewer = _watchArrive;
         if (_faceViewer) FaceToward(viewer.position);
@@ -300,19 +354,10 @@ public class AssistantWalker : MonoBehaviour
         _side = WalkSide.Front;
     }
 
-    bool Inside(Vector2 local) => Mathf.Abs(local.x) <= halfSize.x && Mathf.Abs(local.y) <= halfSize.y;
-
     Vector2 Local(Vector3 world)
     {
         var p = transform.InverseTransformPoint(world);
         return new Vector2(p.x, p.z);
-    }
-
-    bool NextStep()
-    {
-        if (!WalkPlan.TryNext(_at, halfSize, Mathf.Lerp(stepRange.x, stepRange.y, (float)_rng.NextDouble()), _rng, _clear, out _to)) return false;
-        Face(World(_to) - World(_at));
-        return true;
     }
 
     /// <summary>step 방향으로 걷는 그림(앞·좌·우)과 판 방향을 정한다.</summary>
@@ -341,10 +386,4 @@ public class AssistantWalker : MonoBehaviour
     static Texture2D At(Texture2D[] list, int i) => list != null && i < list.Length ? list[i] : null;
 
     Vector3 World(Vector2 local) => transform.TransformPoint(new Vector3(local.x, 0f, local.y));
-
-    void OnDrawGizmosSelected()
-    {
-        Gizmos.matrix = transform.localToWorldMatrix;
-        Gizmos.DrawWireCube(Vector3.zero, new Vector3(halfSize.x * 2f, 0.02f, halfSize.y * 2f));
-    }
 }

@@ -59,6 +59,8 @@ corner.dye	[{0}] 확정 / [{1}] 취소	[{0}] 決定 / [{1}] キャンセル	[{0}
 corner.confirm	[{0}] 확인	[{0}] OK	[{0}] 确认	[{0}] OK
 assistant.restock	파츠 보충	パーツを補充	补充部件	Restock Parts
 assistant.tidy	조립대 정리	組立台を整理	整理组装台	Tidy Assembly Table
+assistant.fuel	장작 보충하기	薪を補充	补充木柴	Add Firewood
+assistant.free	자유롭게	自由に	自由行动	Act Freely
 station.shop	상점	商店	商店	Shop
 shop.firewood	장작	薪	木柴	Firewood
 shop.ore	광석	鉱石	矿石	Ore

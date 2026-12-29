@@ -37,7 +37,9 @@ public class FireFuel
     public float Logs => Left / perLog;
     public bool Burning => Left > 0f;
     /// <summary>장작 1개가 버려지는 양 없이 다 들어갈 자리가 있음.</summary>
-    public bool CanAdd => Left + perLog <= Capacity + 0.001f;
+    public bool CanAdd => Fits(1);
+    /// <summary>장작 logs개가 버려지는 양 없이 다 들어갈 자리가 있음.</summary>
+    public bool Fits(int logs) => Left + perLog * logs <= Capacity + 0.001f;
     /// <summary>가득에 견준 남은 연료(0~1). 불 색을 정한다.</summary>
     public float Fill01 => Left / Capacity;
     public float Flame => Burning ? Mathf.Clamp01(flame.Evaluate(Left / Capacity)) : 0f;

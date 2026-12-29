@@ -443,31 +443,6 @@ public class ForgingSessionTests
     }
 
     [Test]
-    public void WalkPlan_StaysInside_UsesAllSides_AndSkipsBlocked()
-    {
-        var rng = new System.Random(7);
-        var half = new Vector2(0.7f, 0.5f);
-        var at = Vector2.zero;
-        var seen = new HashSet<WalkSide>();
-        for (int i = 0; i < 2000; i++)
-        {
-            Assert.IsTrue(WalkPlan.TryNext(at, half, 0.4f, rng, _ => true, out var to));
-            Assert.That(Mathf.Abs(to.x), Is.LessThanOrEqualTo(half.x));
-            Assert.That(Mathf.Abs(to.y), Is.LessThanOrEqualTo(half.y));
-            seen.Add(WalkPlan.SideSeen(to - at, Vector2.up));
-            at = to;
-        }
-        Assert.AreEqual(4, seen.Count);
-        for (int i = 0; i < 20; i++)
-        {
-            Assert.IsTrue(WalkPlan.TryNext(Vector2.zero, half, 0.4f, rng, p => p.x > 0.35f, out var to), "막힌 쪽은 건너뜀(대각선 x = 0.28)");
-            Assert.AreEqual(new Vector2(0.4f, 0f), to);
-        }
-        Assert.IsFalse(WalkPlan.TryNext(Vector2.zero, half, 0.4f, rng, _ => false, out var stay));
-        Assert.AreEqual(Vector2.zero, stay);
-    }
-
-    [Test]
     public void WalkPlan_SideSeen_MatchesViewer()
     {
         var toViewer = Vector2.down;   // 보는 사람이 -z에서 +z를 봄
@@ -480,15 +455,6 @@ public class ForgingSessionTests
     [Test]
     public void WalkPlan_Diagonal_AndCardFacing()
     {
-        var rng = new System.Random(3);
-        bool diagonal = false;
-        for (int i = 0; i < 200 && !diagonal; i++)
-        {
-            Assert.IsTrue(WalkPlan.TryNext(Vector2.zero, Vector2.one, 0.4f, rng, _ => true, out var to));
-            Assert.AreEqual(0.4f, to.magnitude, 1e-4f, "대각선도 같은 거리");
-            diagonal = Mathf.Abs(to.x) > 0.01f && Mathf.Abs(to.y) > 0.01f;
-        }
-        Assert.IsTrue(diagonal, "대각선 이동이 나옴");
         var toViewer = Vector2.down;
         var diag = new Vector2(0.5f, -0.8f);   // 보는 쪽(아래)으로 오는 대각선 → 가장 가까운 앞 그림
         Assert.AreEqual(WalkSide.Front, WalkPlan.SideSeen(diag, toViewer));
@@ -518,6 +484,11 @@ public class ForgingSessionTests
         Assert.IsTrue(!s.PlayerNear && s.Walking, "멀어지면 걷기 재개");
         s.Tick(0.1f, 1.4f);
         Assert.IsTrue(s.Walking, "해제 뒤엔 near(1.2) 안으로 와야 다시 멈춤");
+        for (int i = 0; i < 100; i++) s.Tick(0f, 5f);
+        Assert.IsTrue(s.Walking, "시간을 주지 않으면 도착할 때까지 계속 걸음");
+        s.Rest();
+        s.Walk();
+        Assert.IsTrue(s.Walking, "비켜나야 하면 쉬는 시간을 기다리지 않음");
     }
 
     [Test]

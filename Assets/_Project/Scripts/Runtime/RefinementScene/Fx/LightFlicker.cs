@@ -13,6 +13,8 @@ public class LightFlicker : MonoBehaviour
 
     /// <summary>불 세기에 따른 밝기 배율(1 = 그대로, 0 = 꺼짐).</summary>
     public float Scale { get; set; } = 1f;
+    /// <summary>불빛 색.</summary>
+    public Color Tint { set => _light.color = value; }
 
     Light _light;
     float _seed, _t;

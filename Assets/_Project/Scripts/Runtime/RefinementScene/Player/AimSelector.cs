@@ -31,6 +31,8 @@ public class AimSelector : MonoBehaviour
 
     /// <summary>마지막 Find에서 화면 중앙에 가장 먼저 닿은 콜라이더(손에 든 것 제외, 없으면 null).</summary>
     public Collider Nearest { get; private set; }
+    /// <summary>Nearest까지의 거리(없으면 조준 광선 길이).</summary>
+    public float NearestDistance { get; private set; }
 
     /// <summary>조준 대상 종류와 작업대, 재료를 조준했으면 그 광석.</summary>
     public AimKind Find(out WorkStation station, out OreView aimedOre)
@@ -86,6 +88,7 @@ public class AimSelector : MonoBehaviour
                         if (b.Touch == c) { Bell = b; bellDistance = d; break; }
             }
         }
+        NearestDistance = Mathf.Min(nearest, reach);
         float toolDistance = Mathf.Min(tongsDistance, hammerDistance);
         if (assistantDistance < Mathf.Min(Mathf.Min(oreDistance, toolDistance), Mathf.Min(stationDistance, partDistance))) return AimKind.Assistant;
         bool ore = oreDistance <= toolDistance;

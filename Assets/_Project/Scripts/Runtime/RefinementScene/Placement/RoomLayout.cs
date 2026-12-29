@@ -37,33 +37,47 @@ public class RoomLayout : MonoBehaviour
         for (int i = 0; i < obstacles.Length; i++) _grid.BlockFixed(_walls[i] = Outline(obstacles[i]), walkRadius);
     }
 
-    // shortcut: 저장값은 확정할 때 검사한 것이라 다시 검사하지 않음. 씬 기본 배치나 벽을 바꾸는 업데이트를 내면 여기서 CanPlace로 거를 것
+    // shortcut: 저장한 뒤 업데이트로 설비 크기나 자리가 바뀌었을 수 있어 겹침만 다시 봄. 통로까지 막는 변경을 내면 CanPlace로 거를 것
     void Start()
     {
-        bool moved = false;
-        foreach (var p in props)
+        var at = new Pose[props.Length];
+        var saved = new bool[props.Length];
+        for (int i = 0; i < props.Length; i++)
         {
-            if (!PropLayoutStore.TryLoad(p.Id, out var at, out float yaw)) continue;
-            var pose = new Pose(new Vector3(at.x, p.Pose.position.y, at.y), Quaternion.Euler(0f, yaw, 0f));
-            if (OnUnmoved(p, pose)) continue;   // 저장한 뒤 업데이트로 새 설비가 생긴 자리: 이 설비는 기본 자리에 둠
-            Move(p, pose);
+            at[i] = props[i].Pose;
+            saved[i] = PropLayoutStore.TryLoad(props[i].Id, out var p, out float yaw);
+            if (saved[i]) at[i] = new Pose(new Vector3(p.x, at[i].position.y, p.y), Quaternion.Euler(0f, yaw, 0f));
+        }
+        for (int i = 0; i < props.Length; i++)
+        {
+            if (!saved[i] || !Collides(i, at)) continue;
+            saved[i] = false;   // 이 설비는 기본 자리에 두고, 그 자리를 저장값으로 쓰던 설비가 있을 수 있어 처음부터 다시 봄
+            at[i] = props[i].Pose;
+            i = -1;
+        }
+        bool moved = false;
+        for (int i = 0; i < props.Length; i++)
+        {
+            if (!saved[i]) continue;
+            Move(props[i], at[i]);
             moved = true;
         }
         if (moved) surface.BuildNavMesh();
     }
 
-    /// <summary>prop을 pose에 두면 옮긴 적 없는(기본 자리) 다른 설비와 겹침.</summary>
-    bool OnUnmoved(PlaceableProp prop, Pose pose)
+    /// <summary>모든 설비가 at 자리일 때 i번이 벽이나 다른 설비와 겹침.</summary>
+    bool Collides(int i, Pose[] at)
     {
-        var body = prop.FootprintAt(pose);
-        foreach (var p in props) if (p != prop && !PropLayoutStore.TryLoad(p.Id, out _, out _) && body.Overlaps(p.FootprintAt(p.Pose))) return true;
+        var body = props[i].FootprintAt(at[i]);
+        foreach (var w in _walls) if (body.Overlaps(w)) return true;
+        for (int j = 0; j < props.Length; j++) if (j != i && body.Overlaps(props[j].FootprintAt(at[j]))) return true;
         return false;
     }
 
-    /// <summary>판정 콜라이더의 설비(없으면 null).</summary>
-    public PlaceableProp Find(Collider touch)
+    /// <summary>조준 광선이 가리키는 설비(없으면 null). nearest·distance = 광선에 가장 먼저 닿은 콜라이더와 그 거리.</summary>
+    public PlaceableProp Find(Collider nearest, Ray ray, float distance)
     {
-        if (touch) foreach (var p in props) if (p.Touch == touch) return p;
+        foreach (var p in props) if (p.Aimed(nearest, ray, distance)) return p;
         return null;
     }
 

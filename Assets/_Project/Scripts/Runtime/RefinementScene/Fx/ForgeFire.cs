@@ -1,128 +1,130 @@
+using System;
 using UnityEngine;
 
-/// <summary>남은 연료(ForgeFuel)를 화로 안 모습으로 보인다: 불꽃 입자의 양·크기, 불빛, 불 소리, 화구 안 장작마다 탄 정도(BurningLogs → 재질의 _Burn). 연료가 바닥나면 작은 불똥까지 모두 꺼지고 다시 넣으면 살아난다.</summary>
+/// <summary>남은 연료(ForgeFuel)를 불로 보인다: 불꽃 입자의 양·크기·색, 불빛의 밝기·색, 불 소리. 연료가 바닥나면 작은 불똥까지 모두 꺼지고 다시 넣으면 살아난다. 화구 안 장작은 ForgeLogs.</summary>
 public class ForgeFire : MonoBehaviour
 {
+    [Serializable]
+    public struct Look
+    {
+        [Tooltip("불꽃 색")]
+        public Color flame;
+        [Tooltip("불꽃 밝기. 크면 가운데부터 하얗게 날아감")]
+        [Min(0f)] public float brightness;
+        [Tooltip("주변을 비추는 불빛 색")]
+        public Color light;
+
+        public static Look Lerp(in Look a, in Look b, float t) =>
+            new Look { flame = Color.Lerp(a.flame, b.flame, t), brightness = Mathf.Lerp(a.brightness, b.brightness, t), light = Color.Lerp(a.light, b.light, t) };
+    }
+
     [SerializeField] ForgeFuel fuel;
     [Tooltip("불꽃 입자 묶음(자식까지)")]
     [SerializeField] ParticleSystem flames;
     [Tooltip("불이 가장 약할 때의 불꽃 크기 배율(가장 셀 때 = 1)")]
     [SerializeField, Range(0.1f, 1f)] float weakSize = 0.45f;
     [SerializeField] LightFlicker glow;
+    [Tooltip("장작이 거의 없을 때(어두운 적색)")]
+    [SerializeField] Look ember = new Look { flame = new Color(0.75f, 0.1f, 0.03f), brightness = 2f, light = new Color(1f, 0.2f, 0.05f) };
+    [Tooltip("절반일 때(주황색)")]
+    [SerializeField] Look blaze = new Look { flame = new Color(1f, 0.5f, 0.1f), brightness = 4f, light = new Color(1f, 0.5f, 0.18f) };
+    [Tooltip("가득일 때(황백색)")]
+    [SerializeField] Look white = new Look { flame = new Color(1f, 0.85f, 0.38f), brightness = 5f, light = new Color(1f, 0.78f, 0.48f) };
     [Tooltip("불 소리")]
     [SerializeField] AudioSource sound;
     [Tooltip("불이 가장 셀 때 소리 크기")]
     [SerializeField, Range(0f, 1f)] float soundVolume = 1f;
     [Tooltip("소리가 속한 효과음 묶음(환경설정 볼륨)")]
     [SerializeField] SfxVolume sfx;
-    [Tooltip("화구 안 장작(놓인 자리 = 쌓이는 순서대로 아래부터, 길이 = z). 재질은 BurningLog 셰이더")]
-    [SerializeField] Transform[] logs;
-    [Tooltip("시작할 때 들어 있는 장작이 한 차례마다 더 타 있는 정도(장작 1개 타는 시간 기준)")]
-    [SerializeField, Range(0f, 1f)] float startSpread = 0.35f;
-    [Tooltip("아래 장작이 다 탄 뒤 나머지가 내려앉는 빠르기(m/초)")]
-    [SerializeField, Min(0.01f)] float settleSpeed = 0.15f;
-    [Tooltip("장작을 넣거나 불이 꺼질 때 불꽃이 바뀌는 빠르기(1초에 바뀌는 세기)")]
+    [Tooltip("장작을 넣거나 다 탔을 때 불꽃의 세기와 색이 바뀌는 빠르기(1초에 바뀌는 양)")]
     [SerializeField, Min(0.1f)] float fade = 0.8f;
 
+    static readonly int Tint = Shader.PropertyToID("_Color"), Emission = Shader.PropertyToID("_EmissionIntensity");
     ParticleSystem[] _systems;
-    float[] _rates, _sizes;
+    ParticleSystemRenderer[] _renderers;   // 색을 바꿀 불꽃(그 재질이 아니면 null)
+    float[] _rates, _sizes, _gains;        // _gains: 불꽃마다 밝기 비율(첫 불꽃 = 1)
     bool[] _emits;     // 원래 뿜는 입자
-    BurningLogs _burning;
-    Pose[] _slots;     // 쌓이는 자리(이 오브젝트가 아니라 logs의 부모 기준)
-    Renderer[] _logRenderers;
+    bool[] _lights;    // 주변을 비추는 입자(보이는 재질은 없고 조명만 냄)
     MaterialPropertyBlock _look;
-    static readonly int Burn = Shader.PropertyToID("_Burn"), Fire = Shader.PropertyToID("_Fire");
-    float _level, _shown = -1f;
+    float _heat, _shownHeat = -1f, _shown = -1f;
+
+    /// <summary>지금 보이는 불 세기(0 = 꺼짐, 1 = 가장 셈).</summary>
+    public float Level { get; private set; }
 
     void Awake()
     {
         _systems = flames.GetComponentsInChildren<ParticleSystem>(true);
+        _renderers = new ParticleSystemRenderer[_systems.Length];
         _rates = new float[_systems.Length];
         _sizes = new float[_systems.Length];
+        _gains = new float[_systems.Length];
         _emits = new bool[_systems.Length];
+        _lights = new bool[_systems.Length];
+        _look = new MaterialPropertyBlock();
+        float first = 0f;
         for (int i = 0; i < _systems.Length; i++)
         {
             _emits[i] = _systems[i].emission.enabled;
             _rates[i] = _systems[i].emission.rateOverTimeMultiplier;
             _sizes[i] = _systems[i].main.startSizeMultiplier;
-        }
-        _look = new MaterialPropertyBlock();
-        _slots = new Pose[logs.Length];
-        _logRenderers = new Renderer[logs.Length];
-        for (int i = 0; i < logs.Length; i++)
-        {
-            _slots[i] = new Pose(logs[i].localPosition, logs[i].localRotation);
-            _logRenderers[i] = logs[i].GetComponentInChildren<Renderer>(true);
+            _lights[i] = _systems[i].lights.enabled;
+            if (_lights[i]) FireColors.Neutralize(_systems[i]);
+            var r = _systems[i].GetComponent<ParticleSystemRenderer>();
+            var material = r.sharedMaterial;
+            if (_lights[i] || !material || !material.HasProperty(Emission) || !_systems[i].colorOverLifetime.enabled) continue;
+            _renderers[i] = r;
+            _gains[i] = material.GetFloat(Emission);
+            if (first == 0f) first = _gains[i];
+            _gains[i] /= first;
+            FireColors.Neutralize(_systems[i]);
         }
     }
 
     void Start()   // 연료를 채운(Awake) 뒤
     {
-        _level = fuel.State.Flame;
-        _burning = new BurningLogs(fuel.State.Logs, startSpread);
-        foreach (var l in logs) l.gameObject.SetActive(false);
-        for (int i = 0; i < _burning.Count; i++) Show(_burning.Id(i), _slots[i].position, _slots[i].rotation);
-    }
-
-    /// <summary>다음에 넣는 장작이 놓일 자리(월드).</summary>
-    public Pose NextSlot
-    {
-        get
-        {
-            var s = _slots[Mathf.Min(_burning.Count, _slots.Length - 1)];
-            var parent = logs[0].parent;
-            return new Pose(parent.TransformPoint(s.position), parent.rotation * s.rotation);
-        }
-    }
-
-    /// <summary>방금 연료로 더한 장작이 at에 떨어져 있음: 그 자세 그대로 타기 시작한다.</summary>
-    public void Receive(Pose at)
-    {
-        _burning.Set(fuel.State.Logs);
-        var parent = logs[0].parent;
-        Show(_burning.Id(_burning.Count - 1), parent.InverseTransformPoint(at.position), Quaternion.Inverse(parent.rotation) * at.rotation);
-    }
-
-    void Show(int id, Vector3 position, Quaternion rotation)
-    {
-        logs[id].localPosition = position;
-        logs[id].localRotation = rotation;
-        logs[id].gameObject.SetActive(true);
+        Level = fuel.State.Flame;
+        _heat = fuel.State.Fill01;
     }
 
     void Update()
     {
-        _level = Mathf.MoveTowards(_level, fuel.State.Flame, fade * Time.deltaTime);
-        sound.volume = soundVolume * sfx.Volume * _level;   // SfxVolume이 정한 값을 불 세기에 맞춰 다시 정함
-        glow.Scale = _level;
-        ShowLogs();
-        if (Mathf.Abs(_level - _shown) < 0.005f && (_level > 0f) == (_shown > 0f)) return;
-        _shown = _level;
-        float size = Mathf.Lerp(weakSize, 1f, _level);
+        Level = Mathf.MoveTowards(Level, fuel.State.Flame, fade * Time.deltaTime);
+        _heat = Mathf.MoveTowards(_heat, fuel.State.Fill01, fade * Time.deltaTime);
+        sound.volume = soundVolume * sfx.Volume * Level;   // SfxVolume이 정한 값을 불 세기에 맞춰 다시 정함
+        glow.Scale = Level;
+        if (Mathf.Abs(_heat - _shownHeat) >= 0.002f) Paint(_shownHeat = _heat);
+        if (Mathf.Abs(Level - _shown) < 0.005f && (Level > 0f) == (_shown > 0f)) return;
+        _shown = Level;
+        float size = Mathf.Lerp(weakSize, 1f, Level);
         for (int i = 0; i < _systems.Length; i++)
         {
             var emission = _systems[i].emission;
-            emission.enabled = _emits[i] && _level > 0f;   // 한꺼번에 뿜는 불똥(burst)은 양을 0으로 해도 계속 나옴
-            emission.rateOverTimeMultiplier = _rates[i] * _level;
+            emission.enabled = _emits[i] && Level > 0f;   // 한꺼번에 뿜는 불똥(burst)은 양을 0으로 해도 계속 나옴
+            emission.rateOverTimeMultiplier = _rates[i] * Level;
             var main = _systems[i].main;
             main.startSizeMultiplier = _sizes[i] * size;
         }
-        if (_level <= 0f) flames.Clear(true);   // 떠 있던 불똥도 남기지 않음
+        if (Level <= 0f) flames.Clear(true);   // 떠 있던 불똥도 남기지 않음
     }
 
-    /// <summary>장작마다 탄 정도를 재질에 주고, 다 탄 것은 치우고, 빈 아래 자리로 나머지를 내려앉힌다.</summary>
-    void ShowLogs()
+    /// <summary>남은 연료 비율에 맞는 색을 불꽃과 불빛에 함께 준다.</summary>
+    void Paint(float heat)
     {
-        _burning.Set(fuel.State.Logs);
-        for (int id = 0; id < logs.Length; id++)
+        var look = heat < 0.5f ? Look.Lerp(ember, blaze, heat * 2f) : Look.Lerp(blaze, white, heat * 2f - 1f);
+        glow.Tint = look.light;
+        for (int i = 0; i < _systems.Length; i++)
         {
-            int at = -1;
-            for (int i = 0; i < _burning.Count; i++) if (_burning.Id(i) == id) at = i;
-            if (at < 0) { if (logs[id].gameObject.activeSelf) logs[id].gameObject.SetActive(false); continue; }
-            _look.SetFloat(Burn, _burning.Burnt(at));
-            _look.SetFloat(Fire, _level);
-            _logRenderers[id].SetPropertyBlock(_look);
-            logs[id].localPosition = Vector3.MoveTowards(logs[id].localPosition, _slots[at].position, settleSpeed * Time.deltaTime);
+            if (_lights[i])
+            {
+                var main = _systems[i].main;
+                var light = look.light;
+                light.a = main.startColor.color.a;
+                main.startColor = light;
+            }
+            if (!_renderers[i]) continue;
+            _look.SetColor(Tint, look.flame);
+            _look.SetFloat(Emission, look.brightness * _gains[i]);
+            _renderers[i].SetPropertyBlock(_look);
         }
     }
 }

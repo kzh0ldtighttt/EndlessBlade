@@ -43,6 +43,7 @@ code.wait	잠시만 기다리세요...	しばらくお待ちください…	请�
 prompt.repairs	[{0}] 수리 의뢰 보기	[{0}] 修理依頼を見る	[{0}] 查看修理委托	[{0}] View Repair Requests
 prompt.return	[{0}] 검 돌려주기	[{0}] 剣を返す	[{0}] 归还剑	[{0}] Return Sword
 prompt.fuel	[{0}] 장작 넣기	[{0}] 薪をくべる	[{0}] 添加木柴	[{0}] Add Firewood
+prompt.oil	[{0}] 기름 갈기	[{0}] 油を入れかえる	[{0}] 换油	[{0}] Change Oil
 corner.close	[{0}] 닫기	[{0}] 閉じる	[{0}] 关闭	[{0}] Close
 repair.accept	의뢰 수락	依頼を受ける	接受委托	Accept Request
 repair.request.grind	무뎌진 날을 갈아 주세요.	鈍った刃を研いでください。	请把钝了的刀刃磨利。	Please sharpen this dull blade.

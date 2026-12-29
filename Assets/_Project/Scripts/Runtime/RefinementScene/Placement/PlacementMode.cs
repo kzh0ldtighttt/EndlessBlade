@@ -35,8 +35,8 @@ public class PlacementMode : MonoBehaviour
     void Awake() => _ghost = new PlacementGhost(previewMaterial, blockedColor);
     void OnDestroy() => _ghost.Dispose();
 
-    /// <summary>조준한 콜라이더의 설비를 지금 옮길 수 있으면 그 설비(아니면 null).</summary>
-    public PlaceableProp Candidate(Collider aimed) => Active || work.Working || work.Busy || forging.InFire ? null : layout.Find(aimed);
+    /// <summary>조준한 설비를 지금 옮길 수 있으면 그 설비(아니면 null).</summary>
+    public PlaceableProp Candidate(AimSelector aim) => Active || work.Working || work.Busy || forging.InFire ? null : layout.Find(aim.Nearest, aim.Ray, aim.NearestDistance);
 
     public void Begin(PlaceableProp prop)
     {

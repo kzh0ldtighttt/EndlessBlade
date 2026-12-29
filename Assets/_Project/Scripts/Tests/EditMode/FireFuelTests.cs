@@ -1,8 +1,9 @@
 using NUnit.Framework;
+using UnityEngine;
 
 public class FireFuelTests
 {
-    static FireFuel New(int startLogs) { var f = new FireFuel(60f, 1f, 5, startLogs); f.Fill(); return f; }
+    static FireFuel New(int startLogs) { var f = new FireFuel(60f, 1f, 10, startLogs); f.Fill(); return f; }
 
     [Test]
     public void MoreLogs_BurnStrongerAndLonger()
@@ -28,13 +29,36 @@ public class FireFuelTests
     [Test]
     public void Full_RefusesUntilOneLogFits()
     {
-        var f = New(5);
+        var f = New(10);
         Assert.IsFalse(f.Add());
         f.Burn(59f);
         Assert.IsFalse(f.CanAdd);
         f.Burn(1f);
         Assert.IsTrue(f.Add());
-        Assert.AreEqual(300f, f.Left, 0.01f);
+        Assert.AreEqual(600f, f.Left, 0.01f);
+    }
+
+    [Test]
+    public void HeatRate_SameAsBeforeUpToFive_ThenOnlyBrighterAndLonger()
+    {
+        for (int n = 1; n <= 5; n++) Assert.AreEqual(Mathf.Lerp(0.3f, 1f, n / 5f), New(n).HeatRate, 0.001f, n + "개");
+        for (int n = 6; n <= 10; n++)
+        {
+            Assert.AreEqual(New(5).HeatRate, New(n).HeatRate, 0.0001f, n + "개는 5개와 같은 빠르기");
+            Assert.Greater(New(n).Flame, New(n - 1).Flame);
+            Assert.Greater(New(n).Fill01, New(n - 1).Fill01);
+        }
+        Assert.AreEqual(1f, New(10).Flame, 0.001f);
+    }
+
+    [Test]
+    public void Default_StartsWithFiveOfTen()
+    {
+        var f = new FireFuel();
+        f.Fill();
+        Assert.AreEqual(5f, f.Logs, 0.001f);
+        for (int i = 0; i < 5; i++) Assert.IsTrue(f.Add());
+        Assert.IsFalse(f.Add());
     }
 
     [Test]

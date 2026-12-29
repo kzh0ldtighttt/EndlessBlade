@@ -169,6 +169,8 @@ public class WorkMode : MonoBehaviour
         if (parts.Count > 0 && aimed == AimKind.Station && IsAssembly(station)) return StoreOrNone;
         if (!target) target = ore;
         if (aimed == AimKind.Material && !ores.CanSelect(target)) return AimAction.None;   // 지금 재료를 모루·연마대에 둔 채로는 다른 광석을 집지 않음
+        if (aimed == AimKind.Station && station == barrel && Hands == HandState.Empty)   // 빈손: 쓴 기름만 갈 수 있음
+            return motions.Barrel.Oil.Used && Reaches(AimAction.ChangeOil, station) ? AimAction.ChangeOil : AimAction.None;
         var action = AimRules.Decide(aimed, Hands, target == ore ? OreHot : forging.IsHotOre(target), aimed == AimKind.Material && target.HandOnly);
         if (aimed == AimKind.Part && (action == AimAction.None || parts.Full)) return parts.Count > 0 && !OnFloorPart(part) ? StoreOrNone : AimAction.None;   // 더 못 집으면 트레이에는 되돌려 놓기만
         if (action == AimAction.AddFuel && !fuel.State.CanAdd) return AimAction.None;   // 가득
@@ -199,12 +201,16 @@ public class WorkMode : MonoBehaviour
     public bool HornBlocks(AimKind aimed, WorkStation station) =>
         aimed == AimKind.Station && station == anvil && !logs.Holding && parts.Count == 0 && AnvilReady && HiltOverHorn && reach.ToAnvil;
 
+    /// <summary>칼날을 들었는데 기름을 다 써서 담글 수 없음(E를 누른 순간 동작 불가음).</summary>
+    public bool OilBlocks(AimKind aimed, WorkStation station) =>
+        aimed == AimKind.Station && station == barrel && HeldItem && ore.IsLong && motions.Barrel.Oil.Spent && reach.ToBarrel;
+
     /// <summary>모루: 단조가 남았으면 망치를 들었을 때만, 손님 검은 손잡이가 뿔 반대쪽에 놓이는 면에서만. 연마대: 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만(망치는 진입 뒤 기대어 둠).</summary>
     bool Usable(WorkStation station)
     {
         if ((logs.Holding || parts.Count > 0) && !IsLectern(station)) return false;
         if (station == anvil) return AnvilReady && !HiltOverHorn;
-        if (station == barrel) return motions.Tongs.Holding && forging.CanQuench;   // 담금질할 차례의 칼날을 물었을 때만
+        if (station == barrel) return motions.Tongs.Holding && forging.CanQuench && !motions.Barrel.Oil.Spent;   // 담금질할 차례의 칼날을 물었고 기름이 남았을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding && (ores.OnLoan || !ore.Design.IsSpecial);   // 특수 검은 수리 의뢰로 맡았을 때만
         if (IsAssembly(station)) return ore.IsLong && !ores.OnLoan && forging.CanAssemble && (motions.Tongs.Holding || hand.Holding || OreAt == station);   // 담금질을 마친 칼날(연마율 무관)을 들었거나 이미 받침에 있음
@@ -218,6 +224,7 @@ public class WorkMode : MonoBehaviour
         switch (action)
         {
             case AimAction.Use: return station == anvil ? reach.ToAnvil : grind && station == grind ? reach.ToGrind && grind.Beside(player.transform.position) : IsAssembly(station) ? reach.ToPoint(assembly.Cradle.position) && assembly.Station.Beside(player.transform.position) : IsDye(station) ? reach.ToPoint(dye.Cradle.position) && station.Beside(player.transform.position) : IsLectern(station) ? true : reach.ToBarrel;
+            case AimAction.ChangeOil: return reach.ToBarrel;
             case AimAction.PickTongs: return reach.ToTongs;
             case AimAction.PickHammer: return reach.ToHammer;
             case AimAction.PutDown: return HeldItem ? PutPose(station, out var rest, out _) && reach.ToRest(motions.Rested(rest)) : station == toolRack && reach.ToTools;
@@ -311,6 +318,7 @@ public class WorkMode : MonoBehaviour
         ClearFailed = false;
         if (Busy || Dropping || Working || !Reaches(action, station, target, log, part)) return false;
         if (action == AimAction.Interact) { assistantMenu.Open(); return true; }
+        if (action == AimAction.ChangeOil) { motions.Barrel.Oil.Change(); return true; }
         if ((action == AimAction.PickByHand || action == AimAction.PickWithTongs) && target && !forging.Select(target)) return false;
         if (action == AimAction.PickLog) { StartCoroutine(Run(logs.Take(log))); return true; }
         if (action == AimAction.PickPart) { StartCoroutine(Run(parts.Take(part))); return true; }
@@ -398,6 +406,7 @@ public class WorkMode : MonoBehaviour
         yield return EnterRun(barrel, null);
         if (!Working) yield break;   // 들어가지 못함
         yield return forging.Quench();
+        motions.Barrel.Oil.Dip();
         yield return LeaveRun();
     }
 

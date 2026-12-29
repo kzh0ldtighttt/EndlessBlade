@@ -16,6 +16,8 @@ public class QuenchBarrel : MonoBehaviour
     [SerializeField] AudioClip sizzle;
     [Tooltip("담금질 연출(수면 물결·지속 연기·기포). 비우면 위 연기·소리만")]
     [SerializeField] QuenchFx fx;
+    [Tooltip("기름 상태(쓴 횟수·색·갈기)")]
+    [SerializeField] BarrelOil state;
     [Tooltip("칼날이 수직에서 기운 각도(도). 손잡이 쪽이 플레이어 쪽")]
     [SerializeField, Range(0f, 80f)] float tilt = 15f;
     [Tooltip("칼끝이 수면 아래로 들어가는 깊이(m, 통 바닥보다 얕게)")]
@@ -34,6 +36,8 @@ public class QuenchBarrel : MonoBehaviour
     [SerializeField, Min(0.05f)] float dipSeconds = 0.7f;
 
     public Collider Touch => touch;
+    /// <summary>담긴 기름의 상태.</summary>
+    public BarrelOil Oil => state;
     /// <summary>기름 수면 가운데(월드).</summary>
     public Vector3 Surface => oil.position;
     /// <summary>기름 속 냉각 진행도(0~1). 연기·기포 세기에 쓴다(비우면 0 = 최대 세기 유지).</summary>

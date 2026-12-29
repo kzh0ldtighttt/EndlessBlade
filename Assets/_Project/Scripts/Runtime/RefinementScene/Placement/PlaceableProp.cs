@@ -9,6 +9,8 @@ public class PlaceableProp : MonoBehaviour
     [SerializeField] string id;
     [Tooltip("조준 판정 콜라이더")]
     [SerializeField] Collider touch;
+    [Tooltip("본체 모양 콜라이더(레이어 무관). 조준 판정이 본체를 다 덮지 않는 설비만 넣음. 비우면 조준 판정만 봄")]
+    [SerializeField] Collider body;
     [Tooltip("이 설비의 작업 지점(놓인 물건 확인용). 없으면 비움")]
     [SerializeField] WorkStation station;
     [Tooltip("모델 자식이 아니지만 함께 이동·회전할 것(작업 자리, 칼날 자리, 불꽃·불빛 등)")]
@@ -35,6 +37,13 @@ public class PlaceableProp : MonoBehaviour
         GetComponentsInChildren(false, _renderers);
         foreach (var m in members) _renderers.AddRange(m.GetComponentsInChildren<MeshRenderer>(false));
         _local = Measure();
+    }
+
+    /// <summary>조준 광선이 이 설비를 가리킴. nearest = 광선에 가장 먼저 닿은 콜라이더(없으면 null), distance = 거기까지의 거리.</summary>
+    public bool Aimed(Collider nearest, Ray ray, float distance)
+    {
+        if (nearest && nearest == touch) return true;
+        return body && ((nearest && nearest.transform.IsChildOf(transform)) || body.Raycast(ray, out _, distance));
     }
 
     public Footprint FootprintAt(Pose pose) => Footprint.At(_local, pose);

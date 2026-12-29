@@ -18,8 +18,8 @@ public class LogCarry : MonoBehaviour
     [SerializeField] Transform pile;
     [Tooltip("화구 입구에서 손을 놓는 장작의 자세")]
     [SerializeField] Transform mouth;
-    [Tooltip("화구 안 장작 모습(손을 놓은 장작이 떨어질 자리)")]
-    [SerializeField] ForgeFire fire;
+    [Tooltip("화구 안 장작(던진 장작이 멎을 자리)")]
+    [SerializeField] ForgeLogs hearth;
     [Tooltip("장작이 더미·화구에 닿는 소리")]
     [SerializeField] DropImpact drops;
     [Tooltip("손가락으로 감싸는 반지름(m)")]
@@ -27,7 +27,10 @@ public class LogCarry : MonoBehaviour
     [Tooltip("들고 다닐 때 손목의 카메라 기준 위치(m). HandCarry와 같은 값")]
     [SerializeField] Vector3 wristPosition = new Vector3(0.212f, -0.169f, 0.422f);
     [SerializeField, Min(0.05f)] float moveSeconds = 0.5f;
-    [SerializeField, Min(0.05f)] float dropSeconds = 0.25f;
+    [Tooltip("화구 입구에서 던진 장작이 안에 떨어지기까지(초)")]
+    [SerializeField, Min(0.05f)] float tossSeconds = 0.32f;
+    [Tooltip("던진 장작이 그리는 포물선 높이(m)")]
+    [SerializeField, Min(0f)] float tossArc = 0.05f;
 
     /// <summary>던져 놓았거나 상점 창구에 나와 있는 장작.</summary>
     public FloorLogs Floor { get; } = new FloorLogs();
@@ -102,22 +105,34 @@ public class LogCarry : MonoBehaviour
         return hand.Release(still: true);
     }
 
-    /// <summary>화구 입구까지 옮겨 손을 놓고, 장작이 안에 떨어지는 순간 landed를 부른다(연료 더하기).</summary>
+    /// <summary>화구 입구까지 옮겨 안으로 던지고, 장작이 떨어지는 순간 landed를 부른다(연료 더하기).</summary>
     public IEnumerator Feed(System.Action landed)
     {
         _lifted = false;
         var at = Natural(new Pose(mouth.position, mouth.rotation));
-        var down = Natural(fire.NextSlot);
         yield return PoseTween.Move(log, at.position, at.rotation, moveSeconds, 0.05f);
+        var down = Natural(hearth.Aim());   // 쥐는 점이 장작 자식일 때 셈해야 방향이 맞음
         grip.SetParent(transform, true);   // 손은 입구에 남고 장작만 떨어짐
         var release = StartCoroutine(hand.Release());
-        yield return PoseTween.Move(log, down.position, down.rotation, dropSeconds, 0.03f);
+        yield return Toss(down);
         log.gameObject.SetActive(false);
         landed();
-        fire.Receive(down);
+        hearth.Receive(down);
         drops.Knock(DropKind.Log, down.position);
         yield return release;
         End();
+    }
+
+    /// <summary>든 장작을 down까지 포물선으로 날린다(떨어지는 순간까지 느려지지 않음).</summary>
+    IEnumerator Toss(Pose down)
+    {
+        var from = new Pose(log.position, log.rotation);
+        for (float k = 0f; k < 1f;)
+        {
+            yield return null;
+            k = Mathf.Min(1f, k + Time.deltaTime / tossSeconds);
+            log.SetPositionAndRotation(Vector3.Lerp(from.position, down.position, k) + Vector3.up * (tossArc * 4f * k * (1f - k)), Quaternion.Slerp(from.rotation, down.rotation, k));
+        }
     }
 
     /// <summary>spot에 길이 방향(+z)을 맞춘 장작 자세. 둥글고 앞뒤가 같으므로, 지금 선 방향에서 손목이 가장 덜 꺾이는 쪽과 굴림을 고른다.</summary>

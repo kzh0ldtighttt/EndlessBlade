@@ -146,11 +146,11 @@ public class DesktopControls : MonoBehaviour
         if (shop && aimed == AimKind.Station && shop.Owns(station)) { shop.Aim(use); return; }
         bool canEdit = widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed() && widthEdit.CanBegin();
         if (canEdit && keyboard[PlayKeys.WidthEdit].wasPressedThisFrame && widthEdit.Begin()) { hud.Clear(); return; }
-        var movable = placement ? placement.Candidate(aim.Nearest) : null;
+        var movable = placement ? placement.Candidate(aim) : null;
         if (movable && mouse.middleButton.wasPressedThisFrame) { placement.Begin(movable); hud.ShowPlacing(); return; }
         var action = work.Decide(aimed, station, aimedOre, aim.FallenLog, aim.Part);
         hud.ShowAim(action, action == AimAction.StorePart ? work.Assembly.Station : action == AimAction.Use || action == AimAction.PutDown ? station : null, canEdit, movable);
-        if (use && action == AimAction.None && work.HornBlocks(aimed, station)) sound.Cannot();
+        if (use && action == AimAction.None && (work.HornBlocks(aimed, station) || work.OilBlocks(aimed, station))) sound.Cannot();
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
         else work.Handle(action, station, aimedOre, aim.FallenLog, aim.Part);

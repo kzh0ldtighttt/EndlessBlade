@@ -30,9 +30,12 @@ public class ArmReach : MonoBehaviour
         var grip = At(target, new Pose(target.transform.position, target.transform.rotation));
         return Within(ores.OnFloor(target) ? Bent(grip) : grip, Extra(target));
     }
-    /// <summary>바닥에 놓인 것의 쥐는 점까지 숙여서 닿는지.</summary>
+    /// <summary>놓인 것의 쥐는 점까지 닿는지. 낮을수록 더 숙인다(바닥 = bend, 어깨 높이면 숙이지 않음).</summary>
     public bool ToFloor(Vector3 point) => Within(Bent(point), 0f);
-    Vector3 Bent(Vector3 point) => point + Vector3.up * bend;
+    Vector3 Bent(Vector3 point) => point + Vector3.up * Mathf.Clamp(viewer.position.y - shoulderDrop - point.y, 0f, bend);
+    /// <summary>눈에서 point까지 벽·기둥·화로 본체(CarryBlocker)에 가리지 않음.</summary>
+    public bool Sees(Vector3 point) => !Physics.Linecast(viewer.position, point, Blockers, QueryTriggerInteraction.Ignore);
+    const int Blockers = 1 << 2;
     /// <summary>든 재료를 rest 자리(진열대 칼날 자리)에 놓을 때 닿는지.</summary>
     public bool ToRest(Pose rest) => Within(At(ores.Current, rest), Extra(ores.Current));
     /// <summary>모루는 넓은 옆면 쪽에 서 있을 때만.</summary>

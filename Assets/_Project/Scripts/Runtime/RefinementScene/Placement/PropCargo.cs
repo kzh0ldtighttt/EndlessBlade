@@ -11,13 +11,22 @@ public class PropCargo : MonoBehaviour
     [SerializeField] HandReach leftHand;
     [SerializeField] HandReach rightHand;
     [SerializeField] GrindingStation grinder;
+    [Tooltip("설비 위에 던져 놓은 물건")]
+    [SerializeField] LooseItems loose;
 
     /// <summary>바닥에 내려놓은 재료·도구·장작이 body와 겹침(설비로 덮지 않게).</summary>
     public bool Blocked(in Footprint body) => ores.FloorBlocked(body) || work.FloorBlocked(body);
 
-    /// <param name="station">옮긴 설비의 작업 지점(없으면 실린 것도 없음)</param>
-    public void Carry(WorkStation station, RigidMove move)
+    /// <param name="prop">방금 move만큼 옮긴 설비(윗면은 이미 새 자리에 있음)</param>
+    public void Carry(PlaceableProp prop, RigidMove move)
     {
+        Physics.SyncTransforms();   // 같은 프레임에 되돌릴 때도 판정 상자가 지금 자리에 있게
+        foreach (var item in loose.All())
+        {
+            var top = loose.TopAt(move.Point(item.Touch.bounds.center));
+            if (top && top.transform.IsChildOf(prop.transform)) move.Apply(item.Body);
+        }
+        var station = prop.Station;
         if (!station) return;
         bool bench = station == work.Bench;
         for (int i = 0; i < ores.Count; i++)

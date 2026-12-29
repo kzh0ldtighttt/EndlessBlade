@@ -6,10 +6,16 @@ public class FloorLogs
 {
     readonly List<BoxCollider> _logs = new List<BoxCollider>();
 
+    public int Count => _logs.Count;
+    public BoxCollider this[int i] => _logs[i];
+
     /// <summary>held와 같은 자리·모습의 장작을 만든다(조준·겹침 판정 상자 포함).</summary>
-    public Transform Add(Transform held)
+    public Transform Add(Transform held) => Add(held, new Pose(held.position, held.rotation));
+
+    /// <summary>held와 같은 모습의 장작을 at에 만든다.</summary>
+    public Transform Add(Transform held, Pose at)
     {
-        var log = Object.Instantiate(held.gameObject, held.position, held.rotation, held.parent);
+        var log = Object.Instantiate(held.gameObject, at.position, at.rotation, held.parent);
         log.name = "FloorLog";
         log.SetActive(true);
         var mesh = log.GetComponentInChildren<MeshRenderer>();
@@ -28,6 +34,12 @@ public class FloorLogs
         return null;
     }
 
+    public bool Has(Transform log)
+    {
+        foreach (var l in _logs) if (l.transform == log) return true;
+        return false;
+    }
+
     public void Remove(Transform log)
     {
         _logs.RemoveAll(l => l.transform == log);
@@ -37,7 +49,7 @@ public class FloorLogs
 
     public bool Overlap(in Footprint body)
     {
-        foreach (var l in _logs) if (body.Overlaps(Footprint.Of(l))) return true;
+        foreach (var l in _logs) if (Footprint.OnFloor(l.transform.position.y) && body.Overlaps(Footprint.Of(l))) return true;
         return false;
     }
 }

@@ -103,13 +103,13 @@ public class OreSet : MonoBehaviour
 
     bool IsLoose(int i) => _loose[i].width > 0f;
 
-    /// <summary>ore가 바닥에 놓여 있음.</summary>
+    /// <summary>ore가 던져 놓은 채임(바닥·설비 윗면·상점 창구).</summary>
     public bool OnFloor(OreView ore) => IsLoose(IndexOf(ore));
 
     /// <summary>바닥에 놓인 광석이 body와 겹침(설비를 그 위에 놓지 못하게).</summary>
     public bool FloorBlocked(in Footprint body)
     {
-        for (int i = 0; i < ores.Length; i++) if (IsLoose(i) && body.Overlaps(Footprint.At(_loose[i], new Pose(ores[i].transform.position, ores[i].transform.rotation)))) return true;
+        for (int i = 0; i < ores.Length; i++) if (IsLoose(i) && Footprint.OnFloor(ores[i].transform.position.y) && body.Overlaps(Footprint.At(_loose[i], new Pose(ores[i].transform.position, ores[i].transform.rotation)))) return true;
         return false;
     }
 
@@ -160,6 +160,14 @@ public class OreSet : MonoBehaviour
         _slot[i] = null;
         ores[i].gameObject.SetActive(true);
         if (i == _current) Changed?.Invoke();   // 팔린 광석이 지금 광석이었으면 도안서 등 다시 표시
+    }
+
+    /// <summary>새로 들여온 i번 광석이 상점 창구에 나와 있음(진열대가 아니라 던져 놓은 것처럼 집음). size = 차지하는 크기(광석 로컬 x, z).</summary>
+    public void Deliver(int i, Rect size)
+    {
+        Restock(i);
+        _at[i] = null;
+        _loose[i] = size;
     }
 
     /// <summary>진열대에 남은 칼날 자리. 없으면 false.</summary>

@@ -13,6 +13,8 @@ public class PartCarry : MonoBehaviour
     [Tooltip("1인칭 카메라")]
     [SerializeField] Transform viewer;
     [SerializeField] AssemblyBench bench;
+    [Tooltip("트레이에 되돌려 놓는 소리")]
+    [SerializeField] DropImpact drops;
     [Tooltip("하나를 들 때 오른손목의 카메라 기준 위치(m). HandCarry와 같은 값")]
     [SerializeField] Vector3 wristPosition = new Vector3(0.212f, -0.169f, 0.422f);
     [Tooltip("손가락으로 감싸는 반지름 범위(m)")]
@@ -94,6 +96,7 @@ public class PartCarry : MonoBehaviour
                 continue;
             }
             if (_grip) _grip.SetParent(null, true);   // 손이 아직 쥔 점을 따라가는 중
+            drops.Knock(DropKind.Part, home.position);
             part.Destroy();
         }
         if (_held.Count > 0) yield break;

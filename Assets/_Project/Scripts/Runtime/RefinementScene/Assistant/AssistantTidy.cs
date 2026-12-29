@@ -2,11 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-/// <summary>조수의 조립대 정리: 플레이어가 시키면(Order) 바닥의 가드·핸들·보석을 가까운 것부터 주워 조립대 트레이에 되돌려 놓는다. 값은 치르지 않는다(유료 보충은 AssistantRestock).
+/// <summary>조수의 조립대 정리: 플레이어가 시키면(Order) 바닥이나 설비 위에 놓인 가드·핸들·보석을 가까운 것부터 주워 조립대 트레이에 되돌려 놓는다. 값은 치르지 않는다(유료 보충은 AssistantRestock).
 /// 하던 행동은 끊지 않고 마친 뒤에 간다. 플레이어가 먼저 집었거나, 갈 수 없거나, 트레이에 자리가 없는 파츠는 건너뛴다. 도중에 그만두거나 자리가 없어지면 든 것을 발치에 도로 내려놓는다.</summary>
 public class AssistantTidy : MonoBehaviour
 {
     [SerializeField] AssistantWalker walker;
+    [SerializeField] AssistantSound sound;
     [SerializeField] AssemblyBench bench;
     [Tooltip("바닥의 파츠(플레이어와 함께 씀)")]
     [SerializeField] PartCarry parts;
@@ -21,7 +22,7 @@ public class AssistantTidy : MonoBehaviour
     [Tooltip("이만큼(초) 제자리면 막힌 것으로 봄")]
     [SerializeField, Min(0.5f)] float stuckSeconds = 5f;
 
-    const float ReachSlack = 0.5f;   // 파츠와 걸을 수 있는 바닥 사이
+    const float ReachSlack = 1f;   // 파츠와 걸을 수 있는 바닥 사이(설비 위의 것은 곁에 서서 집음)
 
     enum State { Wait, ToPart, Pick, ToBench, Place }
 
@@ -47,11 +48,13 @@ public class AssistantTidy : MonoBehaviour
         }
     }
 
-    public void Order()
+    /// <summary>시킨다. 지금 시킬 수 없으면 false.</summary>
+    public bool Order()
     {
-        if (!CanOrder) return;
+        if (!CanOrder) return false;
         _skipped.Clear();
         Ordered = true;
+        return true;
     }
 
     void Update()
@@ -95,7 +98,9 @@ public class AssistantTidy : MonoBehaviour
     {
         while (_carried.Count < PartCarry.Max && Nearest() is LoosePart part)
         {
-            if (NavMesh.SamplePosition(part.Body.position, out var hit, ReachSlack, NavMesh.AllAreas) && Go(hit.position, part.Body.position, State.ToPart)) { _target = part; return; }
+            var under = part.Body.position;
+            under.y = walker.Feet.y;
+            if (NavMesh.SamplePosition(under, out var hit, ReachSlack, NavMesh.AllAreas) && Go(hit.position, part.Body.position, State.ToPart)) { _target = part; return; }
             _skipped.Add(part);
         }
         if (_carried.Count > 0)
@@ -157,16 +162,19 @@ public class AssistantTidy : MonoBehaviour
         part.Body.localPosition = carryOffset + Vector3.up * height;
         part.Body.localRotation = Quaternion.Euler(0f, 90f, 0f);
         _carried.Add(part);
+        sound.Pick(part.Part);
     }
 
     void Shelve()
     {
+        PartDefinition placed = null;
         foreach (var c in _carried)
         {
-            if (bench.Shelf.Return(c.Part)) c.Destroy();
+            if (bench.Shelf.Return(c.Part)) { placed = c.Part; c.Destroy(); }
             else PutBack(c);   // 오는 사이 자리가 참
         }
         _carried.Clear();
+        if (placed) sound.Place(placed);   // 한꺼번에 내려놓으므로 한 번
     }
 
     void Finish()

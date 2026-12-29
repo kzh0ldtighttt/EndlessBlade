@@ -108,7 +108,7 @@ public class RoomLayout : MonoBehaviour
         return true;
     }
 
-    void Move(PlaceableProp prop, Pose pose) => cargo.Carry(prop.Station, prop.MoveTo(pose));
+    void Move(PlaceableProp prop, Pose pose) => cargo.Carry(prop, prop.MoveTo(pose));
 
     bool Reachable(PlaceableProp prop, RigidMove? move)
     {

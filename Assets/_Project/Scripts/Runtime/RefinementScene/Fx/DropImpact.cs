@@ -43,8 +43,7 @@ public class DropImpact : MonoBehaviour
         }
         item.SetPositionAndRotation(rest.position, rest.rotation);
         var feel = Of(kind);
-        feel.sound.transform.position = rest.position + rest.rotation * landing.bounds.center;
-        feel.sound.PlayOneShot(feel.sound.clip);   // 파츠 여러 개가 잇달아 떨어져도 앞 소리가 끊기지 않게
+        Knock(kind, rest.position + rest.rotation * landing.bounds.center);
         for (float k = 0f; k < 1f;)
         {
             yield return null;
@@ -52,6 +51,14 @@ public class DropImpact : MonoBehaviour
             var pose = LandingSettle.At(rest, landing.bounds, feel.hop, feel.tilt, k);
             item.SetPositionAndRotation(pose.position, pose.rotation);
         }
+    }
+
+    /// <summary>at에서 물건이 닿는 소리만 한 번(손으로 내려놓거나 쌓인 것이 내려앉을 때).</summary>
+    public void Knock(DropKind kind, Vector3 at)
+    {
+        var sound = Of(kind).sound;
+        sound.transform.position = at;
+        sound.PlayOneShot(sound.clip);   // 여러 개가 잇달아 닿아도 앞 소리가 끊기지 않게
     }
 
     Feel Of(DropKind kind)

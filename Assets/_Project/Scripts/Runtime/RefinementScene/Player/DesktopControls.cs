@@ -154,6 +154,7 @@ public class DesktopControls : MonoBehaviour
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
         else work.Handle(action, station, aimedOre, aim.FallenLog, aim.Part);
+        if (work.ClearFailed) sound.Cannot();   // 작업면의 물건을 치울 자리가 없음
     }
 
     Vector2 MoveInput(Keyboard keyboard) => new Vector2(Axis(keyboard.dKey, keyboard.aKey), _muteWS ? 0f : Axis(keyboard.wKey, keyboard.sKey));

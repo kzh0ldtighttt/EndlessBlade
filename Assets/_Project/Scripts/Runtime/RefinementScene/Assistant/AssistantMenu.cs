@@ -9,14 +9,16 @@ public class AssistantMenu : MonoBehaviour
     [SerializeField] Button restockButton;
     [SerializeField] AssistantTidy tidy;
     [SerializeField] Button tidyButton;
+    [Tooltip("지시가 받아들여질 때 클릭음")]
+    [SerializeField] UiSound sound;
 
     public bool IsOpen => root.activeSelf;
 
     void Awake()
     {
         root.SetActive(false);
-        restockButton.onClick.AddListener(() => { restock.Order(); Close(); });
-        tidyButton.onClick.AddListener(() => { tidy.Order(); Close(); });
+        restockButton.onClick.AddListener(() => { if (restock.Order()) sound.Click(); Close(); });
+        tidyButton.onClick.AddListener(() => { if (tidy.Order()) sound.Click(); Close(); });
     }
 
     void Update() { if (IsOpen) Refresh(); }

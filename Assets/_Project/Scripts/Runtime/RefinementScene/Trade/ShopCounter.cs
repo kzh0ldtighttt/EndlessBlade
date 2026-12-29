@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>상점 창구: 조준하고 E를 누르면 상점 화면을 연다. 상품은 기존 재고를 그대로 쓴다 — 장작 = 더미(Woodpile), 광석 = 팔려서 빈 광석 자리(OreSet), 가드·손잡이·보석 = 조립대 선반(PartShelf).
+/// <summary>상점 창구: 조준하고 E를 누르면 상점 화면을 연다. 가진 수는 기존 재고로 센다 — 장작 = 보관대와 그 밖에 나와 있는 것, 광석 = 팔려서 빈 광석 자리(OreSet), 가드·손잡이·보석 = 조립대 선반과 들고 나온 것(PartShelf). 산 물건은 창구 매대에 실물로 나온다(ShopDelivery).
 /// 선반 목록(PartSupply)에 없는 파츠(삭제한 파츠, 특수 검 전용 파츠)는 상품이 되지 않는다. 거래 순서는 ShopItem, 표시는 ShopView.</summary>
 public class ShopCounter : MonoBehaviour
 {
@@ -17,6 +17,9 @@ public class ShopCounter : MonoBehaviour
     [SerializeField] OreSet ores;
     [SerializeField] ForgingController forging;
     [SerializeField] Woodpile woodpile;
+    [SerializeField] LogCarry logs;
+    [Tooltip("산 물건을 매대에 내놓기")]
+    [SerializeField] ShopDelivery delivery;
     [Tooltip("장작 하나 가격(G)")]
     [SerializeField, Min(0)] int logPrice = 5;
     [Tooltip("상품 그림에 쓸 장작 모델")]
@@ -35,7 +38,7 @@ public class ShopCounter : MonoBehaviour
 
     void Start()
     {
-        Add(new ShopItem(ShopKind.Firewood, logPrice, woodpile.Max, () => woodpile.Count, woodpile.Add), logModel, null, Lying);
+        Add(new ShopItem(ShopKind.Firewood, logPrice, woodpile.Max, () => woodpile.Count + logs.Out, delivery.Log), logModel, null, Lying);
         for (int i = 0; i < orePrices.Length; i++)
         {
             int n = i;
@@ -45,7 +48,7 @@ public class ShopCounter : MonoBehaviour
         {
             var part = item.part;
             if (!part || !TryKind(part.slot, out var kind)) continue;
-            Add(new ShopItem(kind, item.price, item.max, () => bench.Shelf.Count(part), () => bench.Shelf.Add(part)), part.prefab, part, kind == ShopKind.Handle ? Upright : Front);
+            Add(new ShopItem(kind, item.price, item.max, () => bench.Shelf.Owned(part), () => bench.Shelf.Owned(part) < item.max && delivery.Part(part) && bench.Shelf.Deliver(part)), part.prefab, part, kind == ShopKind.Handle ? Upright : Front);
         }
         view.Bought += item => { if (item.Buy(trade.Purse)) sound.Pay(); else sound.Cannot(); };
         view.Clicked += sound.Click;
@@ -66,7 +69,7 @@ public class ShopCounter : MonoBehaviour
         if (!ores.CanRestock(i)) return false;
         ores[i].Restore();
         forging.Renew(i);
-        ores.Restock(i);
+        if (!delivery.Ore(i)) return false;
         if (ores.IsSold(ores.Index)) forging.Select(ores[i]);   // 지금 광석이 팔린 상태면 산 광석으로
         return true;
     }

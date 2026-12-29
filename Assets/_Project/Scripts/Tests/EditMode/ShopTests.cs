@@ -44,6 +44,12 @@ public class ShopTests
         for (int i = 0; i < 3; i++) Assert.IsTrue(shelf.Take(guard));
         Assert.AreEqual(1, shelf.Refill(purse));
         Assert.AreEqual((1, 90), (shelf.Count(guard), purse.Money));
+        Assert.IsTrue(shelf.Deliver(guard), "산 것은 트레이 밖에");
+        Assert.AreEqual((1, 2), (shelf.Count(guard), shelf.Owned(guard)));
+        Assert.IsTrue(shelf.Deliver(guard));
+        Assert.IsFalse(shelf.Deliver(guard), "트레이와 밖을 합쳐 가득");
+        Assert.IsTrue(shelf.Return(guard));
+        Assert.AreEqual((2, 3), (shelf.Count(guard), shelf.Owned(guard)));
         foreach (var o in new Object[] { guard, other, table }) Object.DestroyImmediate(o);
     }
 }

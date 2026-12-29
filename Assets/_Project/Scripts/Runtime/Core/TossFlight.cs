@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>손에서 던진 물건이 바닥에 닿을 때까지 날아가는 길(순수 로직). 던지는 순간 끝까지 계산해 두고 시간에 맞춰 꺼내 쓴다.
-/// 중력으로 떨어지다 옆면에 부딪히면 조금 튕겨 그대로 떨어지고, 윗면에 얹히거나 처음부터 겹쳐 있으면 던진 사람 쪽으로 미끄러져 내려온다.</summary>
+/// 중력으로 떨어지다 옆면에 부딪히면 조금 튕겨 그대로 떨어지고, 받칠 수 있는 윗면(top)에 닿으면 그 높이에서 끝난다. 받칠 수 없는 윗면에 얹히거나 처음부터 겹쳐 있으면 던진 사람 쪽으로 미끄러져 내려온다.</summary>
 public sealed class TossFlight
 {
     public const float Step = 1f / 90f;
@@ -11,7 +11,7 @@ public sealed class TossFlight
 
     readonly List<Vector3> _path = new List<Vector3>();   // Step마다 물건 가운데
     readonly Quaternion _from, _to;
-    readonly float _turn;   // 눕는 데 걸리는 시간
+    float _turn;   // 눕는 데 걸리는 시간
 
     TossFlight(Quaternion from, Quaternion to, float turn)
     {
@@ -32,8 +32,9 @@ public sealed class TossFlight
     /// <param name="restY">바닥에 누웠을 때 가운데 높이</param>
     /// <param name="home">던진 사람의 발</param>
     /// <param name="blocked">물건 가운데·회전이 벽이나 설비와 겹침</param>
-    /// <returns>바닥에 닿지 못하면 null</returns>
-    public static TossFlight Throw(Vector3 center, Quaternion from, Quaternion to, Vector3 velocity, float gravity, float restY, Vector3 home, Func<Vector3, Quaternion, bool> blocked)
+    /// <param name="top">(앞 자리, 다음 자리)로 내려오다 닿는 상판에 누웠을 때의 가운데 높이. 없으면 NaN</param>
+    /// <returns>바닥이나 상판에 닿지 못하면 null</returns>
+    public static TossFlight Throw(Vector3 center, Quaternion from, Quaternion to, Vector3 velocity, float gravity, float restY, Vector3 home, Func<Vector3, Quaternion, bool> blocked, Func<Vector3, Vector3, float> top = null)
     {
         var flight = new TossFlight(from, to, Mathf.Max(Step, FallSeconds(center.y - restY, velocity.y, gravity)));
         flight._path.Add(center);
@@ -44,6 +45,14 @@ public sealed class TossFlight
             var rotation = flight.Rotation(i * Step);
             v.y -= gravity * Step;
             var next = p + v * Step;
+            float onTop = top == null ? float.NaN : top(p, next);
+            if (!float.IsNaN(onTop))
+            {
+                next.y = onTop;
+                flight._path.Add(next);
+                flight._turn = flight.Seconds;
+                return flight;
+            }
             if (blocked(next, rotation))
             {
                 var down = new Vector3(p.x, next.y, p.z);
@@ -66,6 +75,30 @@ public sealed class TossFlight
             p = next;
         }
         return null;
+    }
+
+    /// <summary>from에서 lift만큼 떠올랐다가 to에 떨어지는 길(작업대에서 집어 옆 바닥으로 떨구기).</summary>
+    public static TossFlight Arc(Vector3 from, Quaternion fromRotation, Vector3 to, Quaternion toRotation, float lift, float gravity)
+    {
+        float up = Mathf.Sqrt(2f * gravity * lift), seconds = FallSeconds(from.y - to.y, up, gravity);
+        int n = Mathf.Max(1, Mathf.RoundToInt(seconds / Step));
+        var flight = new TossFlight(fromRotation, toRotation, n * Step);
+        for (int i = 0; i < n; i++)
+        {
+            float t = seconds * i / n;
+            var p = Vector3.Lerp(from, to, (float)i / n);
+            p.y = from.y + (up - 0.5f * gravity * t) * t;
+            flight._path.Add(p);
+        }
+        flight._path.Add(to);
+        return flight;
+    }
+
+    /// <summary>가는 길이 blocked와 겹침.</summary>
+    public bool Hits(Func<Vector3, Quaternion, bool> blocked)
+    {
+        for (int i = 0; i < _path.Count; i++) if (blocked(_path[i], Rotation(i * Step))) return true;
+        return false;
     }
 
     /// <summary>t초의 물건 가운데와 회전.</summary>

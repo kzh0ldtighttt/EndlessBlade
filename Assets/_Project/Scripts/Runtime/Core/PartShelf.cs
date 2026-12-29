@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-/// <summary>조립대 파츠 재고(순수 로직). 붙인 순간 Take로 하나 줄고, 조수가 도착한 순간 Refill로 값을 치르고 빈 품목이 하나씩 찬다. 상점은 Add로 max까지 채운다. 목록에 없는 파츠는 줄지 않는다.</summary>
+/// <summary>조립대 파츠 재고(순수 로직). 붙인 순간 Take로 하나 줄고, 조수가 도착한 순간 Refill로 값을 치르고 빈 품목이 하나씩 찬다. 상점에서 산 것은 Deliver로 트레이 밖에 나온다. 목록에 없는 파츠는 줄지 않는다.</summary>
 public sealed class PartShelf
 {
     readonly SupplyTable.Item[] _items;
@@ -33,7 +33,7 @@ public sealed class PartShelf
         return i < 0 ? 0 : Math.Max(0, _items[i].max - _count[i]);
     }
 
-    /// <summary>사 온 파츠나 되가져온 파츠 하나를 넣는다. 목록에 없거나 가득이면 그대로 두고 false.</summary>
+    /// <summary>파츠 하나를 넣는다. 목록에 없거나 가득이면 그대로 두고 false.</summary>
     public bool Add(PartDefinition part)
     {
         int i = IndexOf(part);
@@ -75,6 +75,22 @@ public sealed class PartShelf
         if (!Add(part)) return false;
         int i = IndexOf(part);
         _out[i] = Math.Max(0, _out[i] - 1);
+        return true;
+    }
+
+    /// <summary>트레이에 있는 것과 들고 나온 것(손·바닥·창구)을 합친 수.</summary>
+    public int Owned(PartDefinition part)
+    {
+        int i = IndexOf(part);
+        return i < 0 ? 0 : _count[i] + _out[i];
+    }
+
+    /// <summary>산 파츠 하나가 트레이 밖(상점 창구)에 나온다. 목록에 없거나 가진 수가 가득이면 false.</summary>
+    public bool Deliver(PartDefinition part)
+    {
+        int i = IndexOf(part);
+        if (i < 0 || Owned(part) >= _items[i].max) return false;
+        _out[i]++;
         return true;
     }
 

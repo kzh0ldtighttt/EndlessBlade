@@ -45,6 +45,30 @@ public class TossFlightTests
     public void NoWayToTheFloor_IsRefused() => Assert.IsNull(Throw(0f, (p, r) => p.y < 1f));
 
     [Test]
+    public void SupportingTop_StopsTheFlightThere()
+    {
+        Func<Vector3, Vector3, float> top = (from, to) => to.z > 0.7f && from.y >= 0.8f && to.y <= 0.8f ? 0.8f : float.NaN;
+        var f = TossFlight.Throw(Hand, Quaternion.identity, Quaternion.Euler(0f, 90f, 0f), Vector3.forward * Speed, Gravity, 0.05f, Vector3.zero, (p, r) => false, top);
+        Assert.AreEqual(0.8f, f.End.y, 1e-4f);
+        Assert.Greater(f.End.z, 0.7f);
+        Assert.Less(Quaternion.Angle(Quaternion.Euler(0f, 90f, 0f), f.At(f.Seconds).rotation), 0.1f, "닿을 때 이미 누워 있음");
+    }
+
+    [Test]
+    public void Arc_RisesAndEndsAtTheSpot()
+    {
+        var to = new Vector3(0.6f, 0.05f, 0f);
+        var f = TossFlight.Arc(Vector3.up, Quaternion.identity, to, Quaternion.identity, 0.1f, Gravity);
+        Assert.AreEqual(Vector3.up, f.At(0f).position);
+        Assert.Less(Vector3.Distance(to, f.End), 1e-4f);
+        float high = 0f;
+        for (float t = 0f; t < f.Seconds; t += TossFlight.Step) high = Mathf.Max(high, f.At(t).position.y);
+        Assert.Greater(high, 1.05f);
+        Assert.IsTrue(f.Hits((p, r) => p.x > 0.5f));
+        Assert.IsFalse(f.Hits((p, r) => p.x > 0.7f));
+    }
+
+    [Test]
     public void Bent_StartsInTheHand_AndEndsAtTheNewSpot()
     {
         var f = Throw(0f);

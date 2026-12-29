@@ -30,6 +30,9 @@ public readonly struct Footprint
         return At(new Rect(c.x - s.x * 0.5f, c.z - s.z * 0.5f, s.x, s.z), new Pose(t.position, t.rotation));
     }
 
+    /// <summary>높이 y에 놓인 물건이 설비 위가 아니라 바닥에 있음.</summary>
+    public static bool OnFloor(float y) => y < 0.3f;
+
     /// <summary>둘을 가르는 축이 하나도 없으면 겹침.</summary>
     public bool Overlaps(in Footprint o) => !Split(_x, o) && !Split(_y, o) && !Split(o._x, o) && !Split(o._y, o);
 

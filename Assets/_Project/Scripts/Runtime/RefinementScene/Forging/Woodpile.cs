@@ -1,17 +1,15 @@
 using UnityEngine;
 
-/// <summary>장작 더미의 재고. 집으면 하나 줄고 되돌리거나 상점에서 사면 하나 늘며, 남은 수만큼 아래부터 보인다. 집는 자세(pick)는 맨 위 장작을 따라간다.</summary>
+/// <summary>장작 보관대의 재고. 집으면 하나 줄고 되돌리면 하나 늘며, 남은 수만큼 아래부터 보인다(보관대는 늘 보임). 집는 자세(pick)는 맨 위 장작과 똑같다. 상점에서 산 장작은 창구에 나오므로(ShopDelivery) 들고 와 쌓는다.</summary>
 public class Woodpile : MonoBehaviour
 {
     [Tooltip("더미의 장작 모델(아래부터 쌓인 순서)")]
     [SerializeField] GameObject[] logs;
     [Tooltip("장작을 집고 되돌리는 자세(LogCarry와 같은 것)")]
     [SerializeField] Transform pick;
-    [Tooltip("맨 위 장작에서 집는 자세까지 띄우는 높이(m)")]
-    [SerializeField, Min(0f)] float pickLift = 0.03f;
     [Tooltip("시작할 때 있는 장작 수(화로 안의 장작과 별개)")]
     [SerializeField, Min(0)] int start = 10;
-    [Tooltip("쌓아 둘 수 있는 수. 들고 있던 장작을 되돌릴 자리가 남게 모델 수보다 1 작게")]
+    [Tooltip("가질 수 있는 장작 수(보관대 + 창구·바닥·손). 모델 수보다 많지 않게")]
     [SerializeField, Min(1)] int max = 20;
 
     public int Count { get; private set; }
@@ -23,14 +21,6 @@ public class Woodpile : MonoBehaviour
     {
         Count = Mathf.Min(start, max);
         Show();
-    }
-
-    /// <summary>사 온 장작 하나를 쌓는다. 가득이면 그대로 두고 false.</summary>
-    public bool Add()
-    {
-        if (Count >= max) return false;
-        Put();
-        return true;
     }
 
     /// <summary>맨 위 하나를 집는다(pick은 그 장작 자리에 남음). 비었으면 false.</summary>
@@ -46,9 +36,10 @@ public class Woodpile : MonoBehaviour
     /// <summary>되돌릴 빈 자리로 pick을 옮긴다(내려놓기 시작할 때).</summary>
     public void AimFree() => Aim(Mathf.Min(Count, logs.Length - 1));
 
-    /// <summary>들고 있던 장작을 되돌린다(집은 것이라 가득이어도 받음).</summary>
-    public void Put()
+    /// <summary>들고 있던 장작을 되돌린다(집은 것이라 가득이어도 받음). rotation = 놓은 각도 그대로.</summary>
+    public void Put(Quaternion rotation)
     {
+        logs[Mathf.Min(Count, logs.Length - 1)].transform.rotation = rotation;
         Count++;
         Show();
     }
@@ -56,7 +47,7 @@ public class Woodpile : MonoBehaviour
     void Aim(int index)
     {
         var at = logs[index].transform;
-        pick.SetPositionAndRotation(at.position + Vector3.up * pickLift, Quaternion.LookRotation(at.forward));
+        pick.SetPositionAndRotation(at.position, at.rotation);
     }
 
     void Show()

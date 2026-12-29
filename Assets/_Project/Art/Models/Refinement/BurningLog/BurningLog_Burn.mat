@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BurningLog_Burn
+  m_Shader: {fileID: 4800000, guid: aa5a90ad816deef49b5b1500a92d7212, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: ef9b5126540b6024e948079ff0d5fae2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: b36ba1da80a998346b681b46f787679e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BurnMask:
+        m_Texture: {fileID: 2800000, guid: 7d94ded3df8f6504e8c623d598258d73, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CharBump:
+        m_Texture: {fileID: 2800000, guid: 5c9c288e94fc73241bffc25bba8e30c8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CharMap:
+        m_Texture: {fileID: 2800000, guid: 394e484febee6334d8853d4562d20efb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EmberMask:
+        m_Texture: {fileID: 2800000, guid: 7db5d0ba59cba8e478df36290d3b78e4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AshFrom: 0.75
+    - _Burn: 0
+    - _Fire: 1
+    - _Smoothness: 0.12
+    - _VanishFrom: 0.95
+    m_Colors:
+    - _AshColor: {r: 0.41999996, g: 0.39999998, b: 0.37999994, a: 1}
+    - _EmberColor: {r: 3, g: 0.75, b: 0.12, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

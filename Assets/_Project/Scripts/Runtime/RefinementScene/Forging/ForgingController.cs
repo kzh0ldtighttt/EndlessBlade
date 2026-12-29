@@ -90,7 +90,10 @@ public class ForgingController : MonoBehaviour
     /// <summary>집게로 문 재료가 화로 불 영역에 들어가 있음(이번 프레임).</summary>
     public bool InFire { get; private set; }
     /// <summary>모루에서 망치가 필요함(형태 가공 중이거나 담금질 회차 추가 타격이 남음).</summary>
-    public bool NeedsHammer => !_session.IsShaped || (_session.Tempering && !_session.QuenchReady);
+    public bool NeedsHammer => Unforged(_session);
+    /// <summary>other에 모루에서 두드릴 일이 남음.</summary>
+    public bool NeedsHammerOf(OreView other) => Unforged(SessionOf(other));
+    static bool Unforged(ForgingSession s) => !s.IsShaped || (s.Tempering && !s.QuenchReady);
     /// <summary>담금질 회차 중(재가열 뒤 모루 추가 타격 ~ 담금질 전).</summary>
     public bool Tempering => _session.Tempering;
     /// <summary>아직 달구거나 두드리지 않은 원석(처음 자리로 되돌릴 수 있음).</summary>

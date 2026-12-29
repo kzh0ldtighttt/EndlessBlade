@@ -6,6 +6,7 @@ using UnityEngine;
 public class AssistantRestock : MonoBehaviour
 {
     [SerializeField] AssistantWalker walker;
+    [SerializeField] AssistantSound sound;
     [SerializeField] AssemblyBench bench;
     [Tooltip("소지금")]
     [SerializeField] TradeCounter trade;
@@ -36,11 +37,13 @@ public class AssistantRestock : MonoBehaviour
     /// <summary>시킬 수 있음: 채울 것과 돈이 있고, 이미 시켰거나 하는 중이 아님.</summary>
     public bool CanOrder => !Ordered && !Running && bench.Shelf.CanRefill(trade.Purse.Money);
 
-    public void Order()
+    /// <summary>시킨다. 지금 시킬 수 없으면 false.</summary>
+    public bool Order()
     {
-        if (!CanOrder) return;
+        if (!CanOrder) return false;
         Ordered = true;
         _wait = 0f;
+        return true;
     }
 
     void Update()
@@ -65,7 +68,7 @@ public class AssistantRestock : MonoBehaviour
                 return;
             case State.Place:
                 if ((_wait -= Time.deltaTime) > 0f) return;
-                bench.Shelf.Refill(trade.Purse, !Ordered);   // 저절로 할 때는 플레이어가 들고 나간 파츠를 다시 사지 않음
+                if (bench.Shelf.Refill(trade.Purse, !Ordered) > 0) sound.Pay();   // 저절로 할 때는 플레이어가 들고 나간 파츠를 다시 사지 않음
                 Ordered = false;
                 _state = State.Leave;
                 _wait = placeSeconds;

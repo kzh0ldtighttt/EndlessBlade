@@ -103,6 +103,7 @@ public class AssistantTidy : MonoBehaviour
         {
             var under = part.Body.position;
             under.y = walker.Feet.y;
+            if (Footprint.OnFloor(part.Body.position.y)) under = Vector3.MoveTowards(under, walker.Feet, pickReach);
             if (NavMesh.SamplePosition(under, out var hit, ReachSlack, NavMesh.AllAreas) && Go(hit.position, part.Body.position, State.ToPart)) { _target = part; return; }
             _skipped.Add(part);
         }
@@ -134,9 +135,10 @@ public class AssistantTidy : MonoBehaviour
         return room > 0;
     }
 
-    bool Go(Vector3 to, Vector3 lookAt, State state)
+    bool Go(Vector3 to, Vector3 at, State state)
     {
-        if (!walker.TravelTo(to, 1f, lookAt)) return false;
+        if (!walker.TravelTo(to, 1f, null)) return false;
+        _at = at;
         _trip = walker.Trip;
         _state = state;
         _stuck = 0f;
@@ -144,10 +146,11 @@ public class AssistantTidy : MonoBehaviour
         return true;
     }
 
-    void Handle(State state)
+    void Handle(State state, bool floor)
     {
         _state = state;
-        _wait = handleSeconds;
+        timeline.Begin(floor);
+        walker.Work(timeline.Step, _at);
     }
 
     bool Stuck()
@@ -159,12 +162,9 @@ public class AssistantTidy : MonoBehaviour
 
     void Lift(LoosePart part)
     {
-        float height = part.Size.y * 0.5f;
-        foreach (var c in _carried) height += c.Size.y;
-        part.Body.SetParent(walker.Card, true);
-        part.Body.localPosition = carryOffset + Vector3.up * height;
-        part.Body.localRotation = Quaternion.Euler(0f, 90f, 0f);
+        part.Body.gameObject.SetActive(false);
         _carried.Add(part);
+        hands.Show(_carried);
         sound.Pick(part.Part);
     }
 
@@ -177,6 +177,7 @@ public class AssistantTidy : MonoBehaviour
             else PutBack(c);   // 오는 사이 자리가 참
         }
         _carried.Clear();
+        hands.Show(_carried);
         if (placed) sound.Place(placed);   // 한꺼번에 내려놓으므로 한 번
     }
 
@@ -190,13 +191,15 @@ public class AssistantTidy : MonoBehaviour
 
     void PutBackAll()
     {
+        if (_carried.Count == 0) return;
         foreach (var c in _carried) PutBack(c);
         _carried.Clear();
+        hands.Show(_carried);
     }
 
     void PutBack(LoosePart part)
     {
-        part.Body.SetParent(null, true);
+        part.Body.gameObject.SetActive(true);
         if (!setDown.RestNear(part.Body, walker.Feet, out var pose)) pose = new Pose(walker.Feet + Vector3.up * part.Size.y * 0.5f, Quaternion.Euler(0f, part.Body.eulerAngles.y, 0f));
         part.Body.SetPositionAndRotation(pose.position, pose.rotation);
         parts.Floor.Add(part);

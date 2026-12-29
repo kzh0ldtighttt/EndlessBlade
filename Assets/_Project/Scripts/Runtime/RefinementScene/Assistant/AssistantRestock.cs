@@ -2,7 +2,9 @@ using UnityEngine;
 
 /// <summary>조수의 파츠 보충: 조립대 재고가 비고 소지금으로 채울 수 있으면, 배회 중 서 있을 때 조립대 옆으로 걸어가 도착한 뒤 값을 치르고 채운다.
 /// 가는 길에 다른 행동(구경·볼 꼬집기)이 끼어들거나 막히면 아무것도 치르지 않고 그만두고, retrySeconds 뒤 다시 살핀다.
-/// 플레이어가 시키면(Order) 채울 때까지 구경·메롱보다 먼저 고른다. 하던 행동은 끊지 않고 마친 뒤에 간다.</summary>
+/// 플레이어가 시키면(Order) 채울 때까지 구경·메롱보다 먼저 고른다. 하던 행동은 끊지 않고 마친 뒤에 간다.
+/// 값은 손이 트레이에 닿는 순간 한 번만 치르고 채운다.</summary>
+[DefaultExecutionOrder(10)]   // 도착한 프레임에 바로 자세를 잡도록 AssistantWalker 다음에
 public class AssistantRestock : MonoBehaviour
 {
     [SerializeField] AssistantWalker walker;
@@ -14,18 +16,18 @@ public class AssistantRestock : MonoBehaviour
     [SerializeField] AssistantTidy tidy;
     [Tooltip("조립대 옆 설 자리(앞에서부터 갈 수 있는 곳)")]
     [SerializeField] Transform[] spots;
-    [Tooltip("도착해서 채울 때까지, 채우고 돌아설 때까지(초)")]
-    [SerializeField, Min(0f)] float placeSeconds = 0.6f;
+    [SerializeField] HandleTimeline timeline = new HandleTimeline();
     [Tooltip("그만둔 뒤 다시 살피는 간격(초)")]
     [SerializeField, Min(0.1f)] float retrySeconds = 3f;
     [Tooltip("이만큼(초) 제자리면 막힌 것으로 보고 그만둠")]
     [SerializeField, Min(0.5f)] float stuckSeconds = 5f;
 
-    enum State { Watch, Go, Place, Leave }
+    enum State { Watch, Go, Place }
 
     State _state;
     int _trip;
     float _wait, _stuck;
+    bool _filled;   // 이번 걸음에서 손이 트레이에 닿음
     Vector3 _last;
 
     /// <summary>보충하러 가는 중이거나 채우는 중.</summary>
@@ -49,7 +51,7 @@ public class AssistantRestock : MonoBehaviour
     void Update()
     {
         if (Running && walker.Trip != _trip) { Stop(); return; }   // 다른 행동이 조수를 데려감: 이동은 그쪽이 맡음
-        if ((_state == State.Go || _state == State.Place) && !Ordered && tidy.Ordered) { Stop(); walker.Resume(); return; }   // 저절로 하던 유료 보충보다 시킨 정리가 먼저
+        if (Running && !_filled && !Ordered && tidy.Ordered) { Stop(); walker.Resume(); return; }   // 저절로 하던 유료 보충보다 시킨 정리가 먼저
         switch (_state)
         {
             case State.Watch:
@@ -59,7 +61,7 @@ public class AssistantRestock : MonoBehaviour
                 if (!Go()) _wait = retrySeconds;
                 return;
             case State.Go:
-                if (walker.Holding) { _state = State.Place; _wait = placeSeconds; return; }
+                if (walker.Holding) { _state = State.Place; timeline.Begin(false); walker.Work(timeline.Step, bench.Cradle.position); return; }
                 _stuck = (walker.Feet - _last).sqrMagnitude > 1e-6f ? 0f : _stuck + Time.deltaTime;
                 _last = walker.Feet;
                 if (_stuck < stuckSeconds) return;
@@ -67,14 +69,14 @@ public class AssistantRestock : MonoBehaviour
                 walker.Resume();
                 return;
             case State.Place:
-                if ((_wait -= Time.deltaTime) > 0f) return;
-                if (bench.Shelf.Refill(trade.Purse, !Ordered) > 0) sound.Pay();   // 저절로 할 때는 플레이어가 들고 나간 파츠를 다시 사지 않음
-                Ordered = false;
-                _state = State.Leave;
-                _wait = placeSeconds;
-                return;
-            case State.Leave:
-                if ((_wait -= Time.deltaTime) > 0f) return;
+                if (timeline.Tick(Time.deltaTime))
+                {
+                    if (bench.Shelf.Refill(trade.Purse, !Ordered) > 0) sound.Pay();   // 저절로 할 때는 플레이어가 들고 나간 파츠를 다시 사지 않음
+                    Ordered = false;
+                    _filled = true;
+                }
+                walker.Work(timeline.Step, bench.Cradle.position);
+                if (!timeline.Done) return;
                 Stop();
                 walker.Resume();
                 return;
@@ -85,9 +87,10 @@ public class AssistantRestock : MonoBehaviour
     {
         foreach (var s in spots)
         {
-            if (!walker.TravelTo(s.position, 1f, bench.Cradle.position)) continue;
+            if (!walker.TravelTo(s.position, 1f, null)) continue;
             _trip = walker.Trip;
             _state = State.Go;
+            _filled = false;
             _stuck = 0f;
             _last = walker.Feet;
             return true;

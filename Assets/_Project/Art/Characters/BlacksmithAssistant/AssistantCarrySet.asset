@@ -1,0 +1,154 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dac6215ecf2112a48b01fc8e78ef1c38, type: 3}
+  m_Name: AssistantCarrySet
+  m_EditorClassIdentifier: EndlessBlade.Runtime::AssistantCarrySet
+  front:
+    ready:
+      picture: {fileID: 2800000, guid: d7155f4c668041b6a7f8c26bf1964cc4, type: 3}
+      mask: {fileID: 2800000, guid: f681c7cfdf654d4891916c6a22c6815f, type: 3}
+      hand: {x: 255, y: 323}
+    stand:
+      picture: {fileID: 2800000, guid: f32b354b667344059afc2619d616d372, type: 3}
+      mask: {fileID: 2800000, guid: 5fbab7f081074433af55f2ecd64a8bd7, type: 3}
+      hand: {x: 255, y: 323}
+    halfKneel:
+      picture: {fileID: 2800000, guid: c7975998462349258719fe2d98d98248, type: 3}
+      mask: {fileID: 2800000, guid: 25642a5b313f454c8e2e41f3501cae14, type: 3}
+      hand: {x: 245, y: 650}
+    floorGrab:
+      picture: {fileID: 2800000, guid: 40adb6e3799042fdaa581b96a33b7f87, type: 3}
+      mask: {fileID: 2800000, guid: d47a831cb6b84547b7f26fec7d1e3336, type: 3}
+      hand: {x: 250, y: 765}
+    benchGrab:
+      picture: {fileID: 2800000, guid: 23843ecf96614f3f8f28c595ce4ae663, type: 3}
+      mask: {fileID: 2800000, guid: 368d489d823a457f89f27f70f75aa74f, type: 3}
+      hand: {x: 150, y: 336}
+    walk:
+    - picture: {fileID: 2800000, guid: df194e7cffc6475a93205d7dc190573e, type: 3}
+      mask: {fileID: 2800000, guid: 01a0469e16f849ce9b71af91bc6e40bb, type: 3}
+      hand: {x: 256, y: 317}
+    - picture: {fileID: 2800000, guid: 843509a7ed0048299d968a3adb0b7900, type: 3}
+      mask: {fileID: 2800000, guid: dc06c508fb1f445cb9fc5ce2222ee46c, type: 3}
+      hand: {x: 256, y: 317}
+    - picture: {fileID: 2800000, guid: ea04d5452a01467ca5c9842e9b5a2286, type: 3}
+      mask: {fileID: 2800000, guid: bd7c75f16f374d768330640b8677a1e3, type: 3}
+      hand: {x: 256, y: 317}
+    - picture: {fileID: 2800000, guid: bc05800517ba4d98959a11d97f758d20, type: 3}
+      mask: {fileID: 2800000, guid: ab7ce5122b6a474cb000a33df13f58fa, type: 3}
+      hand: {x: 256, y: 317}
+    phase: 0
+  rear:
+    ready:
+      picture: {fileID: 2800000, guid: 806f7ab0f3c64e37ac66a28401831b79, type: 3}
+      mask: {fileID: 2800000, guid: 9f127e185e1f46eb8f6f25b0cedf0e22, type: 3}
+      hand: {x: 256, y: 317}
+    stand:
+      picture: {fileID: 2800000, guid: 5cf905bff28d4db283879ff36180a41d, type: 3}
+      mask: {fileID: 2800000, guid: 22aa0271fde9479481336ada589db6fc, type: 3}
+      hand: {x: 256, y: 317}
+    halfKneel:
+      picture: {fileID: 2800000, guid: b37d63a7065a4586b1ac90d0733b9364, type: 3}
+      mask: {fileID: 2800000, guid: 20c17a5d297b4a0e8664586ff16ccca1, type: 3}
+      hand: {x: 256, y: 317}
+    floorGrab:
+      picture: {fileID: 2800000, guid: 7c590834a8634e9892558c2eb7b50e89, type: 3}
+      mask: {fileID: 2800000, guid: 97d18e92ca344e1aad7a5465e6254ad4, type: 3}
+      hand: {x: 256, y: 317}
+    benchGrab:
+      picture: {fileID: 2800000, guid: d5c9fd9f232f43e19882df21719b7582, type: 3}
+      mask: {fileID: 2800000, guid: 09673117de684f08946f8e9f5b99e816, type: 3}
+      hand: {x: 256, y: 317}
+    walk:
+    - picture: {fileID: 2800000, guid: 603ad1aec5574a2d9966cbf4eff7bea5, type: 3}
+      mask: {fileID: 2800000, guid: 6f9ab8c3de364008b51ce75537657f40, type: 3}
+      hand: {x: 256, y: 317}
+    - picture: {fileID: 2800000, guid: 904608e927784ab3abaaa34619c9dc2e, type: 3}
+      mask: {fileID: 2800000, guid: 3b62132d8bfe4d17a3594f6e7689da55, type: 3}
+      hand: {x: 256, y: 317}
+    - picture: {fileID: 2800000, guid: 0512e63bf819433d9f19d3e72c3c3ca1, type: 3}
+      mask: {fileID: 2800000, guid: 76b17ba64f1246d99742f7be57274e5c, type: 3}
+      hand: {x: 256, y: 317}
+    - picture: {fileID: 2800000, guid: 2695a4ae5a2e4e789b9033897447dab1, type: 3}
+      mask: {fileID: 2800000, guid: eeccb607c8d44abc81153c9bdef73d47, type: 3}
+      hand: {x: 256, y: 317}
+    phase: 0.5
+  left:
+    ready:
+      picture: {fileID: 2800000, guid: 39d0f348802c450d91d3b743627bf5fa, type: 3}
+      mask: {fileID: 2800000, guid: ba3b507d09734ff3bc504b8d8815a965, type: 3}
+      hand: {x: 155, y: 350}
+    stand:
+      picture: {fileID: 2800000, guid: 260a3f6250364da39fdf7b2be367fba9, type: 3}
+      mask: {fileID: 2800000, guid: 159ff1c6ff3849a49b541bd5ae8c7c1e, type: 3}
+      hand: {x: 155, y: 350}
+    halfKneel:
+      picture: {fileID: 2800000, guid: f4a0a8856fd84b66b4efeb442a45f5d1, type: 3}
+      mask: {fileID: 2800000, guid: 2eca6996cc114a24bf49c7e3ab87a349, type: 3}
+      hand: {x: 95, y: 580}
+    floorGrab:
+      picture: {fileID: 2800000, guid: e23b079da67e4d8b9c5df80743be1604, type: 3}
+      mask: {fileID: 2800000, guid: b0bc3ee782ee40a2b06c3b03e290d732, type: 3}
+      hand: {x: 205, y: 770}
+    benchGrab:
+      picture: {fileID: 2800000, guid: d3a65b2856ba499ca98ae7a1e304140a, type: 3}
+      mask: {fileID: 2800000, guid: 9156f41fc9c045b59eec3d569382deb7, type: 3}
+      hand: {x: 105, y: 330}
+    walk:
+    - picture: {fileID: 2800000, guid: 716448af219a40a58f40a976ff4836d1, type: 3}
+      mask: {fileID: 2800000, guid: 59c0c8b9a4b24a8d980e5f132876872b, type: 3}
+      hand: {x: 159, y: 313}
+    - picture: {fileID: 2800000, guid: 60a483c161d64a29baae7ba574478d0f, type: 3}
+      mask: {fileID: 2800000, guid: ed50a209d3eb40bf9d34110a010c5a6c, type: 3}
+      hand: {x: 147, y: 316}
+    - picture: {fileID: 2800000, guid: 83d4969375924f98934906e7e8cf6e33, type: 3}
+      mask: {fileID: 2800000, guid: a942bd71217e44e6a324e11eca751157, type: 3}
+      hand: {x: 157, y: 311}
+    - picture: {fileID: 2800000, guid: dfc7a58a9b9c404e96b0c8359aa69508, type: 3}
+      mask: {fileID: 2800000, guid: e52692f5fd6d408583f32fce8bf99895, type: 3}
+      hand: {x: 154, y: 313}
+    phase: 0.5
+  right:
+    ready:
+      picture: {fileID: 2800000, guid: 69e88dc522dd4e7a9ea1eaff2b7cdb98, type: 3}
+      mask: {fileID: 2800000, guid: ecc31ac5fa7f4d57ac6aad34bdc5edf5, type: 3}
+      hand: {x: 375, y: 300}
+    stand:
+      picture: {fileID: 2800000, guid: 1ae4c65395774dfcbef7b8a80c6ae09f, type: 3}
+      mask: {fileID: 2800000, guid: 783ccee53e98447abd5f0e56dd04a094, type: 3}
+      hand: {x: 375, y: 300}
+    halfKneel:
+      picture: {fileID: 2800000, guid: 7bff48d49bba4e6d8bcb254a22d51999, type: 3}
+      mask: {fileID: 2800000, guid: 1958c5ae220f44c390902970e686479c, type: 3}
+      hand: {x: 445, y: 645}
+    floorGrab:
+      picture: {fileID: 2800000, guid: a09c0f7337d2464697ec27b48d428f96, type: 3}
+      mask: {fileID: 2800000, guid: 1cc727f4b9d84778b1e7c60f42f15872, type: 3}
+      hand: {x: 345, y: 765}
+    benchGrab:
+      picture: {fileID: 2800000, guid: f2999dd752b2401994efe3f6d80a3700, type: 3}
+      mask: {fileID: 2800000, guid: 744116f365f345598aa95af24be6c83b, type: 3}
+      hand: {x: 380, y: 317}
+    walk:
+    - picture: {fileID: 2800000, guid: 77af76998a7d4912a8dbf2e921c3e8e4, type: 3}
+      mask: {fileID: 2800000, guid: 0062f28aba3843a5b5e7b19c187e2019, type: 3}
+      hand: {x: 352, y: 323}
+    - picture: {fileID: 2800000, guid: 91666871b62a40a8b42168a7972cf8aa, type: 3}
+      mask: {fileID: 2800000, guid: 4fc79300b18d41648b688ab7e5f9548a, type: 3}
+      hand: {x: 348, y: 318}
+    - picture: {fileID: 2800000, guid: 75d253f6d82d408da8114914edfcac69, type: 3}
+      mask: {fileID: 2800000, guid: c9396f9483c34d599838782f54852624, type: 3}
+      hand: {x: 360, y: 315}
+    - picture: {fileID: 2800000, guid: 527fc62d7d99435a811f034deb4a0f9a, type: 3}
+      mask: {fileID: 2800000, guid: a11970b97e2244ad8c47debeed786d98, type: 3}
+      hand: {x: 363, y: 313}
+    phase: 0

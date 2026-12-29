@@ -23662,6 +23662,7 @@ GameObject:
   - component: {fileID: 1158519638}
   - component: {fileID: 1158519640}
   - component: {fileID: 1158519641}
+  - component: {fileID: 1158519642}
   m_Layer: 0
   m_Name: BlacksmithAssistant
   m_TagString: Untagged
@@ -23691,6 +23692,8 @@ MonoBehaviour:
   - {fileID: 1194134682}
   - {fileID: 1328242264}
   face: {fileID: 1158519634}
+  carry: {fileID: 11400000, guid: c828d5433f64ff1488cad3f016087d8c, type: 2}
+  parts: {fileID: 1158519642}
   viewer: {fileID: 1327036953}
   halfSize: {x: 0.7, y: 0.7}
   stepRange: {x: 0.4, y: 1}
@@ -24038,7 +24041,19 @@ MonoBehaviour:
   spots:
   - {fileID: 2142400880}
   - {fileID: 1165390805}
-  placeSeconds: 0.6
+  timeline:
+    floorSeconds:
+    - 0.2
+    - 0.27
+    - 0.2
+    - 0.32
+    - 0.34
+    - 0.25
+    benchSeconds:
+    - 0.2
+    - 0.3
+    - 0.3
+    - 0.25
   retrySeconds: 3
   stuckSeconds: 5
 --- !u!114 &1158519641
@@ -24061,9 +24076,63 @@ MonoBehaviour:
   spots:
   - {fileID: 2142400880}
   - {fileID: 1165390805}
-  carryOffset: {x: 0, y: 0.75, z: -0.14}
-  handleSeconds: 0.4
+  hands: {fileID: 1158519642}
+  timeline:
+    floorSeconds:
+    - 0.2
+    - 0.27
+    - 0.2
+    - 0.32
+    - 0.34
+    - 0.25
+    benchSeconds:
+    - 0.2
+    - 0.3
+    - 0.3
+    - 0.25
+  pickReach: 0.15
   stuckSeconds: 5
+--- !u!114 &1158519642
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1158519631}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22ee788a82e5bff4b99a6b7e8d4957c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::AssistantParts
+  body: {fileID: 1171964519}
+  looks:
+  - part: {fileID: 11400000, guid: 5f79c170260139049ab065796408c0df, type: 2}
+    picture: {fileID: 2800000, guid: a5d6b8d018d34385b24c0f338a989b72, type: 3}
+  - part: {fileID: 11400000, guid: b88fd0c42e5291d45a17c2142698b22e, type: 2}
+    picture: {fileID: 2800000, guid: 137c95f228cc42b6b9749beabdbaf97f, type: 3}
+  - part: {fileID: 11400000, guid: e032be1c78d79464bbbd33ad6376f73f, type: 2}
+    picture: {fileID: 2800000, guid: ba298371a906406c9fef2da7f9a20e7d, type: 3}
+  - part: {fileID: 11400000, guid: 62bd3834469d4c4439b32d82cd9e764f, type: 2}
+    picture: {fileID: 2800000, guid: b22458ad1d9e4aa89cd131cde6d179b5, type: 3}
+  - part: {fileID: 11400000, guid: 2c8ccbbcd5e94d19a3aa2e8de24274e9, type: 2}
+    picture: {fileID: 2800000, guid: f3017395dac74c818f133a767043b060, type: 3}
+  - part: {fileID: 11400000, guid: 048c389c4d1f5774fb25093c875eeddb, type: 2}
+    picture: {fileID: 2800000, guid: 564a9de37c9049eab6fcd7a80355a032, type: 3}
+  - part: {fileID: 11400000, guid: 5af3752740d8e3642966bbf82e442037, type: 2}
+    picture: {fileID: 2800000, guid: c8ab4b6424694ba0b2d2ec5b591cc6dc, type: 3}
+  - part: {fileID: 11400000, guid: bdbfaee42e05cce4095d517d9e920fa1, type: 2}
+    picture: {fileID: 2800000, guid: 2a7adaea1abf4901a6ba8139daf52d85, type: 3}
+  - part: {fileID: 11400000, guid: 07c5fc5a104721e4b9c6f3ff1c8c6076, type: 2}
+    picture: {fileID: 2800000, guid: 8342e31fd36f4a78843ef61ccb35d5c1, type: 3}
+  - part: {fileID: 11400000, guid: e8cc6add7daa3a8489e43796242211ce, type: 2}
+    picture: {fileID: 2800000, guid: f4319094496f43be922d553905e9f5f1, type: 3}
+  - part: {fileID: 11400000, guid: 124278a03c863014198bc143d9feacb0, type: 2}
+    picture: {fileID: 2800000, guid: 0c6064a876c1419182a43f2e7afd9439, type: 3}
+  - part: {fileID: 11400000, guid: 64a6760c3b8fce5408c26f0d31b60a03, type: 2}
+    picture: {fileID: 2800000, guid: 38ab9cc42c70466b9984f0f080815038, type: 3}
+  gaps: {x: 0.01, y: 0.002}
+  stackStep: 0.3
+  plainHand: {x: 256, y: 420}
 --- !u!1 &1158966024
 GameObject:
   m_ObjectHideFlags: 0

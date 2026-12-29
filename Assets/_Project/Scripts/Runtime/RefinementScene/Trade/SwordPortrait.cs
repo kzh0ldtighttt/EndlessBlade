@@ -61,7 +61,8 @@ public static class SwordPortrait
         finally
         {
             rig.SetActive(false);   // Destroy는 프레임 끝이라 다음 장에 겹치지 않게 바로 끈다
-            Object.Destroy(rig);
+            if (Application.isPlaying) Object.Destroy(rig);
+            else Object.DestroyImmediate(rig);   // 에디터에서 그림을 뽑을 때
         }
     }
 

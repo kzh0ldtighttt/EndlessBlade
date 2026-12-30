@@ -9,6 +9,8 @@ public class TradeHud : MonoBehaviour
     [SerializeField] IconLabel money;
     [Header("받은 계약(지금 값/최소치)")]
     [SerializeField] GameObject order;
+    [Tooltip("받은 계약·칼날 수치 칸이 나타나고 사라지는 시간(초)")]
+    [SerializeField, Min(0f)] float orderFade = 0.3f;
     [SerializeField] RawImage orderDesign;
     [SerializeField] IconLabel orderGrind, orderQuench;
     [Tooltip("보수 금액(수리 의뢰만)")]
@@ -38,6 +40,8 @@ public class TradeHud : MonoBehaviour
     int _checkKey = -1;
     TradeNeed _need;   // 받은 계약의 최소치
     int _grind = -1, _quench = -1;   // 마지막으로 보인 지금 값(-1 = 아직 없음)
+    CanvasGroup _orderGroup;
+    bool _orderOn;   // 나타나 있어야 함(사라지는 동안에는 false인 채 마지막 값이 남음)
     bool _revealing, _rush;   // _rush: 순서를 기다리지 않고 나머지를 바로 띄움
 
     /// <summary>정산 결과가 떠 있음(E로 확인할 때까지).</summary>
@@ -45,6 +49,8 @@ public class TradeHud : MonoBehaviour
 
     void Awake()
     {
+        _orderGroup = order.GetComponent<CanvasGroup>();
+        _orderGroup.alpha = 0f;
         order.SetActive(false);
         check.SetActive(false);
         result.SetActive(false);
@@ -69,13 +75,13 @@ public class TradeHud : MonoBehaviour
 
     public void ShowPurse(Purse purse) => money.Count(purse.Money);
 
-    public void HideOrder() => order.SetActive(false);
+    public void HideOrder() => _orderOn = false;   // 다 흐려지면 Update가 끔
 
     /// <summary>timed = 제한 시간이 있는 제작 주문(수리 의뢰는 null).</summary>
     public void ShowOrder(in TradeNeed o, SwordOrder timed = null)
     {
         _checkKey = -1;   // 다음 주문의 확인표는 새 최소치로
-        order.SetActive(true);
+        TurnOnOrder();
         orderDesign.enabled = true;
         SetDesign(orderDesign, o.design);
         _need = o;
@@ -90,7 +96,7 @@ public class TradeHud : MonoBehaviour
     /// <summary>의뢰가 없을 때 칼날의 지금 연마율·담금질 횟수만(목표 없음). 도안의 레이아웃 자리는 남겨 의뢰가 있을 때와 같은 높이에 표시한다.</summary>
     public void ShowFree(int grindPercent, int quenches)
     {
-        if (order.activeSelf && grindPercent == _grind && quenches == _quench) return;
+        if (_orderOn && grindPercent == _grind && quenches == _quench) return;
         (_grind, _quench) = (grindPercent, quenches);
         orderDesign.gameObject.SetActive(true);
         orderDesign.enabled = false;
@@ -98,6 +104,12 @@ public class TradeHud : MonoBehaviour
         orderTimer.gameObject.SetActive(false);
         orderGrind.Show(grindPercent + "%");
         orderQuench.Show(quenches.ToString());
+        TurnOnOrder();
+    }
+
+    void TurnOnOrder()
+    {
+        _orderOn = true;
         order.SetActive(true);
     }
 
@@ -189,6 +201,11 @@ public class TradeHud : MonoBehaviour
 
     void Update()
     {
+        if (order.activeSelf)
+        {
+            _orderGroup.alpha = Mathf.MoveTowards(_orderGroup.alpha, _orderOn ? 1f : 0f, orderFade > 0f ? Time.deltaTime / orderFade : 1f);
+            if (!_orderOn && _orderGroup.alpha <= 0f) order.SetActive(false);
+        }
         if (_hideAt > 0f && Time.time >= _hideAt) { _hideAt = 0f; result.SetActive(false); }
     }
 }

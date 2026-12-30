@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-/// <summary>기름 담금질 통(CoalBarrel). 집게로 든 칼날을 통 입구 위에 칼끝을 아래로 정렬한 뒤(옆 이동은 여기서만) 날 몸체 밑동이 잠길 때까지 수직으로 담그고,
+/// <summary>기름 담금질 통(CoalBarrel). 집게로 든 칼날을 통 정중앙 위에 수직으로 세운 뒤(옆 이동은 여기서만) 그대로 곧게 담그고(바닥·벽·입구에 닿기 전까지. 긴 칼날은 덜 잠겨도 됨),
 /// 다 식으면 날 전체가 입구를 빠져나올 때까지 수직으로 꺼낸다(PoseTween 재사용, 일시 정지 땐 멈춤).
 /// 칼끝이 기름 수면(별도 오브젝트)에 처음 닿는 순간 연기·치익 소리를 한 번 내고, 수면 물결·지속 연기·기포는 QuenchFx에 맡긴다(닿음·빠짐 시점만 알림).</summary>
 public class QuenchBarrel : MonoBehaviour
@@ -18,13 +18,11 @@ public class QuenchBarrel : MonoBehaviour
     [SerializeField] QuenchFx fx;
     [Tooltip("기름 상태(쓴 횟수·색·갈기)")]
     [SerializeField] BarrelOil state;
-    [Tooltip("긴 칼날이 수직에서 기울 수 있는 최대 각도(도). 손잡이 쪽이 플레이어 쪽")]
-    [SerializeField, Range(0f, 80f)] float tilt = 15f;
-    [Tooltip("수면에서 통 안쪽 바닥까지 깊이(m). 칼끝은 날 몸체 밑동이 잠길 때까지 들어가되 여기 닿지 않음")]
+    [Tooltip("수면에서 통 안쪽 바닥까지 깊이(m). 칼끝은 여기 닿지 않음")]
     [SerializeField, Min(0.1f)] float oilDepth = 0.87f;
-    [Tooltip("칼끝과 바닥, 가드·손잡이와 통 입구 사이에 남길 간격(m)")]
+    [Tooltip("칼끝과 바닥, 칼날과 통 벽·입구, 가드와 수면 사이에 남길 간격(m)")]
     [SerializeField, Min(0f)] float clearance = 0.015f;
-    [Tooltip("통을 통과하는 경로에서 가장 좁은 안쪽 반지름(m)")]
+    [Tooltip("통에서 가장 좁은 안쪽 반지름(m)")]
     [SerializeField, Min(0.01f)] float innerRadius = 0.256f;
     [Tooltip("수면에서 통 입구 가장자리 꼭대기까지 높이(m)")]
     [SerializeField, Min(0f)] float rimHeight = 0.16f;
@@ -51,90 +49,48 @@ public class QuenchBarrel : MonoBehaviour
         var t = ore.transform;
         var away = Vector3.ProjectOnPlane(oil.position - viewer.position, Vector3.up);
         away = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.forward;
-        float body = ore.Length * (1f - ore.Design.tang);
-        var axis = Vector3.Cross(Vector3.down, away);
-        float best = float.NegativeInfinity, depth = 0f, tipOffset = 0f;
-        var tipDir = Vector3.down;
-        var rot = Quaternion.LookRotation(tipDir, away);
-        // 긴 날은 여러 각도를 비교해 벽과 바닥 여유를 유지하면서 날 몸체를 가장 많이 담근다.
-        for (float angle = 5f; angle <= tilt; angle += 1f)
-        {
-            var direction = Quaternion.AngleAxis(angle, axis) * Vector3.down;
-            var rotation = Quaternion.LookRotation(direction, away);
-            float projection = body * -direction.y;
-            float safeDepth = Mathf.Min(oilDepth - clearance - 0.006f, projection + 0.007f);
-            float offset;
-            if (!TryCenterPath(ore, rotation, away, safeDepth, out offset))
-            {
-                float low = 0f, high = safeDepth;
-                for (int step = 0; step < 8; step++)
-                {
-                    float middle = (low + high) * 0.5f;
-                    if (TryCenterPath(ore, rotation, away, middle, out _)) low = middle;
-                    else high = middle;
-                }
-                safeDepth = low;
-                if (!TryCenterPath(ore, rotation, away, safeDepth, out offset)) continue;
-            }
-            if (safeDepth - projection <= best) continue;
-            best = safeDepth - projection;
-            depth = safeDepth;
-            tipOffset = offset;
-            tipDir = direction;
-            rot = rotation;
-            if (best >= 0.0069f) break;
-        }
-        var tip = rot * ore.TipLocal;
+        var rot = Quaternion.LookRotation(Vector3.down, away);
+        var tip = rot * ore.TipLocal;   // 폭·두께의 가운데라 휘거나 비대칭인 칼날도 통 가운데에 온다
+        float depth = Depth(ore);
 
-        Vector3 At(float height) => oil.position + away * tipOffset + Vector3.up * height - tip;
-        Vector3 Waterline() => WaterlineOf(t.position + t.rotation * ore.TipLocal, tipDir);
+        Vector3 At(float height) => oil.position + Vector3.up * height - tip;
+        Vector3 Contact() => oil.position;
         float above = rimHeight + rimClearance;
         float speed = Mathf.Max(depth, 0.01f) / dipSeconds;   // 수직 이동 속도(m/초)
         yield return PoseTween.Move(t, At(above), rot, moveSeconds, 0.1f);    // 입구 위 정렬
         yield return Straight(t, At(0f), above / speed);                       // 수직으로 내려 수면에 닿음
-        var contact = oil.position + away * tipOffset;
-        Splash(contact);
-        if (fx) fx.Enter(contact, dipSeconds, Waterline, Cooling);
+        Splash(oil.position);
+        if (fx) fx.Enter(oil.position, dipSeconds, Contact, Cooling);
         onSurface();
         yield return Straight(t, At(-depth), dipSeconds);
         while (!cooled()) yield return null;
         yield return Straight(t, At(0f), depth / speed);                       // 칼끝이 수면을 빠져나옴
-        if (fx) fx.Exit(Waterline());
+        if (fx) fx.Exit(oil.position);
         yield return Straight(t, At(above), above / speed);                    // 날 전체가 입구를 빠져나올 때까지 수직(같은 속도)
     }
 
-    // 수직으로 내릴 때 입구를 지나는 점마다 허용되는 칼끝의 수평 위치를 교집합으로 좁힌다.
-    // 가드가 테두리 안에 들어가면 수면까지 함께 내릴 수 있다.
-    bool TryCenterPath(OreView ore, Quaternion rot, Vector3 away, float depth, out float offset)
+    /// <summary>수직으로 세운 칼날의 칼끝이 수면 아래로 내려가는 깊이: 날 몸체가 다 잠기거나, 바닥·벽·입구·가드가 닿기 직전까지.</summary>
+    float Depth(OreView ore)
     {
-        float radius = innerRadius - clearance;
-        float min = -radius, max = radius;
-        var across = Vector3.Cross(Vector3.up, away);
         var tip = ore.TipLocal;
-        void Include(Vector3 point)
+        float depth = Mathf.Min(oilDepth - clearance, ore.Length * (1f - ore.Design.tang)), radius = innerRadius - clearance;
+        // 통보다 넓은 점은 입구 위에, 가드·손잡이는 수면 위에 남긴다
+        void Limit(Vector3 point, bool fitting)
         {
-            var relative = rot * (point - tip);
-            if (relative.y > depth + rimHeight + clearance) return;
-            float x = Vector3.Dot(relative, across);
-            float center = -Vector3.Dot(relative, away);
-            if (Mathf.Abs(x) > radius) { min = 1f; max = -1f; return; }
-            float span = Mathf.Sqrt(radius * radius - x * x);
-            min = Mathf.Max(min, center - span);
-            max = Mathf.Min(max, center + span);
+            float room = tip.z - point.z - clearance;
+            if (fitting) depth = Mathf.Min(depth, room);
+            if (new Vector2(point.x - tip.x, point.y - tip.y).sqrMagnitude > radius * radius) depth = Mathf.Min(depth, room - rimHeight);
         }
 
-        foreach (var point in ore.ShapePoints) Include(point);
+        foreach (var point in ore.ShapePoints) Limit(point, false);
         var fittings = ore.ActiveFittings;
         if (fittings)
-        {
             foreach (var part in fittings.GetComponentsInChildren<MeshFilter>())
             {
                 var toOre = ore.transform.worldToLocalMatrix * part.transform.localToWorldMatrix;
-                foreach (var point in part.sharedMesh.vertices) Include(toOre.MultiplyPoint3x4(point));
+                foreach (var point in part.sharedMesh.vertices) Limit(toOre.MultiplyPoint3x4(point), true);
             }
-        }
-        offset = (min + max) * 0.5f;
-        return min <= max;
+        return Mathf.Max(0f, depth);
     }
 
     /// <summary>자세는 그대로 두고 일정한 속도로 곧게 옮긴다(닿는 순간이 정확히 끝 프레임).</summary>
@@ -148,14 +104,6 @@ public class QuenchBarrel : MonoBehaviour
             if (k >= 1f) yield break;   // 도착 프레임에 바로 다음 동작(수면 접촉 소리)으로
             yield return null;
         }
-    }
-
-    /// <summary>칼날(칼끝 tip, 방향 dir = 칼끝 쪽)이 수면 높이를 지나는 점. 칼끝이 수면 위면 칼끝 바로 아래 수면.</summary>
-    Vector3 WaterlineOf(Vector3 tip, Vector3 dir)
-    {
-        float below = oil.position.y - tip.y;
-        if (below <= 0f || dir.y > -1e-3f) return new Vector3(tip.x, oil.position.y, tip.z);
-        return tip - dir * (below / -dir.y);
     }
 
     void Splash(Vector3 point)

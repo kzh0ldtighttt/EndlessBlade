@@ -172,7 +172,7 @@ public class ForgingMotions : MonoBehaviour
     public IEnumerator LiftFromGrind()
     {
         yield return Place(ore.transform.position + Vector3.up * anvilClearance, ore.transform.rotation, 0f);
-        yield return tongs.Carry();
+        yield return tongs.Carry(keepRoll: true);
     }
 
     IEnumerator PlaceAndRelease(Pose rest)

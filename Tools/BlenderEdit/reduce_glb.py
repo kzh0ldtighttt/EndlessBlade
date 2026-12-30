@@ -1,13 +1,14 @@
 """VARCO GLB 하나를 목표 삼각형 수로 감면하고 방향·크기·피벗(바닥 가운데)을 맞춰 새 GLB로 저장한다.
 
 실행(프로젝트 루트):
-  blender -b --factory-startup --python Tools/BlenderEdit/reduce_glb.py -- <in.glb> <out.glb> <이름> --tris N [--yaw 도] [--size 폭 높이 길이] [--keep-normals] [--flatten-bottom 높이] [--sharp 도] [--tilt 앞뒤도 좌우도] [--rest 도]
+  blender -b --factory-startup --python Tools/BlenderEdit/reduce_glb.py -- <in.glb> <out.glb> <이름> --tris N [--yaw 도] [--size 폭 높이 길이] [--keep-normals] [--flatten-bottom 높이] [--sharp 도] [--tilt 앞뒤도 좌우도] [--rest 도] [--settle m]
   --keep-normals: 감면 전 법선을 감면 결과에 옮긴다(감면 뒤 면이 얼룩지게 반사될 때, 2026-12-21 FlatWall).
   --flatten-bottom: 바닥에서 이 높이(원본 단위) 아래 꼭짓점을 그 높이로 눌러 둥근 배를 평평하게(면·UV 유지, 2026-12-30 금 원석).
   --sharp: 이웃 면 각도가 이보다 크면 모서리를 나눠 각지게(실행 중 법선을 다시 계산해도 유지, 2026-12-30 자철석).
   --center: 피벗을 바닥 가운데 대신 부피 가운데로(칼날 파츠: BladeA·B와 같은 가운데 피벗, 2026-12-21).
   --tilt: yaw 뒤에 긴 축을 드는 각도·긴 축 둘레로 굴리는 각도(어느 면을 밑으로 둘지 고를 때).
   --rest: 이 각도 안에서 살짝 기울여, 바닥에 세 점이 닿고 무게중심이 그 안쪽에 가장 깊이 드는 자세로 놓는다(밑면을 깎지 않고 안정적으로 놓기, 2026-12-30 광석).
+  --settle: --rest 뒤 바닥에서 이 높이(m) 아래 꼭짓점만 눌러 뾰족한 접점을 작은 면으로(1~2mm. 접점이 늘고 무게중심 여유가 커짐).
   --yaw: 위쪽 축 회전. --size: Unity 기준 x y z(m), 축마다 맞추므로 원본 비율에서 벗어난 정도를 출력한다.
 """
 import sys, math
@@ -97,6 +98,10 @@ fit()
 if "--rest" in a:
     o.data.transform(rest(float(a[a.index("--rest") + 1])))
     fit()   # 돌린 뒤 크기·피벗을 다시 맞춤(축마다 늘려도 접점과 무게중심의 안팎은 그대로)
+if "--settle" in a:
+    cut = float(a[a.index("--settle") + 1])
+    for v in o.data.vertices: v.co.z = max(v.co.z, cut)
+    fit()
 o.name = o.data.name = name
 print(f"triangles {before} -> {len(o.data.polygons)}")
 bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", export_image_format="AUTO")

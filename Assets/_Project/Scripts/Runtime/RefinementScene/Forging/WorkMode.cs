@@ -126,7 +126,7 @@ public class WorkMode : MonoBehaviour
     public WorkStation HammerAt => motions.Hammer.Parked ? _hammerAt : motions.Hammer.Dropped ? null : toolRack;
     /// <summary>판정 상자가 조립대 트레이의 파츠임.</summary>
     public bool OnTray(Collider touch) => assembly && assembly.PickOf(touch) != null;
-    /// <summary>들어가는 사이 재료가 식어 모루에 올리지 못하고 도로 나옴(동작 불가음).</summary>
+    /// <summary>들어가는 사이 재료가 식거나 길이 막혀 모루에 올리지 못하고 도로 나옴(동작 불가음).</summary>
     public event System.Action AnvilRefused;
     /// <summary>마지막 Enter·Handle이 임시 물건을 치울 자리가 없거나 모루 앞에 설 수 없어 취소됨(동작 불가음).</summary>
     public bool ClearFailed { get; private set; }
@@ -199,8 +199,8 @@ public class WorkMode : MonoBehaviour
 
     bool AnvilReady => LooseOnAnvil() ? motions.Tongs.InHand && motions.Hammer.InHand : motions.Hammer.InHand || !forging.NeedsHammer;
 
-    /// <summary>올릴 재료(모루에 던져 둔 것이나 집게로 문 것)를 지금은 두드릴 수 없음: 덜 달궜거나 모루 차례가 아님.</summary>
-    bool Unworkable => LooseOnAnvil() is OreView waiting ? !forging.CanAnvilOf(waiting) : motions.Tongs.Holding && !forging.CanAnvil;
+    /// <summary>올릴 재료(모루에 던져 둔 것이나, 집게를 들고 문 것·맨손에 든 것)를 지금은 두드릴 수 없음: 덜 달궜거나 모루 차례가 아님.</summary>
+    bool Unworkable => LooseOnAnvil() is OreView waiting ? !forging.CanAnvilOf(waiting) : HeldItem && motions.Tongs.InHand && !forging.CanAnvil;
 
     /// <summary>모루를 쓸 준비는 됐는데 재료를 두드릴 수 없거나 손님 검의 손잡이가 뿔 쪽이라 들어갈 수 없음(E를 누른 순간 동작 불가음).</summary>
     public bool AnvilBlocks(AimKind aimed, WorkStation station) =>
@@ -373,6 +373,7 @@ public class WorkMode : MonoBehaviour
         yield return framing.Enter(IsAssembly(station) ? assembly.LookPoint : IsDye(station) ? dye.LookPoint : forging.LookTarget(station.Stand), station.WorkFov, spot);
         if (framing.Cancelled)   // 옮겨 서는 도중 조수가 막음: 작업 모드 없이 원래 시선·화각으로
         {
+            if (station == anvil) AnvilRefused?.Invoke();
             forging.Station = null;
             yield return framing.Exit();
             Working = false;

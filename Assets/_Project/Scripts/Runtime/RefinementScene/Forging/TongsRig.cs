@@ -54,6 +54,7 @@ public class TongsRig : MonoBehaviour, IHandTool
     Mode _mode;
     OreView _ore;
     Quaternion _grasp, _graspFrom;   // 집게 기준 재료 각도(문 동안 고정), Carry 시작 때의 값
+    bool _keepRoll;                  // 이번 Carry로 옮기는 동안 턱 회전 고정
     bool _still;                     // 재료가 움직여도 집게 방향은 _stillAt 그대로(무는 점만 따라감)
     Quaternion _stillAt;             // 그 방향(월드)
     Quaternion _heading;             // 몸 방향 기준 집게 각도
@@ -85,9 +86,11 @@ public class TongsRig : MonoBehaviour, IHandTool
     }
 
     /// <summary>손에 든다. 재료를 물고 있으면 지금 문 각도 그대로 함께 든다.
+    /// keepRoll = 옮기는 동안 턱의 물림 회전을 그대로 둠(뒤집힌 칼날이 턱 안에서 제자리로 돌 때 손까지 따라 뒤집히지 않게).
     /// 긴 소재는 물린 점을 축으로 집게 방향에 맞춰 돌려 든다(집게째 돌리면 왼손목이 꺾임). pick = 집기·놓기(배율 적용), 담금질은 false.</summary>
-    public IEnumerator Carry(float floor = float.NegativeInfinity, bool pick = true)
+    public IEnumerator Carry(float floor = float.NegativeInfinity, bool pick = true, bool keepRoll = false)
     {
+        _keepRoll = keepRoll;
         _carryFloor = floor;
         if (_ore)
         {
@@ -274,7 +277,8 @@ public class TongsRig : MonoBehaviour, IHandTool
             Bite(_gripped);
             jaw.Grip(_gripped);
         }
-        if (jaw && _ore && !_still) jaw.SetRollOffset(_biteRoll = TongsAngles.BiteRoll(transform.up, _ore.transform.up, grip.forward, _biteRoll));
+        if (_blend >= 1f) _keepRoll = false;
+        if (jaw && _ore && !_still && !_keepRoll) jaw.SetRollOffset(_biteRoll = TongsAngles.BiteRoll(transform.up, _ore.transform.up, grip.forward, _biteRoll));
         if (_mode != Mode.Carry || !_ore) return;
         _ore.transform.rotation = transform.rotation * Quaternion.Slerp(_graspFrom, _grasp, s);
         _ore.transform.position += grip.position - _ore.transform.TransformPoint(_bite);

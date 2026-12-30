@@ -61,7 +61,7 @@ public class DesignLectern : MonoBehaviour
         var before = ore.Design;
         int from = IndexOf(before), i = from;
         do i = (i + 1) % designs.Length; while (i != from && designs[i].blade.IsSpecial);
-        ore.SetDesign(designs[i].blade);
+        ore.SelectDesign(designs[i].blade);
         Show();
         if (ore.Design != before && sfx && flip) sfx.PlayOneShot(flip, flipVolume);   // 광석 교체로 표시만 갱신될 때(Show)는 나지 않음
     }

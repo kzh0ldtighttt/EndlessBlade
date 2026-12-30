@@ -5,10 +5,9 @@ using UnityEngine;
 /// 발광 재질은 기본 발광 재질(같은 셰이더·키워드라 빌드에 변형이 포함됨)을 복제하고 텍스처만 고른 칼날 것으로 바꾼다(다른 칼날의 텍스처·UV를 쓰지 않게).</summary>
 public static class BladeDesign
 {
-    public static void Place(Transform finished, Mesh mesh, Vector3 scale)
+    public static Vector3 Position(Quaternion rotation, Mesh mesh, Vector3 scale)
     {
-        finished.localScale = scale;
-        var m = Matrix4x4.TRS(Vector3.zero, finished.localRotation, scale);
+        var m = Matrix4x4.TRS(Vector3.zero, rotation, scale);
         var b = mesh.bounds;
         Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity;
         for (int i = 0; i < 8; i++)
@@ -18,7 +17,7 @@ public static class BladeDesign
             lo = Vector3.Min(lo, p);
             hi = Vector3.Max(hi, p);
         }
-        finished.localPosition = new Vector3(-(lo.x + hi.x) * 0.5f, -lo.y, -(lo.z + hi.z) * 0.5f);
+        return new Vector3(-(lo.x + hi.x) * 0.5f, -lo.y, -(lo.z + hi.z) * 0.5f);
     }
 
     /// <summary>template(기본 발광 재질) 사본에 source(고른 칼날 재질)의 텍스처를 넣는다. source에 없는 텍스처는 비운다.</summary>

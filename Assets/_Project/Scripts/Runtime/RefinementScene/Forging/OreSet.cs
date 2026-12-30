@@ -69,8 +69,7 @@ public class OreSet : MonoBehaviour
         _slot[i] = null;
         _loose[i] = default;
         loan.gameObject.SetActive(true);
-        loan.Restore();
-        loan.SetDesign(sword.blade);
+        loan.Restore(sword.blade);
         loan.ResetShape(true);
         loan.Dress(sword);
         loan.transform.SetPositionAndRotation(rest.position, rest.rotation);

@@ -26,6 +26,7 @@ public static class SendCheck
             found.AddRange(BrokenShaders());
             found.AddRange(NewMissing());
             found.AddRange(Mistakes());
+            found.AddRange(DesignMapBaker.Stale());
         }
         string text = found.Count == 0 ? "통과" : string.Join("\n", found);
         File.WriteAllText(Result, text);

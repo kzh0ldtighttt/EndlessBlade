@@ -16,31 +16,24 @@ public sealed class OreNormalBake
     public Texture Texture => _blended;
 
     /// <param name="rock">원석 메시(UV0·삼각형만 씀)</param>
-    /// <param name="shape">최종 형태 꼭짓점(피벗 좌표, 원석 정점 순서)</param>
-    /// <param name="bladePoints">칼날 꼭짓점(피벗 좌표, 칼날 메시 정점 순서)</param>
-    /// <param name="blade">완성 칼날 메시(UV·법선·탄젠트)와 그 메시 → 피벗 변환</param>
-    public OreNormalBake(Shader shader, Mesh rock, Vector3[] shape, Vector3[] bladePoints, Mesh blade, Matrix4x4 bladeToPivot, Texture normalMap, int width, int height)
+    /// <param name="map">미리 계산한 Map(null = 지금 계산)</param>
+    public OreNormalBake(Shader shader, Mesh rock, DesignShape shape, ushort[] map, Texture normalMap, int width, int height)
     {
         _material = new Material(shader);
-        var mesh = new Mesh { indexFormat = rock.indexFormat };
-        mesh.SetVertices(shape);
-        mesh.SetUVs(0, rock.uv);
-        mesh.SetTriangles(rock.triangles, 0);
-        mesh.RecalculateNormals();
+        var mesh = FinalMesh(rock, shape.Final);
         mesh.RecalculateTangents();   // 실행 중 원석(OreView.Apply)과 같은 계산 → 같은 표면 기준
-        var uv = blade.uv; var normals = blade.normals; var tangents = blade.tangents;
-        var normalMatrix = bladeToPivot.inverse.transpose;   // 비균일 스케일(칼날 길이 축)이라 법선은 역전치로
-        float flip = bladeToPivot.determinant < 0f ? -1f : 1f;
-        var pivotNormals = new Vector3[normals.Length];
-        for (int j = 0; j < normals.Length; j++) pivotNormals[j] = normalMatrix.MultiplyVector(normals[j]).normalized;
-        var rockNormals = mesh.normals;
-        var uv1 = new Vector2[shape.Length]; var bn = new Vector3[shape.Length]; var bt = new Vector4[shape.Length];
-        for (int i = 0; i < shape.Length; i++)
+        var uv = shape.Blade.uv; var tangents = shape.Blade.tangents;
+        float flip = shape.BladeToPivot.determinant < 0f ? -1f : 1f;
+        var pivotNormals = PivotNormals(shape);
+        map ??= Map(shape.Final, mesh.normals, shape.Points, pivotNormals);
+        int count = map.Length;
+        var uv1 = new Vector2[count]; var bn = new Vector3[count]; var bt = new Vector4[count];
+        for (int i = 0; i < count; i++)
         {
-            int j = Nearest(shape[i], rockNormals[i], bladePoints, pivotNormals);
+            int j = map[i];
             uv1[i] = uv[j];
             bn[i] = pivotNormals[j];
-            var t = bladeToPivot.MultiplyVector(tangents[j]).normalized;
+            var t = shape.BladeToPivot.MultiplyVector(tangents[j]).normalized;
             bt[i] = new Vector4(t.x, t.y, t.z, tangents[j].w * flip);
         }
         mesh.SetUVs(1, uv1);
@@ -50,6 +43,40 @@ public sealed class OreNormalBake
         Object.Destroy(mesh);
         _blended = OreSurfaceBlend.Target("Forging normal", width, height, RenderTextureReadWrite.Linear);
         Apply(0f);
+    }
+
+    /// <summary>원석 꼭짓점(마지막 형태)마다 같은 쪽을 보는 가장 가까운 칼날 꼭짓점.</summary>
+    public static ushort[] Map(Mesh rock, DesignShape shape)
+    {
+        var mesh = FinalMesh(rock, shape.Final);
+        var map = Map(shape.Final, mesh.normals, shape.Points, PivotNormals(shape));
+        Object.DestroyImmediate(mesh);   // 에디터에서만 부름
+        return map;
+    }
+
+    public static ushort[] Map(Vector3[] target, Vector3[] targetNormals, Vector3[] blade, Vector3[] bladeNormals)
+    {
+        var map = new ushort[target.Length];
+        for (int i = 0; i < map.Length; i++) map[i] = (ushort)Nearest(target[i], targetNormals[i], blade, bladeNormals);
+        return map;
+    }
+
+    static Mesh FinalMesh(Mesh rock, Vector3[] final)
+    {
+        var mesh = new Mesh { indexFormat = rock.indexFormat };
+        mesh.SetVertices(final);
+        mesh.SetUVs(0, rock.uv);
+        mesh.SetTriangles(rock.triangles, 0);
+        mesh.RecalculateNormals();
+        return mesh;
+    }
+
+    static Vector3[] PivotNormals(DesignShape shape)
+    {
+        var normals = shape.Blade.normals;
+        var matrix = shape.BladeToPivot.inverse.transpose;   // 비균일 스케일(칼날 길이 축)이라 법선은 역전치로
+        for (int j = 0; j < normals.Length; j++) normals[j] = matrix.MultiplyVector(normals[j]).normalized;
+        return normals;
     }
 
     static int Nearest(Vector3 point, Vector3 normal, Vector3[] points, Vector3[] normals)

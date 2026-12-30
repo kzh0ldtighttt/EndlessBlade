@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>원석(이 오브젝트 = 이동 피벗, 바닥 가운데, +z = 칼끝 방향). 시각 자식의 메쉬를 진행도에 따라
@@ -9,8 +10,12 @@ public class OreView : MonoBehaviour
     [SerializeField] MeshFilter visual;
     [Tooltip("완성 칼날 원본(이 오브젝트 자식). 변형에 사용할 메시·UV·재질의 기준")]
     [SerializeField] MeshFilter finished;
-    [Tooltip("완성 칼날의 파츠 정의(색 톤·광택을 검과 같게, 원석에도 같은 값을 써서 바뀌는 순간 색이 튀지 않게). 비워 두면 머티리얼 그대로")]
+    [Tooltip("완성 칼날의 파츠 정의(색 톤·광택을 검과 같게, 원석에도 같은 값을 써서 바뀌는 순간 색이 튀지 않게). 플레이 중에는 준비가 끝나 적용된 도안")]
     [SerializeField] PartDefinition finishedPart;
+    [Tooltip("미리 계산한 정점 매핑(메뉴 EndlessBlade/도안 매핑 다시 만들기)")]
+    [SerializeField] DesignMaps maps;
+    [Tooltip("도안을 고른 뒤 단조 데이터 준비를 시작하기까지(초). 연속으로 넘기는 동안은 준비하지 않음")]
+    [SerializeField, Min(0f)] float designDelay = 0.25f;
     [Tooltip("터치 콜라이더(이 오브젝트 자식, 위치·회전 0)")]
     [SerializeField] BoxCollider touch;
     [Tooltip("실제 표면 타격점 판정용(시각 메쉬와 같은 오브젝트). 변형이 끝날 때마다 메쉬를 다시 넣는다")]
@@ -58,10 +63,13 @@ public class OreView : MonoBehaviour
     OreFade _fade;
     Vector3[] _blade;   // 완성 칼날 꼭짓점(피벗 좌표)
     Material[] _rockMaterials;   // 원석 발광 재질(투명 교차 전, 되돌릴 때)
-    Vector3[] _rockPoints;   // 처음 원석 꼭짓점(피벗 좌표). 도안이 바뀌면 이것으로 변형 키를 다시 만든다
+    Vector3[] _rockPoints;   // 처음 원석 꼭짓점(피벗 좌표). 도안마다 이것으로 변형 키를 만든다
+    OreShapeSource _source;
     Texture _oreTexture, _oreOrm;
-    Material _designMaterial;   // 바꾼 도안의 발광 재질 사본
-    float _bladeScale;   // 완성 칼날 크기 / 칼날 파츠 크기(씬 배율, 모든 도안 공통)
+    readonly Dictionary<PartDefinition, OreDesign> _designs = new Dictionary<PartDefinition, OreDesign>();   // 준비를 마친 도안(첫 타격 뒤에는 적용한 것만 남김)
+    OreDesign _building;         // 준비 중인 도안
+    PartDefinition _design;      // 고른 도안
+    float _selectedAt;
     Vector3 _hold, _otherHold;   // 집게 무는 점(holdInset), 다른 inset 하나의 잡는 점(맨손) — 실제 단면 가운데
     float _otherInset = -1f;
     bool _tongsOnHilt;   // 손님 완제품(Dress)
@@ -89,7 +97,19 @@ public class OreView : MonoBehaviour
     public Transform FinishedBlade => finished.transform;
     public PartDefinition FinishedPart => finishedPart;
     /// <summary>이 광석의 도안(단조될 칼날 파츠).</summary>
-    public PartDefinition Design => finishedPart;
+    public PartDefinition Design => _design;
+    /// <summary>고른 도안의 단조 데이터가 원석에 적용됨(아니면 첫 타격을 시작하지 않는다).</summary>
+    public bool DesignReady => _design == finishedPart;
+    /// <summary>도안 매핑 계산의 입력(플레이 전 씬 값 기준).</summary>
+    public OreShapeSource ShapeSource => new OreShapeSource
+    {
+        rock = visual.sharedMesh,
+        rockToPivot = Matrix4x4.TRS(visual.transform.localPosition, visual.transform.localRotation, visual.transform.localScale),
+        bladeRotation = finished.transform.localRotation,
+        bladeScale = finished.transform.localScale.y / finishedPart.scale.y,
+        flatSize = flatSize, barSize = barSize, profileBins = profileBins
+    };
+    public DesignMaps Maps => maps;
     /// <summary>붙인 파츠 묶음(만든 적 없거나 꺼져 있으면 null). 조준 중 매 프레임 불러도 계층을 다시 찾지 않는다.</summary>
     public SwordAssembly ActiveFittings => _fittings && _fittings.gameObject.activeInHierarchy ? _fittings : null;
     /// <summary>조립대에서 붙인 손잡이(Fittings의 Handle 슬롯). 없으면 false. 손잡이가 달린 검은 오른손 맨손으로만 다룬다.</summary>
@@ -184,77 +204,108 @@ public class OreView : MonoBehaviour
     void Awake()
     {
         Home = new Pose(transform.position, transform.rotation);
-        _firstDesign = finishedPart;
+        _firstDesign = _design = finishedPart;
+        _source = ShapeSource;
         Gloss = GetComponent<GrindGloss>();
         Shake = GetComponent<OreShake>();
         _mesh = Instantiate(visual.sharedMesh);
         visual.sharedMesh = _mesh;
         _mesh.MarkDynamic();
-        var toPivot = transform.worldToLocalMatrix * visual.transform.localToWorldMatrix;
-        _toMesh = toPivot.inverse;
-        _rockPoints = _mesh.vertices;
-        for (int i = 0; i < _rockPoints.Length; i++) _rockPoints[i] = toPivot.MultiplyPoint3x4(_rockPoints[i]);
+        _toMesh = _source.rockToPivot.inverse;
+        _rockPoints = _source.Points();
         _work = new Vector3[_rockPoints.Length];
         _pivot = new Vector3[_rockPoints.Length];
         _rock = visual.GetComponent<MeshRenderer>();
         _oreTexture = _rock.sharedMaterial ? _rock.sharedMaterial.GetTexture(OreTextureId) : null;   // 광석 모델 자체 색 텍스처(UV0)
         _oreOrm = _rock.sharedMaterial && _rock.sharedMaterial.HasProperty(OreOrmId) ? _rock.sharedMaterial.GetTexture(OreOrmId) : null;   // 광맥 금속성·거칠기(UV0)
-        _bladeScale = finishedPart ? finished.transform.localScale.y / finishedPart.scale.y : 1f;
-        var bladeRenderer = finished.GetComponent<MeshRenderer>();
-        if (heatMaterial) bladeRenderer.sharedMaterial = heatMaterial;
-        glow.AddFinishedRenderer(bladeRenderer);
-        BuildBlade();
+        glow.AddFinishedRenderer(finished.GetComponent<MeshRenderer>());
+        BindNow();
         finished.gameObject.SetActive(false);
         Apply(0f, 0f);
         Bake();
     }
 
-    /// <summary>완성 칼날에 맞춘 것을 모두 다시 만든다: 칼날 윤곽·변형 키, 원석 재질(칼날 재질), 광택, 원석 → 칼날 표면·노멀 보간.</summary>
-    void BuildBlade()
+    /// <summary>도안(칼날 파츠)을 고른다. 첫 타격 전에만 부를 것(DesignLectern이 확인). 고른 것만 기억하고, 단조 데이터는 이어지는 프레임에 나눠 준비한다.</summary>
+    public void SelectDesign(PartDefinition blade)
     {
-        var bladeRenderer = finished.GetComponent<MeshRenderer>();
-        var bladeToPivot = transform.worldToLocalMatrix * finished.transform.localToWorldMatrix;
-        var blade = finished.sharedMesh.vertices;
-        for (int i = 0; i < blade.Length; i++) blade[i] = bladeToPivot.MultiplyPoint3x4(blade[i]);
-        _blade = blade;
-        var profile = BladeProfile.Measure(blade, profileBins);
-        _floor = profile.Floor;
-        _keys = OreShapes.BuildKeys(_rockPoints, flatSize, barSize, profile, out _u);
-        _rock.sharedMaterials = _rockMaterials = bladeRenderer.sharedMaterials;
-        if (finishedPart)
-        {
-            PartVisuals.ApplyGloss(visual.gameObject, finishedPart);
-            PartVisuals.ApplyGloss(finished.gameObject, finishedPart);
-        }
-        _surfaceBlend?.Dispose();
-        _surfaceBlend = new OreSurfaceBlend(_rock, _mesh, _keys[OreShapes.KeyCount - 1], blade, finished.sharedMesh.uv, finished.sharedMesh, bladeToPivot, _oreTexture, glow.UsesOreMetal ? _oreOrm : null);
-        glow.SetOreMetal(_rock, _surfaceBlend.Orm ? _surfaceBlend.Orm : _oreOrm);   // 광맥 맵도 표면 혼합값만큼 칼날 쪽으로
+        if (!blade || blade == _design || IsFinished) return;
+        _design = blade;
+        _selectedAt = Time.time;
     }
 
-    /// <summary>도안(칼날 파츠)을 바꾼다. 첫 타격 전에만 부를 것(DesignLectern이 확인). 지금 형태(원석)는 그대로이고 앞으로 단조될 칼날·표면이 바뀐다.</summary>
-    public void SetDesign(PartDefinition blade)
+    /// <summary>고른 도안의 준비를 한 단계 진행하고, 다 됐으면 다음 프레임에 적용한다. 그사이 선택이 바뀐 준비는 버린다.</summary>
+    void Prepare()
     {
-        if (!blade || blade == finishedPart || IsFinished) return;
-        finishedPart = blade;
-        var source = blade.prefab.GetComponentInChildren<MeshRenderer>();
-        finished.sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
-        BladeDesign.Place(finished.transform, finished.sharedMesh, blade.scale * _bladeScale);
-        if (_designMaterial) Destroy(_designMaterial);
+        DropStale();
+        if (DesignReady || Time.time - _selectedAt < designDelay) return;
+        if (_designs.TryGetValue(_design, out var ready)) Bind(ready);
+        else StepDesign();
+    }
+
+    /// <summary>고른 도안을 이 프레임에 끝까지 준비해 적용한다(처음 시작, 손님 검, 테스트 단축키처럼 바로 보여야 할 때).</summary>
+    void BindNow()
+    {
+        DropStale();
+        while (!_designs.ContainsKey(_design)) StepDesign();
+        Bind(_designs[_design]);
+    }
+
+    void DropStale()
+    {
+        if (_building == null || (_building.Part == _design && !_designs.ContainsKey(_design))) return;
+        _building.Dispose();
+        _building = null;
+    }
+
+    void StepDesign()
+    {
+        _building ??= new OreDesign(_design);
+        if (!_building.Step(_source, _rockPoints, _mesh, maps, heatMaterial, _oreTexture, glow.UsesOreMetal ? _oreOrm : null)) return;
+        _designs.Add(_design, _building);
+        _building = null;
+    }
+
+    /// <summary>준비한 도안을 원석과 완성 칼날에 붙인다. 첫 타격 전 원석의 꼭짓점은 도안과 상관없이 같아 메시와 콜라이더는 그대로 둔다.</summary>
+    void Bind(OreDesign design)
+    {
+        finishedPart = design.Part;
+        var shape = design.Shape;
+        finished.sharedMesh = shape.Blade;
+        finished.transform.localPosition = shape.Position;
+        finished.transform.localScale = shape.Scale;
         var bladeRenderer = finished.GetComponent<MeshRenderer>();
-        bladeRenderer.sharedMaterial = _designMaterial = BladeDesign.HeatMaterial(heatMaterial ? heatMaterial : source.sharedMaterial, source.sharedMaterial);
-        BladeDesign.PinTextures(bladeRenderer, _designMaterial);
-        BuildBlade();
-        Apply(_shown, _blend);
-        Bake();
-        glow.Rebind();   // 새 칼날 색·광택·광맥 맵으로 바로 다시 칠함(차가운 원석은 값이 안 바뀌어 안 칠하므로)
+        bladeRenderer.sharedMaterial = design.Material;
+        BladeDesign.PinTextures(bladeRenderer, design.Material);
+        _rock.sharedMaterials = _rockMaterials = bladeRenderer.sharedMaterials;
+        PartVisuals.ApplyGloss(visual.gameObject, finishedPart);
+        PartVisuals.ApplyGloss(finished.gameObject, finishedPart);
+        _blade = shape.Points;
+        _keys = shape.Keys;
+        _u = shape.U;
+        _floor = shape.Floor;
+        _surfaceBlend = design.Surface;
+        _surfaceBlend.Bind(_rock);
+        _surfaceBlend.Apply(_blend);
+        glow.SetOreMetal(_rock, _surfaceBlend.Orm ? _surfaceBlend.Orm : _oreOrm);   // 광맥 맵도 표면 혼합값만큼 칼날 쪽으로
+        glow.Rebind();
+    }
+
+    /// <summary>첫 타격 뒤에는 도안이 고정되므로 고르다 만 도안의 텍스처를 놓아준다.</summary>
+    void DropUnused()
+    {
+        if (_designs.Count < 2) return;
+        var used = _designs[finishedPart];
+        foreach (var d in _designs.Values) if (d != used) d.Dispose();
+        _designs.Clear();
+        _designs.Add(finishedPart, used);
     }
 
     void OnDestroy()
     {
-        _surfaceBlend?.Dispose();
+        _building?.Dispose();
+        foreach (var d in _designs.Values) d.Dispose();
         _fade?.Dispose();
         Destroy(_mesh);
-        if (_designMaterial) Destroy(_designMaterial);
     }
 
     void Bake()
@@ -334,6 +385,7 @@ public class OreView : MonoBehaviour
     /// blend = 표면 혼합 목표(누적 유효 타수 / 목표 타수), 같은 시간·이징으로 따라 오른다.</summary>
     public void MorphTo(float form, float blend, float strikes = 1f)
     {
+        DropUnused();
         _blendFrom = _blend;
         _blendTo = Mathf.Clamp01(blend);
         _seconds = morphSeconds * Mathf.Max(1f, strikes);
@@ -345,6 +397,7 @@ public class OreView : MonoBehaviour
 
     void Update()
     {
+        if (!DesignReady || _building != null) Prepare();
         if (_t < 1f) Step(Time.deltaTime);
         else if (_fade != null && _swap < 1f) Swap(Time.deltaTime);
     }
@@ -369,8 +422,8 @@ public class OreView : MonoBehaviour
         else _rock.enabled = false;
     }
 
-    /// <summary>새 원석으로 되돌린다(판매 뒤 구매): 붙인 파츠 제거, 원석 형태·광택, 처음 도안, 작업대 처음 자리.</summary>
-    public void Restore()
+    /// <summary>새 원석으로 되돌린다(판매 뒤 구매): 붙인 파츠 제거, 원석 형태·광택, 도안(없으면 처음 도안), 작업대 처음 자리.</summary>
+    public void Restore(PartDefinition design = null)
     {
         if (_fittings)   // 가드·손잡이·보석. 칼날 자체는 Fittings의 자식이 아님
         {
@@ -380,7 +433,7 @@ public class OreView : MonoBehaviour
         }
         _tongsOnHilt = false;
         ResetShape(false);
-        SetDesign(_firstDesign);
+        SelectDesign(design ? design : _firstDesign);
         if (Gloss) Gloss.Clear();
         transform.SetPositionAndRotation(Home.position, Home.rotation);
     }
@@ -391,6 +444,7 @@ public class OreView : MonoBehaviour
     /// <summary>형태 진행도 form·표면 혼합 blend를 바로 두고 원석(blade false) 또는 완성 칼날(true)만 보이게 한다(변형·교차 연출 없음). 테스트 단축키·단조 표면 비교 메뉴.</summary>
     public void ShowStage(float form, float blend, bool blade)
     {
+        if (!DesignReady && (blade || form > 0f)) BindNow();
         _fade?.Dispose();
         _fade = null;
         _t = 1f;

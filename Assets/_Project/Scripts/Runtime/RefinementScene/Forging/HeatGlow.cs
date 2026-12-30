@@ -119,9 +119,10 @@ public class HeatGlow : MonoBehaviour
         }
     }
 
-    /// <summary>도안을 바꾼 뒤(OreView.SetDesign → ApplyGloss) 새 칼날의 색·거칠기·금속성을 다시 읽고 바로 다시 칠한다. 노멀 강도는 블록에 줄어든 값이 들어 있어 유지.</summary>
+    /// <summary>도안을 바꾼 뒤(OreView.Bind → ApplyGloss) 새 칼날의 색·거칠기·금속성을 다시 읽고 바로 다시 칠한다. 노멀 강도는 블록에 줄어든 값이 들어 있어 유지.</summary>
     public void Rebind()
     {
+        float progress = _progress;
         _progress = -1f;
         if (_block == null) return;
         for (int i = 0; i < targets.Length; i++)
@@ -132,6 +133,7 @@ public class HeatGlow : MonoBehaviour
             _base[i] = _block.HasColor(_colorId[i]) ? _block.GetColor(_colorId[i]) : mat.HasProperty(_colorId[i]) ? mat.GetColor(_colorId[i]) : Color.white;
             _finish[i] = new Vector3(ReadFloat(mat, Roughness, 1f), ReadFloat(mat, Metallic, 0f), _finish[i].z);
         }
+        if (progress >= 0f) SetSurface(_heat, progress, _oreAlpha);   // 같은 프레임에 다시 칠해 칼날 색이 한 프레임 비치지 않게
     }
 
     float ReadFloat(Material mat, int id, float fallback)

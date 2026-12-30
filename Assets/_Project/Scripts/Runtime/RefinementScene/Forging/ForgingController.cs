@@ -195,6 +195,7 @@ public class ForgingController : MonoBehaviour
 
     void Strike(Ray ray)
     {
+        if (!ore.DesignReady) return;   // 고른 도안의 준비 전에는 시작하지 않음(보너스 위치·타수도 그대로)
         bool onOre = ore.TryHit(ray, out _strikeLocal);
         if (!onOre) _strikeLocal = ore.transform.InverseTransformPoint(ore.TopCenter);
         _bonus = onOre && guide && !_session.IsShaped && guide.ClaimBonus(ore.transform.TransformPoint(_strikeLocal));

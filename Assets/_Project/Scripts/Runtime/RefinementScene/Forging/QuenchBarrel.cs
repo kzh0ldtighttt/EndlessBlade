@@ -18,12 +18,14 @@ public class QuenchBarrel : MonoBehaviour
     [SerializeField] QuenchFx fx;
     [Tooltip("기름 상태(쓴 횟수·색·갈기)")]
     [SerializeField] BarrelOil state;
-    [Tooltip("칼날이 수직에서 기운 각도(도). 손잡이 쪽이 플레이어 쪽")]
+    [Tooltip("긴 칼날이 수직에서 기울 수 있는 최대 각도(도). 손잡이 쪽이 플레이어 쪽")]
     [SerializeField, Range(0f, 80f)] float tilt = 15f;
     [Tooltip("수면에서 통 안쪽 바닥까지 깊이(m). 칼끝은 날 몸체 밑동이 잠길 때까지 들어가되 여기 닿지 않음")]
     [SerializeField, Min(0.1f)] float oilDepth = 0.87f;
     [Tooltip("칼끝과 바닥, 가드·손잡이와 통 입구 사이에 남길 간격(m)")]
     [SerializeField, Min(0f)] float clearance = 0.015f;
+    [Tooltip("통을 통과하는 경로에서 가장 좁은 안쪽 반지름(m)")]
+    [SerializeField, Min(0.01f)] float innerRadius = 0.256f;
     [Tooltip("수면에서 통 입구 가장자리 꼭대기까지 높이(m)")]
     [SerializeField, Min(0f)] float rimHeight = 0.16f;
     [Tooltip("옆으로 옮길 때 칼끝을 입구 가장자리보다 띄울 높이(m)")]
@@ -49,15 +51,45 @@ public class QuenchBarrel : MonoBehaviour
         var t = ore.transform;
         var away = Vector3.ProjectOnPlane(oil.position - viewer.position, Vector3.up);
         away = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.forward;
-        var tipDir = Quaternion.AngleAxis(tilt, Vector3.Cross(Vector3.down, away)) * Vector3.down;   // 아래에서 플레이어 반대쪽으로 기움
+        float body = ore.Length * (1f - ore.Design.tang);
+        var axis = Vector3.Cross(Vector3.down, away);
+        float best = float.NegativeInfinity, depth = 0f, tipOffset = 0f;
+        var tipDir = Vector3.down;
         var rot = Quaternion.LookRotation(tipDir, away);
+        // 긴 날은 여러 각도를 비교해 벽과 바닥 여유를 유지하면서 날 몸체를 가장 많이 담근다.
+        for (float angle = 5f; angle <= tilt; angle += 1f)
+        {
+            var direction = Quaternion.AngleAxis(angle, axis) * Vector3.down;
+            var rotation = Quaternion.LookRotation(direction, away);
+            float projection = body * -direction.y;
+            float safeDepth = Mathf.Min(oilDepth - clearance - 0.006f, projection + 0.007f);
+            float offset;
+            if (!TryCenterPath(ore, rotation, away, safeDepth, out offset))
+            {
+                float low = 0f, high = safeDepth;
+                for (int step = 0; step < 8; step++)
+                {
+                    float middle = (low + high) * 0.5f;
+                    if (TryCenterPath(ore, rotation, away, middle, out _)) low = middle;
+                    else high = middle;
+                }
+                safeDepth = low;
+                if (!TryCenterPath(ore, rotation, away, safeDepth, out offset)) continue;
+            }
+            if (safeDepth - projection <= best) continue;
+            best = safeDepth - projection;
+            depth = safeDepth;
+            tipOffset = offset;
+            tipDir = direction;
+            rot = rotation;
+            if (best >= 0.0069f) break;
+        }
         var tip = rot * ore.TipLocal;
-        float depth = DepthOf(ore, rot);
-        float tipOffset = depth * Mathf.Tan(tilt * Mathf.Deg2Rad) * 0.5f;   // 다 잠겼을 때 칼끝과 수면을 지나는 곳이 통 가운데에서 같은 거리(양쪽 벽에 닿지 않게)
+
         Vector3 At(float height) => oil.position + away * tipOffset + Vector3.up * height - tip;
         Vector3 Waterline() => WaterlineOf(t.position + t.rotation * ore.TipLocal, tipDir);
         float above = rimHeight + rimClearance;
-        float speed = depth / dipSeconds;   // 수직 이동 속도(m/초)
+        float speed = Mathf.Max(depth, 0.01f) / dipSeconds;   // 수직 이동 속도(m/초)
         yield return PoseTween.Move(t, At(above), rot, moveSeconds, 0.1f);    // 입구 위 정렬
         yield return Straight(t, At(0f), above / speed);                       // 수직으로 내려 수면에 닿음
         var contact = oil.position + away * tipOffset;
@@ -71,24 +103,38 @@ public class QuenchBarrel : MonoBehaviour
         yield return Straight(t, At(above), above / speed);                    // 날 전체가 입구를 빠져나올 때까지 수직(같은 속도)
     }
 
-    /// <summary>칼끝이 수면 아래로 들어갈 깊이: 날 몸체(슴베 경계부터 칼끝)가 모두 잠기는 만큼. 바닥에 닿거나, 붙인 가드·손잡이가 통 입구에 걸리면 그 앞까지.</summary>
-    float DepthOf(OreView ore, Quaternion rot)
+    // 수직으로 내릴 때 입구를 지나는 점마다 허용되는 칼끝의 수평 위치를 교집합으로 좁힌다.
+    // 가드가 테두리 안에 들어가면 수면까지 함께 내릴 수 있다.
+    bool TryCenterPath(OreView ore, Quaternion rot, Vector3 away, float depth, out float offset)
     {
-        float depth = Mathf.Min(ore.Length * (1f - ore.Design.tang) * Mathf.Cos(tilt * Mathf.Deg2Rad), oilDepth - clearance);
+        float radius = innerRadius - clearance;
+        float min = -radius, max = radius;
+        var across = Vector3.Cross(Vector3.up, away);
+        var tip = ore.TipLocal;
+        void Include(Vector3 point)
+        {
+            var relative = rot * (point - tip);
+            if (relative.y > depth + rimHeight + clearance) return;
+            float x = Vector3.Dot(relative, across);
+            float center = -Vector3.Dot(relative, away);
+            if (Mathf.Abs(x) > radius) { min = 1f; max = -1f; return; }
+            float span = Mathf.Sqrt(radius * radius - x * x);
+            min = Mathf.Max(min, center - span);
+            max = Mathf.Min(max, center + span);
+        }
+
+        foreach (var point in ore.ShapePoints) Include(point);
         var fittings = ore.ActiveFittings;
         if (fittings)
         {
-            float low = float.MaxValue;
-            foreach (var r in fittings.GetComponentsInChildren<MeshRenderer>())
+            foreach (var part in fittings.GetComponentsInChildren<MeshFilter>())
             {
-                var toOre = ore.transform.worldToLocalMatrix * r.transform.localToWorldMatrix;
-                var b = r.localBounds;
-                for (int i = 0; i < 8; i++)
-                    low = Mathf.Min(low, (rot * toOre.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)))).y);
+                var toOre = ore.transform.worldToLocalMatrix * part.transform.localToWorldMatrix;
+                foreach (var point in part.sharedMesh.vertices) Include(toOre.MultiplyPoint3x4(point));
             }
-            depth = Mathf.Min(depth, low - (rot * ore.TipLocal).y - rimHeight - clearance);
         }
-        return Mathf.Max(0.05f, depth);
+        offset = (min + max) * 0.5f;
+        return min <= max;
     }
 
     /// <summary>자세는 그대로 두고 일정한 속도로 곧게 옮긴다(닿는 순간이 정확히 끝 프레임).</summary>

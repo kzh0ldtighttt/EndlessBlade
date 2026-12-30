@@ -113,9 +113,12 @@ public class ForgingSessionTests
         Assert.IsFalse(s.CanComplete);
         Assert.IsFalse(s.TryBegin(ForgeTarget.Complete));
         Assert.IsFalse(s.TryBegin(ForgeTarget.Quench), "가열 없이 담금질 안 됨");
-        float heat = s.Heat;
-        s.Tick(20f);
-        Assert.AreEqual(heat, s.Heat, "완성 칼날은 담금질 전까지 열 유지");
+        s.Tick(61f);
+        Assert.AreEqual(0f, s.Heat, "완성 직후 화로 밖에 둔 칼날은 맨손으로 집을 수 있게 식음");
+        s.Tick(0.3f, inFire: true);
+        Assert.Greater(s.Heat, 0f);
+        s.Tick(61f);
+        Assert.AreEqual(0f, s.Heat, "부분 재가열 후에도 식음");
         s.Lift();
         Temper(s);
         Assert.AreEqual(ForgeStep.ToQuench, s.Step, "추가 타격을 마치면 담금질");

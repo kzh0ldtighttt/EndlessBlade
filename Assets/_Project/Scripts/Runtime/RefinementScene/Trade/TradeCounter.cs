@@ -68,9 +68,10 @@ public class TradeCounter : MonoBehaviour
     }
 
     OreView Tracked => repair.Order != null ? ores.Loan : ores.IsSold(ores.Index) ? null : ores.Current;
-    /// <summary>받은 주문 칸이 지금 다루는 칼날의 연마율·담금질 횟수를 이미 보여 줌(같은 수치를 두 곳에 두지 않게).</summary>
-    public bool ShowsGrind => !Free && Tracked == ores.Current;
-    public bool ShowsQuench => ShowsGrind && tradeHud.ShowsQuench;
+    public void ShowFreeGrind(int percent)
+    {
+        if (Free) tradeHud.ShowFreeGrind(percent);
+    }
 
     /// <summary>납품 판정에 쓸 작업물(수리 = 맡은 검, 제작 = 지금 재료)의 현재치. 재료가 없으면 0.</summary>
     void ShowProgress()

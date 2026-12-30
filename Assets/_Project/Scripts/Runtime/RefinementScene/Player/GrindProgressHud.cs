@@ -4,7 +4,7 @@ using UnityEngine.UI;
 /// <summary>연마 작업 모드 진행도: 좌측 상단 칼날 아이콘 두 개(위 = 앞면(면 0), 아래 = 뒷면(면 1)). 칸별 연마량을 0% 빨강 ~ 100% 초록으로 칠하고
 /// 지금 숫돌에 닿는 면(GrindingStation.DownFace)에 테두리를 켠다. 연마 모드가 아니면 숨기고, 연마 상태는 GrindGloss의 지도에서 그대로 이어 읽는다.
 /// 실루엣 = 지금 광석 도안(OreView.Design)의 grindIcon(칼날 모델 정투영, 탱 끝까지, 칼끝 오른쪽). 마스크 열마다 지도 길이 칸을 대응(Core/GrindIconMap)하고,
-/// 아이콘 아래에는 날 몸체 전체의 면적 가중 연마율(정수 %, GrindMap.Percent)과 담금질 횟수를 둔다. 받은 주문 칸이 같은 칼날의 수치를 요구치와 함께 보여 주면 여기서는 숨긴다. 슴베는 갈지 않으므로 처음부터 완료 색이다. 아이콘은 광석·도안·지도가 바뀔 때만 다시 만든다. 마스크가 없으면 아이콘 칸 전체를 칼날로 본다.
+/// 연마율은 의뢰 HUD에 표시한다. 슴베는 갈지 않으므로 처음부터 완료 색이다. 아이콘은 광석·도안·지도가 바뀔 때만 다시 만든다. 마스크가 없으면 아이콘 칸 전체를 칼날로 본다.
 /// 여백을 뺀 칼날 그림이 칸에 꽉 차게 uv로 맞춘다(SilhouetteRect.Fit, 원본 비율).</summary>
 public class GrindProgressHud : MonoBehaviour
 {
@@ -21,7 +21,7 @@ public class GrindProgressHud : MonoBehaviour
     [Tooltip("담금질 횟수(아이콘 + 숫자)")]
     [SerializeField] IconLabel quench;
     [SerializeField] ForgingController forging;
-    [Tooltip("받은 주문이 이미 같은 수치를 보여 주는지 확인(비우면 늘 표시)")]
+    [Tooltip("의뢰 HUD에 현재 연마율 표시")]
     [SerializeField] TradeCounter trade;
     [SerializeField] Color unground = new Color(0.85f, 0.15f, 0.12f);
     [SerializeField] Color ground = new Color(0.2f, 0.85f, 0.25f);
@@ -42,12 +42,18 @@ public class GrindProgressHud : MonoBehaviour
     GrindGloss gloss => ores.Current.Gloss;
     Texture2D Icon => ores.Current.Design ? ores.Current.Design.grindIcon : null;
 
-    void Awake() => root.SetActive(false);
+    void Awake()
+    {
+        root.SetActive(false);
+        if (total) total.Hide();
+        if (quench) quench.Hide();
+    }
 
     void LateUpdate()
     {
         bool show = (grinder.Active || grinder.Finishing) && grinder.Gripping && gloss.Ready;   // 100%가 회수 동작 동안 보이게
         if (root.activeSelf != show) root.SetActive(show);
+        if (trade) trade.ShowFreeGrind(show ? GrindMap.Percent(gloss.Progress) : -1);
         if (!show) return;
         if (_drawn != gloss || _map != gloss.Map || _mask != Icon) Build();
         int face = grinder.DownFace;
@@ -58,12 +64,6 @@ public class GrindProgressHud : MonoBehaviour
             backFrame.enabled = face == 1;
         }
         float progress = gloss.Progress;
-        int percent = GrindMap.Percent(progress);
-        if (trade && trade.ShowsQuench) quench.Hide();
-        else quench.Count(forging.Durability);
-        if (trade && trade.ShowsGrind) total.Hide();
-        else if (percent == 100) total.Count(percent, "{0}%", percent);   // 완료되면 곧 회수되므로 바로 100%
-        else total.Count(percent, "{0}%");
         if (progress != _painted && Time.time - _lastPaint >= paintInterval) Paint(progress);
     }
 

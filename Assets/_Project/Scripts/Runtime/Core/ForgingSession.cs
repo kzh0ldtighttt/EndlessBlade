@@ -152,7 +152,7 @@ public sealed class ForgingSession
         if (Step == ForgeStep.Strike) Step = ForgeStep.ToAnvil;
     }
 
-    /// <summary>망치가 원석에 닿은 순간. 타격 동작 하나에 한 번만 집계되고(count = 줄일 남은 타격 수, 목표를 넘지 않음), 목표에 닿으면 칼날 완성 → 재가열(열 유지)로.
+    /// <summary>망치가 원석에 닿은 순간. 타격 동작 하나에 한 번만 집계되고(count = 줄일 남은 타격 수, 목표를 넘지 않음), 목표에 닿으면 칼날 완성 → 재가열로.
     /// 형태 완성 뒤(담금질 회차)는 count와 상관없이 1타씩 세고, temperHits에 닿으면 담금질 준비 완료 → 기름통으로.</summary>
     public bool RegisterHit(float count = 1f)
     {
@@ -168,7 +168,7 @@ public sealed class ForgingSession
         if (!IsShaped) return true;
         Step = ForgeStep.ToForge;   // 1차 끝 → 모루에서 다시 집어 화로로
         StageDone = true;
-        _cooling = false;
+        _cooling = true;
         TemperHits = 0;
         return true;
     }
@@ -258,7 +258,7 @@ public sealed class ForgingSession
         if (heating)
         {
             Heat = Math.Min(1f, Heat + dt * fireHeat / _heatSeconds);
-            _cooling = !IsShaped || Step != ForgeStep.ToForge;   // 1차를 막 마친 칼날은 회차 재가열 전까지 열 유지
+            _cooling = true;
         }
         else if (_cooling) Heat = Math.Max(0f, Heat - dt / _coolSeconds);
         if (Busy) return;

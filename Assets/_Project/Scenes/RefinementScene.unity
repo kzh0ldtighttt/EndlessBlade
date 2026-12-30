@@ -27043,7 +27043,7 @@ Transform:
   m_GameObject: {fileID: 1208936377}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.82402056, z: 0}
+  m_LocalPosition: {x: 0, y: 0.79356667, z: 0}
   m_LocalScale: {x: 0.522, y: 0.005, z: 0.522}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -41701,15 +41701,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalScale.x
-      value: 1.04
+      value: 0.96
       objectReference: {fileID: 0}
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalScale.y
-      value: 1.1128
+      value: 0.96
       objectReference: {fileID: 0}
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.04
+      value: 0.96
       objectReference: {fileID: 0}
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalPosition.x
@@ -41849,10 +41849,11 @@ MonoBehaviour:
   sizzle: {fileID: 8300000, guid: 8269369b2f12c554894f47a1cc26ff69, type: 3}
   fx: {fileID: 1509227715}
   state: {fileID: 1509227722}
-  tilt: 25
-  oilDepth: 0.855
-  clearance: 0.015
-  rimHeight: 0.055
+  tilt: 46
+  oilDepth: 0.750304
+  innerRadius: 0.24576
+  clearance: 0.01
+  rimHeight: 0.08
   rimClearance: 0.06
   sizzleVolume: 1
   moveSeconds: 0.6

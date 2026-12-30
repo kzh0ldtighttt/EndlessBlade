@@ -76,6 +76,7 @@ public class TradeHud : MonoBehaviour
     {
         _checkKey = -1;   // 다음 주문의 확인표는 새 최소치로
         order.SetActive(true);
+        orderDesign.enabled = true;
         SetDesign(orderDesign, o.design);
         _need = o;
         _grind = _quench = -1;
@@ -86,8 +87,24 @@ public class TradeHud : MonoBehaviour
         orderTimer.Begin(timed);
     }
 
-    /// <summary>받은 계약 칸이 담금질 횟수를 보여 주는 중.</summary>
-    public bool ShowsQuench => order.activeSelf && _need.minQuench > 0;
+    // 도안의 레이아웃 자리는 남겨 의뢰가 있을 때와 같은 높이에 표시한다.
+    public void ShowFreeGrind(int percent)
+    {
+        if (percent < 0)
+        {
+            if (order.activeSelf) HideOrder();
+            return;
+        }
+        if (order.activeSelf && _grind == percent) return;
+        _grind = percent;
+        orderDesign.gameObject.SetActive(true);
+        orderDesign.enabled = false;
+        orderPay.Hide();
+        orderTimer.gameObject.SetActive(false);
+        orderQuench.Hide();
+        orderGrind.Show(percent + "%");
+        order.SetActive(true);
+    }
 
     /// <summary>받은 계약의 지금 값/최소치(값이 바뀔 때만 다시 씀). 담금질 최소치가 없으면 그 칸은 숨김.</summary>
     public void ShowProgress(int grindPercent, int quenches)

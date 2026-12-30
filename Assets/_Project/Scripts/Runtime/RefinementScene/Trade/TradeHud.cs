@@ -87,22 +87,17 @@ public class TradeHud : MonoBehaviour
         orderTimer.Begin(timed);
     }
 
-    // 도안의 레이아웃 자리는 남겨 의뢰가 있을 때와 같은 높이에 표시한다.
-    public void ShowFreeGrind(int percent)
+    /// <summary>의뢰가 없을 때 칼날의 지금 연마율·담금질 횟수만(목표 없음). 도안의 레이아웃 자리는 남겨 의뢰가 있을 때와 같은 높이에 표시한다.</summary>
+    public void ShowFree(int grindPercent, int quenches)
     {
-        if (percent < 0)
-        {
-            if (order.activeSelf) HideOrder();
-            return;
-        }
-        if (order.activeSelf && _grind == percent) return;
-        _grind = percent;
+        if (order.activeSelf && grindPercent == _grind && quenches == _quench) return;
+        (_grind, _quench) = (grindPercent, quenches);
         orderDesign.gameObject.SetActive(true);
         orderDesign.enabled = false;
         orderPay.Hide();
         orderTimer.gameObject.SetActive(false);
-        orderQuench.Hide();
-        orderGrind.Show(percent + "%");
+        orderGrind.Show(grindPercent + "%");
+        orderQuench.Show(quenches.ToString());
         order.SetActive(true);
     }
 

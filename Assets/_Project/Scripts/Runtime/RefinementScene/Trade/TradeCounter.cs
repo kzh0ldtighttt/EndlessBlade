@@ -58,7 +58,8 @@ public class TradeCounter : MonoBehaviour
 
     void Update()
     {
-        if (_selling || Free) return;   // 납품을 확정하면 그 순간의 구간에서 멈춤
+        if (_selling) return;   // 납품을 확정하면 그 순간의 구간에서 멈춤
+        if (Free) { ShowFree(); return; }
         if (_order != null)
         {
             _order.Tick(Time.deltaTime);
@@ -68,9 +69,14 @@ public class TradeCounter : MonoBehaviour
     }
 
     OreView Tracked => repair.Order != null ? ores.Loan : ores.IsSold(ores.Index) ? null : ores.Current;
-    public void ShowFreeGrind(int percent)
+
+    /// <summary>의뢰가 없으면 칼날(형태를 갖춘 것)을 들었거나 작업대에서 작업하는 동안 그 칼날의 현재치만 보인다.</summary>
+    void ShowFree()
     {
-        if (Free) tradeHud.ShowFreeGrind(percent);
+        var blade = work.HeldItem || work.Working ? Tracked : null;
+        var session = blade ? forging.SessionOf(blade) : null;
+        if (session != null && session.IsShaped) tradeHud.ShowFree(GrindMap.Percent(session.Grind), session.Durability);
+        else tradeHud.HideOrder();
     }
 
     /// <summary>납품 판정에 쓸 작업물(수리 = 맡은 검, 제작 = 지금 재료)의 현재치. 재료가 없으면 0.</summary>

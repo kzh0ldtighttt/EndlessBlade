@@ -4,8 +4,8 @@ using UnityEngine;
 /// <summary>무작위로 던져 쌓은 장작: 화구 안에 머물고, 뜨지 않고, 아래 것이 빠지면 내려앉는다.</summary>
 public class LogHeapTests
 {
-    const float Floor = 0.8f, Length = 0.36f, Radius = 0.045f;
-    static readonly Rect Bed = new Rect(-0.42f, -0.1f, 0.82f, 0.58f);
+    const float Floor = 0.7f, Length = 0.36f, Radius = 0.045f;
+    static readonly Rect Bed = new Rect(-0.42f, -0.28f, 0.82f, 0.7f);
 
     static LogHeap Pile(int seed, int count)
     {
@@ -53,6 +53,20 @@ public class LogHeapTests
             }
             Assert.AreEqual(Floor + Radius, heap[0].at.y, 0.001f, "마지막 하나는 바닥에");
         }
+    }
+
+    [Test]
+    public void LowerLogBurnsDown_UpperFollows()
+    {
+        var heap = new LogHeap(Bed, Floor, Length, Radius);
+        heap.Add(new LogHeap.Lying { at = Vector3.zero });
+        heap.Add(new LogHeap.Lying { at = Vector3.zero, yaw = Mathf.PI * 0.5f });
+        Assert.AreEqual(Floor + 3f * Radius, heap[1].at.y, 0.001f);
+        heap.Thin(0, 0.4f);
+        Assert.AreEqual(Floor + 1.8f * Radius, heap[1].at.y, 0.001f, "낮아진 만큼 내려앉음");
+        Assert.AreEqual(Floor + Radius, heap[0].at.y, 0.001f, "낮아진 장작의 자리는 그대로");
+        heap.RemoveOldest();
+        Assert.AreEqual(Floor + Radius, heap[0].at.y, 0.001f);
     }
 
     [Test]

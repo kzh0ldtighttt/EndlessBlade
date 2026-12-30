@@ -10,12 +10,15 @@ public class ShopView : MonoBehaviour
     public sealed class Entry
     {
         public readonly ShopItem Item;
+        /// <summary>상품 이름의 번역 키(이름을 보이지 않는 상품은 null).</summary>
+        public readonly string NameKey;
         readonly Action<RenderTexture> _shoot;
         public RenderTexture Picture { get; private set; }
 
-        public Entry(ShopItem item, Action<RenderTexture> shoot)
+        public Entry(ShopItem item, string nameKey, Action<RenderTexture> shoot)
         {
             Item = item;
+            NameKey = nameKey;
             _shoot = shoot;
         }
 
@@ -44,6 +47,8 @@ public class ShopView : MonoBehaviour
         public GameObject frame;
         public RawImage picture;
         public Text price, count;
+        [Tooltip("상품 이름(이름이 없는 상품은 숨김)")]
+        public Text label;
     }
 
     [SerializeField] GameObject root;
@@ -57,7 +62,6 @@ public class ShopView : MonoBehaviour
     Purse _purse;
     ShopKind _kind;
     int _picked, _stamp;
-
     public bool IsOpen => root.activeSelf;
     /// <summary>구매 버튼을 누름(고른 상품).</summary>
     public event Action<ShopItem> Bought;
@@ -66,8 +70,7 @@ public class ShopView : MonoBehaviour
 
     void Awake()
     {
-        root.SetActive(false);
-        foreach (var t in tabs) { var kind = t.kind; t.button.onClick.AddListener(() => { Clicked?.Invoke(); Open(kind); }); }
+        root.SetActive(false);        foreach (var t in tabs) { var kind = t.kind; t.button.onClick.AddListener(() => { Clicked?.Invoke(); Open(kind); }); }
         for (int i = 0; i < cards.Length; i++) { int n = i; cards[i].button.onClick.AddListener(() => { Clicked?.Invoke(); Pick(n); }); }
         buy.onClick.AddListener(() =>
         {
@@ -102,7 +105,11 @@ public class ShopView : MonoBehaviour
         for (int i = 0; i < cards.Length; i++)
         {
             cards[i].button.gameObject.SetActive(i < _shown.Count);
-            if (i < _shown.Count) cards[i].picture.texture = _shown[i].PictureFor(cards[i].picture.rectTransform.rect.size);
+            if (i >= _shown.Count) continue;
+            cards[i].picture.texture = _shown[i].PictureFor(cards[i].picture.rectTransform.rect.size);
+            var key = _shown[i].NameKey;
+            cards[i].label.gameObject.SetActive(key != null);
+            cards[i].label.text = Loc.Get(key);
         }
         Pick(0);
     }

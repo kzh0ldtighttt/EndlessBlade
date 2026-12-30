@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 /// <summary>조수가 물건을 다루는 일(보충·정리·장작)의 공통 부분: 지시와 자율의 우선순위, 걸어가기, 막힘 판정, 손동작 시작.
 /// 조수는 평소 자유롭게 지내며(배회) 틈틈이 스스로 일을 찾고, 플레이어가 시키면(Order) 그 일을 먼저 더 빠른 걸음으로 한 뒤 다시 자유로 돌아간다.
@@ -74,6 +75,16 @@ public abstract class AssistantJob : MonoBehaviour
         _stuck = 0f;
         _last = walker.Feet;
         return true;
+    }
+
+    const float ReachSlack = 1f;   // 물건과 걸을 수 있는 바닥 사이(설비 위의 것은 곁에 서서 집음)
+
+    /// <summary>at에 놓인 물건 곁(바닥의 것이면 gap만큼 앞)으로 떠난다. 갈 수 없으면 false.</summary>
+    protected bool GoBeside(Vector3 at, float gap)
+    {
+        var under = new Vector3(at.x, walker.Feet.y, at.z);
+        if (Footprint.OnFloor(at.y)) under = Vector3.MoveTowards(under, walker.Feet, gap);
+        return NavMesh.SamplePosition(under, out var hit, ReachSlack, NavMesh.AllAreas) && Go(hit.position, at);
     }
 
     protected void Handle(bool floor)

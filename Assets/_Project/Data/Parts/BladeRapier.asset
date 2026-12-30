@@ -49,6 +49,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 96f16c67c660f8f4aa5fd107b9fc31f1, type: 2}
   grip: {x: 0, y: 0, z: 0}
   gripRadius: 0
+  tang: 0.14
   grindIcon: {fileID: 2800000, guid: 5f205e33d4b84b738feeeac636e1ac46, type: 3}
   baseStats:
     attack: 0

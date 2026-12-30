@@ -86,6 +86,9 @@ public class TradeHud : MonoBehaviour
         orderTimer.Begin(timed);
     }
 
+    /// <summary>받은 계약 칸이 담금질 횟수를 보여 주는 중.</summary>
+    public bool ShowsQuench => order.activeSelf && _need.minQuench > 0;
+
     /// <summary>받은 계약의 지금 값/최소치(값이 바뀔 때만 다시 씀). 담금질 최소치가 없으면 그 칸은 숨김.</summary>
     public void ShowProgress(int grindPercent, int quenches)
     {

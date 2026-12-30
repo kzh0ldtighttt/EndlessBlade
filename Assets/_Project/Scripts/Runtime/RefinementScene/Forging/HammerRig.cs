@@ -9,9 +9,9 @@ using UnityEngine;
 /// 닿은 뒤엔 손과 함께 짧게 튀고 감쇠하는 떨림을 준다. 내려치는 동안만 머리 궤적 잔상(trail)을 그린다.
 /// 강도(minStrength~1)는 매번 무작위로 정해 들어 올리는 각도·당김·내려치는 속도·반동에 쓴다.</summary>
 [DefaultExecutionOrder(100)]
-public class HammerRig : MonoBehaviour
+public class HammerRig : MonoBehaviour, IHandTool
 {
-    enum Mode { Rest, Carry, Ready, Swing, Parked, Dropped }
+    enum Mode { Rest, Carry, Ready, Swing, Parked, Dropped, Lent }
 
     [Tooltip("타격면 마커(망치 자식). 앞(+z)이 면 바깥, 위(+y)가 손잡이 쪽")]
     [SerializeField] Transform face;
@@ -66,7 +66,7 @@ public class HammerRig : MonoBehaviour
 
     public Collider Touch => touch;
     /// <summary>손에 들려 있음(작업대에 놓이지 않음).</summary>
-    public bool InHand => _mode != Mode.Rest && _mode != Mode.Parked && _mode != Mode.Dropped;
+    public bool InHand => _mode != Mode.Rest && _mode != Mode.Parked && _mode != Mode.Dropped && _mode != Mode.Lent;
     /// <summary>작업대 원래 자리가 아닌 임시 자리에 기대어 둠(연마대).</summary>
     public bool Parked => _mode == Mode.Parked;
     /// <summary>손에서 떨어져 바닥에 있음.</summary>
@@ -102,6 +102,18 @@ public class HammerRig : MonoBehaviour
     {
         _mode = Mode.Dropped;
         Lift = 0f;   // 다시 쥘 때 진열대에서처럼 손목이 팔꿈치 쪽인 채로 쥠
+    }
+
+    /// <summary>놓여 있던 것을 조수가 가져간다.</summary>
+    public void Lend() => _mode = Mode.Lent;
+
+    /// <summary>조수가 작업대 원래 자리에 바로 되돌려 놓는다.</summary>
+    public void Stow()
+    {
+        _mode = Mode.Rest;
+        _blend = 1f;
+        Lift = 0f;
+        Put(_rest);
     }
 
     /// <summary>contact 위 대기 자세로 옮긴다. 다음 Ready까지 타격 뒤에도 이 자세로 돌아온다.</summary>
@@ -171,7 +183,7 @@ public class HammerRig : MonoBehaviour
 
     void LateUpdate()
     {
-        if (_mode == Mode.Swing || _mode == Mode.Dropped) return;   // 내려치기·떨어지는 동안은 코루틴이 직접 움직임
+        if (_mode == Mode.Swing || _mode == Mode.Dropped || _mode == Mode.Lent) return;   // 내려치기·떨어지는 동안은 코루틴이 직접 움직임
         var to = _mode == Mode.Carry ? CarryPose()
                : _mode == Mode.Ready ? _ready
                : _mode == Mode.Parked ? _park : _rest;

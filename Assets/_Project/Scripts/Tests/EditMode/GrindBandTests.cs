@@ -30,6 +30,23 @@ public class GrindBandTests
         Assert.AreEqual(before, map.Progress);
     }
 
+    /// <summary>숫돌이 슴베 경계에 걸치면 몸체 쪽만 갈리고, 몸체를 다 갈면(슴베는 그대로) 100%.</summary>
+    [Test]
+    public void Tang_IsNeverGround_AndDoesNotCount()
+    {
+        const float tang = 0.125f;
+        Assert.AreEqual(0f, GrindBand.Contact(0.02f, 0.084f, Blade, out _, out _, tang));   // 슴베만 닿음
+        Assert.AreEqual(0.042f, GrindBand.Contact(tang, 0.084f, Blade, out float from, out float to, tang), 1e-5f);
+        Assert.AreEqual(tang, from, 1e-6f);
+        var area = Uniform(64);
+        for (int i = 0; i < area.Length; i++) if (GrindBand.InTang(i % 64, 64, tang)) area[i] = 0f;
+        var map = new GrindMap(area);
+        Assert.AreEqual(0, GrindMap.Percent(map.Progress));
+        for (int face = 0; face < 2; face++) for (int i = 0; i < 100; i++) map.Apply(face, tang, 1f, 0.05f);
+        Assert.AreEqual(100, GrindMap.Percent(map.Progress));
+        Assert.AreEqual(0f, map.Level[0]);
+    }
+
     [Test]
     public void WheelWidth_IgnoresAxleRod()
     {

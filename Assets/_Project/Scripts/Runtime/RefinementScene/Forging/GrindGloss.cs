@@ -84,6 +84,7 @@ public class GrindGloss : MonoBehaviour
         for (int i = 0; i < verts.Length; i++) { p[i] = toOre.MultiplyPoint3x4(verts[i]); root = Mathf.Min(root, p[i].z); tip = Mathf.Max(tip, p[i].z); }
         float length = Mathf.Max(1e-4f, tip - root);
         var area = new float[bins * 2];
+        float tang = ore.Design ? ore.Design.tang : 0f;
         _cell = new int[textureSize * textureSize];
         for (int i = 0; i < _cell.Length; i++) _cell[i] = -1;
         for (int t = 0; t < tris.Length; t += 3)
@@ -93,7 +94,8 @@ public class GrindGloss : MonoBehaviour
             float ny = n.y / Mathf.Max(1e-12f, n.magnitude);
             if (Mathf.Abs(ny) < edgeNormal) continue;
             int face = ny > 0f ? 1 : 0;
-            area[face * bins + Bin((p[a].z + p[b].z + p[c].z) / 3f, root, length)] += n.magnitude * 0.5f;
+            int bin = Bin((p[a].z + p[b].z + p[c].z) / 3f, root, length);
+            if (!GrindBand.InTang(bin, bins, tang)) area[face * bins + bin] += n.magnitude * 0.5f;
             Raster(uvs[a], uvs[b], uvs[c], p[a].z, p[b].z, p[c].z, face, root, length);
         }
         for (int k = 0; k < 2; k++) Dilate();   // UV 섬 가장자리 번짐 방지

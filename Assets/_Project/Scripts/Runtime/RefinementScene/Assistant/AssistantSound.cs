@@ -20,6 +20,7 @@ public class AssistantSound : MonoBehaviour
 
     public void Pick(PartDefinition part) => _source.PlayOneShot(IsGem(part) ? pickGem : pickMetal, handleVolume);
     public void Place(PartDefinition part) => _source.PlayOneShot(IsGem(part) ? placeGem : placeMetal, handleVolume);
+    public void PickTool() => _source.PlayOneShot(pickMetal, handleVolume);
     public void Pay() => _source.PlayOneShot(pay, payVolume);
 
     static bool IsGem(PartDefinition part) => part.slot == PartSlot.Ornament;

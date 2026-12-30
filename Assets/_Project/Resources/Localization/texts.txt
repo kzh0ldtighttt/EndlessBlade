@@ -64,5 +64,10 @@ assistant.free	자유롭게	自由に	自由行动	Act Freely
 station.shop	상점	商店	商店	Shop
 shop.firewood	장작	薪	木柴	Firewood
 shop.ore	광석	鉱石	矿石	Ore
+ore.copper	구리	銅	铜	Copper
+ore.silver	은	銀	银	Silver
+ore.gold	금	金	金	Gold
+ore.hematite	적철석	赤鉄鉱	赤铁矿	Hematite
+ore.magnetite	자철석	磁鉄鉱	磁铁矿	Magnetite
 shop.gem	보석	宝石	宝石	Gem
 shop.buy	구매	購入	购买	Buy

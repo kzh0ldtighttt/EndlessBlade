@@ -1,10 +1,9 @@
 using UnityEngine;
-using UnityEngine.AI;
 
-/// <summary>조수의 장작 보충: 보관대의 장작을 하나씩 집어 화로까지 들고 가 안에 던져 넣는다. 사지 않으며 값도 치르지 않는다.
+/// <summary>조수의 장작 보충: 보관대의 장작을 하나씩 집어 화로 옆 투입구(SidePort)까지 들고 가, 덮개를 열고 던져 넣은 뒤 닫는다. 사지 않으며 값도 치르지 않는다.
 /// 시키면 화로가 가득 차거나 장작이 떨어질 때까지, 스스로 할 때는 가득의 autoShare까지만 넣는다.
 /// 재고(Woodpile)·화로 용량(ForgeFuel)·던지는 길은 플레이어와 같은 것을 쓴다(LogCarry). 장작은 손이 닿는 순간에만 옮기고, 드는 동안은 AssistantParts가 그림으로 보인다.
-/// 그 사이 화로가 가득 차거나 화로 앞이 막히면 보관대에 돌려놓고, 다른 행동이 끼어들면 발치에 내려놓는다(이어서 할 때 그것부터 집음).</summary>
+/// 그 사이 화로가 가득 차거나 양쪽 투입구가 다 막히면 보관대에 돌려놓고, 다른 행동이 끼어들면 덮개는 저절로 닫히고 장작은 발치에 내려놓는다(이어서 할 때 그것부터 집음).</summary>
 [DefaultExecutionOrder(10)]   // 도착한 프레임에 바로 자세를 잡도록 AssistantWalker 다음에
 public class AssistantFuel : AssistantJob
 {
@@ -17,8 +16,8 @@ public class AssistantFuel : AssistantJob
     [SerializeField] AssistantParts hands;
     [Tooltip("손에 든 장작 그림(조수 그림과 같은 배율)")]
     [SerializeField] Texture2D picture;
-    [Tooltip("화로 앞 설 자리(앞에서부터 플레이어가 없고 갈 수 있는 곳)")]
-    [SerializeField] Transform[] spots;
+    [Tooltip("화로 양옆 투입구(가까운 쪽부터, 플레이어가 없고 갈 수 있는 곳)")]
+    [SerializeField] SidePort[] ports;
     [Tooltip("바닥의 장작에서 이만큼(m) 떨어져 섬")]
     [SerializeField, Min(0f)] float pickReach = 0.15f;
     [Tooltip("스스로 넣는 한도(화로 가득의 비율). 0 = 시킬 때만")]
@@ -26,13 +25,16 @@ public class AssistantFuel : AssistantJob
     [Tooltip("그만둔 뒤 스스로 다시 살피는 간격(초)")]
     [SerializeField, Min(0.1f)] float retrySeconds = 3f;
 
-    const float ReachSlack = 1f;   // 장작과 걸을 수 있는 바닥 사이
+    const float Moved = 0.05f;     // 투입구가 이만큼 옮겨졌으면 다시 찾아감
 
-    enum State { Wait, ToLog, Pick, ToForge, Throw, ToPile, PutBack }
+    enum State { Wait, ToLog, Pick, ToForge, Open, Throw, Shut, ToPile, PutBack }
 
     State _state;
     float _wait;
     bool _carrying;
+    SidePort _port;   // 지금 쓰는 투입구
+    bool _switched;   // 이번 장작을 들고 가다 막혀 이미 한 번 투입구를 바꿈
+    Vector3 _portAt;  // 그쪽으로 떠날 때 설 자리
     Transform _fallen, _target;   // _fallen = 끼어든 행동 때문에 내려놓은 장작, _target = 집으러 가는 바닥 장작(없으면 보관대)
 
     public override bool Running => _state != State.Wait;
@@ -45,13 +47,13 @@ public class AssistantFuel : AssistantJob
 
     void Update()
     {
-        if (Running && Taken) { LayDown(); _state = State.Wait; _wait = retrySeconds; return; }
+        if (Running && Taken) { Leave(); LayDown(); _state = State.Wait; _wait = retrySeconds; return; }
         switch (_state)
         {
             case State.Wait:
                 if (Ordered && !Possible) Ordered = false;   // 기다리는 사이 장작이 떨어졌거나 화로가 참
                 if (!Ordered && ((_wait -= Time.deltaTime) > 0f || !Room || !Possible)) return;
-                if (MayStart && !ToLog()) Finish();
+                if (MayStart && !(Reachable && ToLog())) Finish();   // 넣을 곳이 없으면 집지도 않음
                 return;
             case State.ToLog:
                 if (Yielding || !Room || Stuck()) Finish();
@@ -62,19 +64,39 @@ public class AssistantFuel : AssistantJob
                 if (Touching() && logs.Lend(_target)) Carry(true);
                 ShowHandling();
                 if (!timeline.Done) return;
+                _switched = false;
                 if (!_carrying) Finish();
                 else if (!ToForge()) ToPile();
                 return;
             case State.ToForge:
-                if (!Room || Stuck()) ToPile();
-                else if (walker.Holding) Begin(State.Throw, false);
+                if (!Room) ToPile();
+                else if (PortMoved) { if (!ToForge()) ToPile(); }
+                else if (Stuck())   // 이쪽이 막힘: 반대쪽으로, 거기도 막히면 보관대로
+                {
+                    if (_switched || !ToForge(_port)) ToPile();
+                    else _switched = true;
+                }
+                else if (walker.Holding) Begin(State.Open, false);
+                return;
+            case State.Open:
+                if (Touching()) _port.Open();
+                ShowHandling();
+                if (PortMoved) { if (!ToForge()) ToPile(); }
+                else if (timeline.Done && _port.IsOpen) Begin(Room ? State.Throw : State.Shut, false);   // 여는 사이 가득 찼으면 도로 닫음
                 return;
             case State.Throw:
-                if (Touching() && Room && fuel.Reserve())
+                if (Touching() && !PortMoved && Room && fuel.Reserve())
                 {
-                    logs.ThrowIn(new Pose(hands.HeldPoint, Quaternion.LookRotation(walker.Card.right)), fuel.Land);
+                    logs.ThrowIn(new Pose(hands.HeldPoint, Quaternion.LookRotation(walker.Card.right)), _port, fuel.Land);
                     Carry(false);
                 }
+                ShowHandling();
+                if (!timeline.Done) return;
+                if (PortMoved && _carrying) { if (!ToForge()) ToPile(); }
+                else Begin(State.Shut, false);
+                return;
+            case State.Shut:
+                if (Touching()) _port.Close();
                 ShowHandling();
                 if (!timeline.Done) return;
                 if (_carrying) ToPile();   // 손을 뻗는 사이 가득 참
@@ -105,24 +127,53 @@ public class AssistantFuel : AssistantJob
         return GoBeside(_target ? _target.position : logs.PilePoint, State.ToLog);
     }
 
-    bool ToForge()
+    /// <summary>가까운 투입구로 떠난다. 막혔거나(플레이어, 설비) 방금 막힌 쪽(except)이면 다른 쪽으로. 갈 곳이 없으면 false.</summary>
+    bool ToForge(SidePort except = null)
     {
-        var player = walker.Viewer.position;
-        foreach (var s in spots)
+        Leave();
+        SidePort near = null, far = null;
+        foreach (var p in ports)
         {
-            var gap = s.position - player;
-            gap.y = 0f;
-            if (gap.magnitude < walker.BlockDistance + 0.1f || !Go(s.position, logs.MouthPoint)) continue;
-            _state = State.ToForge;
-            return true;
+            if (p == except || Occupied(p)) continue;
+            if (!near || Flat(p.Stand - walker.Feet) < Flat(near.Stand - walker.Feet)) (near, far) = (p, near);
+            else far = p;
         }
-        return false;
+        return Head(near) || Head(far);
     }
+
+    /// <summary>플레이어가 그 앞에 서 있음.</summary>
+    bool Occupied(SidePort port) => Flat(port.Stand - walker.Viewer.position) < walker.BlockDistance + 0.1f;
+
+    /// <summary>지금 걸어갈 수 있는 투입구가 하나라도 있음(일을 시작할 때만 봄).</summary>
+    bool Reachable
+    {
+        get
+        {
+            foreach (var p in ports) if (!Occupied(p) && walker.CanReach(p.Stand)) return true;
+            return false;
+        }
+    }
+
+    bool Head(SidePort port)
+    {
+        if (!port || !Go(port.Stand, port.LidPoint)) return false;
+        _port = port;
+        _portAt = port.Stand;
+        _state = State.ToForge;
+        return true;
+    }
+
+    static float Flat(Vector3 gap) => new Vector2(gap.x, gap.z).magnitude;
+    bool PortMoved => (_port.Stand - _portAt).sqrMagnitude > Moved * Moved;
+
+    /// <summary>쓰던 투입구를 놔둔다: 열려 있었으면 저절로 닫힌다(던진 장작이 지나간 뒤).</summary>
+    void Leave() { if (_port) _port.Close(); }
 
     /// <summary>더 넣을 수 없음: 시킨 일은 여기서 끝내고 든 장작만 보관대에 돌려놓는다.</summary>
     void ToPile()
     {
         Ordered = false;
+        Leave();
         if (!GoBeside(logs.PilePoint, State.ToPile)) Finish();
     }
 
@@ -131,9 +182,7 @@ public class AssistantFuel : AssistantJob
 
     bool GoBeside(Vector3 at, State state)
     {
-        var under = new Vector3(at.x, walker.Feet.y, at.z);
-        if (Footprint.OnFloor(at.y)) under = Vector3.MoveTowards(under, walker.Feet, pickReach);
-        if (!NavMesh.SamplePosition(under, out var hit, ReachSlack, NavMesh.AllAreas) || !Go(hit.position, at)) return false;
+        if (!GoBeside(at, pickReach)) return false;
         _state = state;
         return true;
     }
@@ -146,6 +195,7 @@ public class AssistantFuel : AssistantJob
 
     void Finish()
     {
+        Leave();
         LayDown();
         Ordered = false;
         _wait = retrySeconds;

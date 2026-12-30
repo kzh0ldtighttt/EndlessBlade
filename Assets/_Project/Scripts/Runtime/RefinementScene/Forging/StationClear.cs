@@ -28,6 +28,13 @@ public class StationClear : MonoBehaviour
     /// <summary>치울 물건이 있음(마지막 Plan 기준).</summary>
     public bool Any => _items.Count > 0;
 
+    /// <summary>body를 치우는 중.</summary>
+    public bool Moving(Transform body)
+    {
+        foreach (var i in _items) if (i.Body == body) return true;
+        return false;
+    }
+
     /// <summary>station 위에서 치울 물건과 옮길 자리를 정한다. 옮길 자리가 없는 물건이 있으면 false.</summary>
     /// <param name="keep">치우지 않을 가공 재료</param>
     /// <param name="stand">작업자가 옮겨 설 자리(없으면 지금 자리)</param>

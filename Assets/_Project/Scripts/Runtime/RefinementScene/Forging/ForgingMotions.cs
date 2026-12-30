@@ -43,6 +43,9 @@ public class ForgingMotions : MonoBehaviour
     public Vector3 TongsPoint => tongs.Parked || tongs.Dropped ? leftHand.ToolPoint : LeftRest;
     public Vector3 HammerPoint => hammer.Parked || hammer.Dropped ? rightHand.ToolPoint : RightRest;
 
+    /// <summary>플레이어가 놓인 도구 tool을 쥐러 손을 뻗는 중(닿기 전까지는 아직 Dropped).</summary>
+    public bool Reaching(IHandTool tool) => (ReferenceEquals(tool, tongs) ? leftHand : rightHand).OnTool;
+
     /// <summary>든 재료를 rest에 내려놓을 자세: 덩어리는 손안에서 돌지 않게 지금 향한 쪽 그대로 눕힌다.</summary>
     public Pose Rested(Pose rest) => ore.IsLong ? rest : new Pose(rest.position, Quaternion.LookRotation(Vector3.ProjectOnPlane(ore.transform.forward, Vector3.up), Vector3.up));
     /// <summary>모루에 놓을 자세: 왼쪽(집게) = 뿌리, 오른쪽 = 칼끝.</summary>

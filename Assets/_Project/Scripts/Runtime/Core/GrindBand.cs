@@ -24,14 +24,17 @@ public static class GrindBand
         return max > min;
     }
 
-    /// <summary>가운데 u, 폭 width(m)인 띠를 칼날 길이 length(m) 안으로 자른 [from, to](0~1)와 실제로 겹친 폭(m).</summary>
-    public static float Contact(float u, float width, float length, out float from, out float to)
+    /// <summary>가운데 u, 폭 width(m)인 띠를 칼날 길이 length(m)의 날 몸체(슴베 경계 tang ~ 칼끝) 안으로 자른 [from, to](0~1)와 실제로 겹친 폭(m).</summary>
+    public static float Contact(float u, float width, float length, out float from, out float to, float tang = 0f)
     {
         float half = width * 0.5f / length;
-        from = Mathf.Max(0f, u - half);
+        from = Mathf.Max(tang, u - half);
         to = Mathf.Min(1f, u + half);
         return Mathf.Max(0f, to - from) * length;
     }
+
+    /// <summary>길이 칸 bin의 가운데가 슴베에 있음: 연마율에서 빼고 아이콘엔 처음부터 완료로 보인다(두 곳이 같은 판정).</summary>
+    public static bool InTang(int bin, int bins, float tang) => (bin + 0.5f) / bins < tang;
 
     /// <summary>이번 프레임 전체 연마율 증가량: ratePerSecond × 회전 속도 비율 × dt × (겹친 폭 / 기준 폭).</summary>
     public static float Amount(float ratePerSecond, float speedRatio, float dt, float overlap, float referenceWidth) =>

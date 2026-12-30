@@ -15,7 +15,7 @@ using UnityEngine.UI;
 /// 사용(execute_code): PlayDriver.Run("act tongs 집게; act loan 집기; …") → PlayDriver.Status로 확인, 끝나면 ForgeFlowProbe.EndInput().
 /// 명령(; 구분): near T 문구(다가가 조준해 안내에 문구가 뜰 때까지, * = 아무 안내) / act T 문구(near + E + 끝날 때까지) / none T(다가가도 안내가 없고 E가 무시됨) / spam T n(near * 뒤 E n번)
 /// / fire 단계 / strike n / grind % / leave / ui 이름 / key K / click T / crosshair T(조립대 시점) / wait 초 / until 단계 / speed 배속 / shot 이름 / say 글 / state / expect 글(state에 있어야 함).
-/// 대상 T: tongs hammer loan ore0~2 slot rack bench storage anvil barrel grind assembly order delivery board lectern part:이름 socket:슬롯번호.
+/// 대상 T: tongs hammer loan ore0~4 slot rack bench storage anvil barrel grind assembly order delivery board lectern part:이름 socket:슬롯번호.
 /// 단계마다 Logs/play-steps.log에 먼저 적고 실행한다(PC가 꺼져도 어디였는지 남게). 실패하면 그 자리에서 멈춘다.</summary>
 public static class PlayDriver
 {

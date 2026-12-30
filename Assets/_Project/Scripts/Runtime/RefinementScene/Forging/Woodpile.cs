@@ -12,10 +12,16 @@ public class Woodpile : MonoBehaviour
     [Tooltip("가질 수 있는 장작 수(보관대 + 창구·바닥·손). 모델 수보다 많지 않게")]
     [SerializeField, Min(1)] int max = 20;
 
+    [Tooltip("손과 장작이 받침대 옆기둥에 닿지 않고 위로 드나드는 높이(보관대 바닥 기준 m, 기둥 꼭대기보다 높게)")]
+    [SerializeField, Min(0f)] float clearHeight = 0.88f;
+
     public int Count { get; private set; }
     public int Max => max;
     /// <summary>손이 닿는지 재는 점: 더미가 낮아져도 꼭대기 높이로 잰다(남은 수에 따라 못 집는 일이 없게).</summary>
     public Vector3 ReachPoint => logs[logs.Length - 1].transform.position;
+
+    /// <summary>받침대 위로 완전히 빠져나온 높이(월드 y). 열린 쪽이 위라, 층과 상관없이 위로 드나든다.</summary>
+    public float ClearHeight => transform.position.y + clearHeight;
 
     void Awake()
     {

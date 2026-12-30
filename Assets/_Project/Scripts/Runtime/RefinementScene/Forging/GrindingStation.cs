@@ -5,7 +5,7 @@ using UnityEngine.Serialization;
 /// <summary>3차 작업 연마대(씬 연결): 크랭크·숫돌 회전, 집게에 물린 칼날의 위치·면, 접촉 불똥·소리, 오른손 크랭크 파지.
 /// 회전은 Core/CrankSpin, 위치별 연마량은 GrindGloss(Core/GrindMap), 진행은 ForgingController(세션)가 맡는다.
 /// 입력 장치를 모르고, PC는 DesktopControls가 Drive로 넘긴다: 누른 채(holding) 위아래로 흔들면(shake) 오른손이 쥔 크랭크가 돌아 숫돌이 돌고(무겁게 시작해 속도가 붙을수록 잘 돎), slide로 칼날을 좌우로 옮기고,
-/// roll로 앞·뒷면을 돌리며(닿아 있지 않을 때만, 순서는 BladeFlip), press 동안 대기 높이에서 접촉 높이로 내려 숫돌에 댄다. 닿은 면의 숫돌 폭 띠만 갈리고,
+/// roll로 앞·뒷면을 돌리며(닿아 있지 않을 때만, 순서는 BladeFlip), press 동안 대기 높이에서 접촉 높이로 내려 숫돌에 댄다. 닿은 면의 숫돌 폭 띠 중 날 몸체(PartDefinition.tang 위쪽)만 갈리고,
 /// 전체 연마율은 최고 속도로 덜 갈린 곳에 기준 폭(referenceWidth)만큼 닿는 동안 초당 ratePerSecond씩 오르고, 속도 비율·실제로 겹친 폭(숫돌 폭을 칼날 안으로 자른 것)에 비례한다(Core/GrindBand).
 /// 숫돌 폭은 작업을 시작할 때 숫돌 돌 부분의 축 방향 크기를 재므로(축봉·크랭크 제외) 숫돌을 축 방향으로 스케일하면 반영된다. 연마 완료(Ground) 뒤에는 대지 않는다.
 /// 칼날 길이 방향 = contact.forward(칼끝 쪽, 플레이어 오른쪽). 칼날이 오른쪽으로 가면 닿는 곳은 밑동 쪽으로 옮겨 간다.</summary>
@@ -95,6 +95,8 @@ public class GrindingStation : MonoBehaviour
     public bool Active => forging.Station == station.Stand && forging.OnGrinder;
     /// <summary>연마를 마친(100%) 칼날을 자동으로 거두는 중(작업 모드가 끝날 때까지).</summary>
     public bool Finishing => forging.Station == station.Stand && forging.Step == ForgeStep.Ground;
+    /// <summary>집게가 칼날을 물고 있음.</summary>
+    public bool Gripping => tongs.Holding;
     public float WheelRatio => _spin.Ratio;
     public WorkStation Station => station;
     /// <summary>칼날을 뒤집는 중(왼손이 놓았다 다시 쥘 때까지). 끝날 때까지 작업 종료·감상을 미룬다.</summary>
@@ -218,7 +220,7 @@ public class GrindingStation : MonoBehaviour
         var rolled = Quaternion.AngleAxis(_flip.Face, Vector3.forward);
         _flip.Tick(dt);
         if (!done && !rolling) _u = Mathf.Clamp(_u - _slide * slideSpeed / length * dt, -0.15f, 1.15f);   // 칼날이 오른쪽(칼끝 쪽)으로 가면 닿는 곳은 밑동 쪽
-        float overlap = GrindBand.Contact(_u, _width, length, out float from, out float to);
+        float overlap = GrindBand.Contact(_u, _width, length, out float from, out float to, ore.Design ? ore.Design.tang : 0f);
         bool lower = _press && !rolling && !done && overlap > 0f;
         _gap = Mathf.MoveTowards(_gap, lower ? 0f : hoverGap, lowerSpeed * dt);
         SetTouching(lower && _gap <= 0f);
@@ -230,7 +232,7 @@ public class GrindingStation : MonoBehaviour
             if (sparks && (_sparkTimer -= dt) <= 0f)
             {
                 _sparkTimer = sparkInterval;
-                sparks.Play(contact.position, speed);
+                sparks.Play(contact.position + contact.forward * (((from + to) * 0.5f - _u) * length), speed);   // 숫돌이 슴베·칼끝에 걸치면 실제로 갈리는 쪽에서
             }
         }
 

@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-/// <summary>기름 담금질 통(CoalBarrel). 집게로 든 칼날을 통 입구 위에 칼끝을 아래로 정렬한 뒤(옆 이동은 여기서만) 수직으로 담그고,
+/// <summary>기름 담금질 통(CoalBarrel). 집게로 든 칼날을 통 입구 위에 칼끝을 아래로 정렬한 뒤(옆 이동은 여기서만) 날 몸체 밑동이 잠길 때까지 수직으로 담그고,
 /// 다 식으면 날 전체가 입구를 빠져나올 때까지 수직으로 꺼낸다(PoseTween 재사용, 일시 정지 땐 멈춤).
 /// 칼끝이 기름 수면(별도 오브젝트)에 처음 닿는 순간 연기·치익 소리를 한 번 내고, 수면 물결·지속 연기·기포는 QuenchFx에 맡긴다(닿음·빠짐 시점만 알림).</summary>
 public class QuenchBarrel : MonoBehaviour
@@ -20,16 +20,16 @@ public class QuenchBarrel : MonoBehaviour
     [SerializeField] BarrelOil state;
     [Tooltip("칼날이 수직에서 기운 각도(도). 손잡이 쪽이 플레이어 쪽")]
     [SerializeField, Range(0f, 80f)] float tilt = 15f;
-    [Tooltip("칼끝이 수면 아래로 들어가는 깊이(m, 통 바닥보다 얕게)")]
-    [SerializeField, Min(0f)] float depth = 0.35f;
+    [Tooltip("수면에서 통 안쪽 바닥까지 깊이(m). 칼끝은 날 몸체 밑동이 잠길 때까지 들어가되 여기 닿지 않음")]
+    [SerializeField, Min(0.1f)] float oilDepth = 0.87f;
+    [Tooltip("칼끝과 바닥, 가드·손잡이와 통 입구 사이에 남길 간격(m)")]
+    [SerializeField, Min(0f)] float clearance = 0.015f;
     [Tooltip("수면에서 통 입구 가장자리 꼭대기까지 높이(m)")]
     [SerializeField, Min(0f)] float rimHeight = 0.16f;
     [Tooltip("옆으로 옮길 때 칼끝을 입구 가장자리보다 띄울 높이(m)")]
     [SerializeField, Min(0f)] float rimClearance = 0.06f;
     [Tooltip("소리 볼륨(0~1)")]
     [SerializeField, Range(0f, 1f)] float sizzleVolume = 1f;
-    [Tooltip("칼끝을 수면 가운데에서 플레이어 반대쪽으로 둘 거리(m). 비스듬한 칼날이 통 벽에 닿지 않게")]
-    [SerializeField] float tipOffset = 0.05f;
     [Tooltip("통 위로 옮기는 시간(초)")]
     [SerializeField, Min(0.05f)] float moveSeconds = 0.6f;
     [Tooltip("수면에 닿은 뒤 깊이까지 담그는 시간(초)")]
@@ -52,6 +52,8 @@ public class QuenchBarrel : MonoBehaviour
         var tipDir = Quaternion.AngleAxis(tilt, Vector3.Cross(Vector3.down, away)) * Vector3.down;   // 아래에서 플레이어 반대쪽으로 기움
         var rot = Quaternion.LookRotation(tipDir, away);
         var tip = rot * ore.TipLocal;
+        float depth = DepthOf(ore, rot);
+        float tipOffset = depth * Mathf.Tan(tilt * Mathf.Deg2Rad) * 0.5f;   // 다 잠겼을 때 칼끝과 수면을 지나는 곳이 통 가운데에서 같은 거리(양쪽 벽에 닿지 않게)
         Vector3 At(float height) => oil.position + away * tipOffset + Vector3.up * height - tip;
         Vector3 Waterline() => WaterlineOf(t.position + t.rotation * ore.TipLocal, tipDir);
         float above = rimHeight + rimClearance;
@@ -67,6 +69,26 @@ public class QuenchBarrel : MonoBehaviour
         yield return Straight(t, At(0f), depth / speed);                       // 칼끝이 수면을 빠져나옴
         if (fx) fx.Exit(Waterline());
         yield return Straight(t, At(above), above / speed);                    // 날 전체가 입구를 빠져나올 때까지 수직(같은 속도)
+    }
+
+    /// <summary>칼끝이 수면 아래로 들어갈 깊이: 날 몸체(슴베 경계부터 칼끝)가 모두 잠기는 만큼. 바닥에 닿거나, 붙인 가드·손잡이가 통 입구에 걸리면 그 앞까지.</summary>
+    float DepthOf(OreView ore, Quaternion rot)
+    {
+        float depth = Mathf.Min(ore.Length * (1f - ore.Design.tang) * Mathf.Cos(tilt * Mathf.Deg2Rad), oilDepth - clearance);
+        var fittings = ore.ActiveFittings;
+        if (fittings)
+        {
+            float low = float.MaxValue;
+            foreach (var r in fittings.GetComponentsInChildren<MeshRenderer>())
+            {
+                var toOre = ore.transform.worldToLocalMatrix * r.transform.localToWorldMatrix;
+                var b = r.localBounds;
+                for (int i = 0; i < 8; i++)
+                    low = Mathf.Min(low, (rot * toOre.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)))).y);
+            }
+            depth = Mathf.Min(depth, low - (rot * ore.TipLocal).y - rimHeight - clearance);
+        }
+        return Mathf.Max(0.05f, depth);
     }
 
     /// <summary>자세는 그대로 두고 일정한 속도로 곧게 옮긴다(닿는 순간이 정확히 끝 프레임).</summary>

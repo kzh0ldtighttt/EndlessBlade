@@ -19,7 +19,7 @@ public class StrikeFeedback : MonoBehaviour
     }
 
     [SerializeField] AudioSource sfx;
-    [Tooltip("광석별 타격음(순서 = OreSet의 광석 순서: 구리·은·금)")]
+    [Tooltip("광석별 타격음(순서 = OreSet의 광석 순서: 구리·은·금·적철석·자철석, 마지막은 손님 검)")]
     [SerializeField] OreSounds[] oreSounds;
     [SerializeField] StrikeSparks sparks;
     [Tooltip("보너스 타격의 불꽃 입자 수 배율")]

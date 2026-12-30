@@ -25,7 +25,9 @@ public class ShopCounter : MonoBehaviour
     [Tooltip("상품 그림에 쓸 장작 모델")]
     [SerializeField] GameObject logModel;
     [Tooltip("광석 순서(OreSet)대로 가격(G)")]
-    [SerializeField] int[] orePrices = { 20, 30, 40 };
+    [SerializeField] int[] orePrices = { 20, 30, 40, 10, 15 };
+    [Tooltip("광석 순서대로 상품 이름의 번역 키")]
+    [SerializeField] string[] oreNames = { "ore.copper", "ore.silver", "ore.gold", "ore.hematite", "ore.magnetite" };
     [Tooltip("광석 순서대로 상품 그림에 쓸 모델")]
     [SerializeField] GameObject[] oreModels;
 
@@ -42,7 +44,7 @@ public class ShopCounter : MonoBehaviour
         for (int i = 0; i < orePrices.Length; i++)
         {
             int n = i;
-            Add(new ShopItem(ShopKind.Ore, orePrices[i], 1, () => ores.CanRestock(n) ? 0 : 1, () => Restock(n)), oreModels[i], null, Lying);
+            Add(new ShopItem(ShopKind.Ore, orePrices[i], 1, () => ores.CanRestock(n) ? 0 : 1, () => Restock(n)), oreModels[i], null, Lying, oreNames[i]);
         }
         foreach (var item in bench.Shelf.Items)
         {
@@ -54,8 +56,8 @@ public class ShopCounter : MonoBehaviour
         view.Clicked += sound.Click;
     }
 
-    void Add(ShopItem item, GameObject model, PartDefinition part, Quaternion turn) =>
-        _entries.Add(new ShopView.Entry(item, target => SwordPortrait.Render(model, part, turn, target)));
+    void Add(ShopItem item, GameObject model, PartDefinition part, Quaternion turn, string nameKey = null) =>
+        _entries.Add(new ShopView.Entry(item, nameKey, target => SwordPortrait.Render(model, part, turn, target)));
 
     static bool TryKind(PartSlot slot, out ShopKind kind)
     {

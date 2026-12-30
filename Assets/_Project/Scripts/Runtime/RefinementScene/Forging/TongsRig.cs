@@ -6,9 +6,9 @@ using UnityEngine.Serialization;
 /// 작업대에 놓임(Rest) → 카메라 왼쪽 아래에 들림(Carry, 재료는 문 각도 그대로 집게와 한 몸으로 움직이고, 왼손목의 좌우 자리는 무엇을 물든 같고, 재료를 물면 높이도 망치 든 손목과 같음) → 재료의 무는 점을 따라감(Follow).
 /// 자세가 바뀔 땐 moveSeconds 동안 부드럽게 옮긴다. 원석 진동(OreShake)보다 늦게 갱신해 집게 끝이 원석에서 떨어지지 않는다.</summary>
 [DefaultExecutionOrder(100)]
-public class TongsRig : MonoBehaviour
+public class TongsRig : MonoBehaviour, IHandTool
 {
-    enum Mode { Rest, Carry, Follow, Parked, Dropped }
+    enum Mode { Rest, Carry, Follow, Parked, Dropped, Lent }
 
     [Tooltip("원석을 집는 점(집게 끝)")]
     [SerializeField] Transform grip;
@@ -67,7 +67,7 @@ public class TongsRig : MonoBehaviour
 
     public Collider Touch => touch;
     /// <summary>손에 들려 있음(작업대에 놓이지 않음).</summary>
-    public bool InHand => _mode != Mode.Rest && _mode != Mode.Parked && _mode != Mode.Dropped;
+    public bool InHand => _mode != Mode.Rest && _mode != Mode.Parked && _mode != Mode.Dropped && _mode != Mode.Lent;
     /// <summary>작업대 원래 자리가 아닌 임시 자리에 세워 둠(조립대).</summary>
     public bool Parked => _mode == Mode.Parked;
     /// <summary>손에서 떨어져 바닥에 있음.</summary>
@@ -203,6 +203,19 @@ public class TongsRig : MonoBehaviour
         _mode = Mode.Dropped;
     }
 
+    public Vector3 RestPosition => _rest.position;
+
+    /// <summary>놓여 있던 것을 조수가 가져간다.</summary>
+    public void Lend() => _mode = Mode.Lent;
+
+    /// <summary>조수가 작업대 원래 자리에 바로 되돌려 놓는다.</summary>
+    public void Stow()
+    {
+        _mode = Mode.Rest;
+        _blend = 1f;
+        transform.SetPositionAndRotation(_rest.position, _rest.rotation);
+    }
+
     IEnumerator Blend(Mode mode, bool pick = true)
     {
         _pace = pick ? pickPace : 1f;
@@ -217,7 +230,7 @@ public class TongsRig : MonoBehaviour
 
     void LateUpdate()
     {
-        if (_mode == Mode.Dropped) return;
+        if (_mode == Mode.Dropped || _mode == Mode.Lent) return;
         _blend = Mathf.Min(1f, _blend + Time.deltaTime / (moveSeconds * _pace));
         float s = _blend * _blend * (3f - 2f * _blend);
         if (_ore && _press && _mode == Mode.Follow)

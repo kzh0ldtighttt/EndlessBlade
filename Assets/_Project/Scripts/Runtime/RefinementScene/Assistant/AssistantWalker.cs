@@ -73,7 +73,7 @@ public class AssistantWalker : MonoBehaviour
 
     readonly System.Random _rng = new System.Random();
     readonly Vector3[] _corners = new Vector3[32];
-    NavMeshPath _path;
+    NavMeshPath _path, _probe;
     Mode _mode;
     int _cornerCount, _corner;
     float _speedScale = 1f;
@@ -148,6 +148,13 @@ public class AssistantWalker : MonoBehaviour
         _mode = Mode.Travel;
         BeginSegment();
         return true;
+    }
+
+    /// <summary>지금 world까지 끝까지 걸어갈 수 있음(움직이지 않고 확인만. 가던 길은 그대로).</summary>
+    public bool CanReach(Vector3 world)
+    {
+        _probe ??= new NavMeshPath();
+        return NavMesh.SamplePosition(world, out var hit, 0.3f, NavMesh.AllAreas) && NavMesh.CalculatePath(Feet, hit.position, NavMesh.AllAreas, _probe) && _probe.status == NavMeshPathStatus.PathComplete;
     }
 
     /// <summary>바닥 위의 점 to까지 끝까지 가는 경로를 _corners에 담는다. 없으면 false.</summary>

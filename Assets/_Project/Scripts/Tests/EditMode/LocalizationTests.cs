@@ -91,6 +91,8 @@ public class LocalizationTests
         foreach (var prefab in new[] { "DyeScreen", "AssistantScreen", "ShopScreen" })
             foreach (var label in Load(prefab).GetComponentsInChildren<LocalizedText>(true))
                 Measure(label.GetComponent<Text>(), get(new SerializedObject(label).FindProperty("key").stringValue), font, bad);
+        var card = (Text)new SerializedObject(Load("ShopScreen").GetComponentInChildren<ShopView>(true)).FindProperty("cards").GetArrayElementAtIndex(0).FindPropertyRelative("label").objectReferenceValue;
+        foreach (var key in table.Keys.Where(k => k.StartsWith("ore."))) Measure(card, get(key), font, bad);
         var board = Load("RepairBoard");
         Measure(board.GetComponentsInChildren<LocalizedText>(true).Last().GetComponent<Text>(), get("repair.accept"), font, bad);
         var slip = new SerializedObject(board.GetComponent<RepairBoardView>()).FindProperty("slips").GetArrayElementAtIndex(0);

@@ -80,6 +80,7 @@ public class HandReach : MonoBehaviour
     Vector3 _axis;
     float _radius;
     Pose _from;
+    float? _over;   // 이번 이동이 지나갈 높이(없으면 바로)
     float _blend = 1f, _bend, _bendFrom;   // 손목 꺾임 정도(0 = 편 손목)
     float _pace = 1f;   // 지금 쥔 것의 시간 배율: 쥘 때 정하고 놓을 때도 같은 값
     float _jolt = -1f;   // 일반 타격 떨림 경과(초, 음수 = 없음)
@@ -169,9 +170,10 @@ public class HandReach : MonoBehaviour
     /// <summary>빈손으로 손잡이까지 뻗은 뒤 손가락을 오므려 쥔다. 이후 도구를 따라간다.</summary>
     public IEnumerator Grab() => Grab(anchor, handleAxis, handleRadius, pickPace);
 
-    /// <summary>손으로 재료의 grip 점(축 = 로컬 z, 반지름 radius)을 쥔다. held = 들고 다닐 쥔 점의 자세(몸 기준), 덩어리는 null(손이 OreRotation 그대로 감싸 쥠). pick = 재료를 집음(집기 배율 적용), 크랭크는 false. straight = 덩어리처럼 곧게 뻗음.</summary>
-    public IEnumerator Grab(Transform grip, float radius, Pose? held, bool pick = true, bool straight = false)
+    /// <summary>손으로 재료의 grip 점(축 = 로컬 z, 반지름 radius)을 쥔다. held = 들고 다닐 쥔 점의 자세(몸 기준), 덩어리는 null(손이 OreRotation 그대로 감싸 쥠). pick = 재료를 집음(집기 배율 적용), 크랭크는 false. straight = 덩어리처럼 곧게 뻗음. over = 이 높이(월드 y)를 지나 위에서 내려가 쥠(둘레가 막힌 받침대).</summary>
+    public IEnumerator Grab(Transform grip, float radius, Pose? held, bool pick = true, bool straight = false, float? over = null)
     {
+        _over = over;
         _anchor = grip;
         _holdingOre = _approach = held == null;
         _straight = straight || held == null;
@@ -263,9 +265,10 @@ public class HandReach : MonoBehaviour
         var position = carry.position + carry.rotation * Quaternion.Inverse(rig.rotation) * (_anchor.position - rig.position);
         _toolGrip = Quaternion.Inverse(held) * GripRotation(held * axis, Vector3.ProjectOnPlane(elbow - position, held * axis));    }
 
-    /// <summary>손가락을 풀어 놓고, 손목이 돌아오는 동안 빈손 자세로 바뀐다. still = 쥔 것이 떨어져도 따라가지 않고 그 자리에서 폄.</summary>
-    public IEnumerator Release(bool still = false)
+    /// <summary>손가락을 풀어 놓고, 손목이 돌아오는 동안 빈손 자세로 바뀐다. still = 쥔 것이 떨어져도 따라가지 않고 그 자리에서 폄. over = 이 높이(월드 y)까지 위로 빠져나온 뒤 돌아옴.</summary>
+    public IEnumerator Release(bool still = false, float? over = null)
     {
+        _over = over;
         if (still) _still = new Pose(viewer.InverseTransformPoint(transform.position), Quaternion.Inverse(viewer.rotation) * transform.rotation);
         Pace(_pace);   // 뒤집기(Regrip)가 되돌린 손가락 빠르기를 쥘 때 값으로
         fingers.Loosen();
@@ -286,6 +289,7 @@ public class HandReach : MonoBehaviour
         _blend = 0f;
         _sway = 0f;   // 지금 자세(_from)에 이미 들어 있어 이어지고, 빈손으로 돌아온 뒤 0부터 다시 시작
         while (_blend < 1f) yield return null;
+        _over = null;
     }
 
     void LateUpdate()
@@ -298,7 +302,12 @@ public class HandReach : MonoBehaviour
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / (reachSeconds * _pace));
             float s = _blend * _blend * (3f - 2f * _blend);
             var position = Vector3.Lerp(_from.position, to.position, s);
-            if (!_straight) position += Vector3.up * (reachArc * 4f * s * (1f - s));
+            if (_over is float top)
+            {
+                var low = _mode == Mode.Held ? to.position : _from.position;   // 막힌 자리 쪽
+                position = PoseTween.Over(_from.position, to.position, new Vector3(low.x, top, low.z), s);
+            }
+            else if (!_straight) position += Vector3.up * (reachArc * 4f * s * (1f - s));
             to = new Pose(position, Quaternion.Slerp(_from.rotation, to.rotation, s));
         }
         else if (_mode == Mode.Idle) to = Sway(to);
@@ -342,6 +351,9 @@ public class HandReach : MonoBehaviour
         if (_jolt > joltDecay * 5f) _jolt = -1f;
         return y;
     }
+
+    /// <summary>제 도구(집게·망치)를 쥐었거나 쥐러 뻗는 중.</summary>
+    public bool OnTool => _mode == Mode.Held && _anchor == anchor;
 
     /// <summary>빈손으로 쉬는 중(뻗거나 돌아오는 중이 아님).</summary>
     public bool Resting => _mode == Mode.Idle && _blend >= 1f;

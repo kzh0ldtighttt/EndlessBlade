@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
 
 /// <summary>조수의 조립대 정리: 바닥이나 설비 위에 놓인 가드·핸들·보석을 가까운 것부터 주워 조립대 트레이에 되돌려 놓는다(시키거나, 한가할 때 스스로). 값은 치르지 않는다(유료 보충은 AssistantRestock).
 /// 플레이어가 먼저 집었거나, 갈 수 없거나, 트레이에 자리가 없는 파츠는 건너뛴다. 도중에 그만두거나 자리가 없어지면 든 것을 발치에 도로 내려놓는다.
@@ -21,8 +20,6 @@ public class AssistantTidy : AssistantJob
     [SerializeField, Min(0f)] float pickReach = 0.15f;
     [Tooltip("스스로 치울 것이 있는지 살피는 간격(초)")]
     [SerializeField, Min(0.1f)] float retrySeconds = 3f;
-
-    const float ReachSlack = 1f;   // 파츠와 걸을 수 있는 바닥 사이(설비 위의 것은 곁에 서서 집음)
 
     enum State { Wait, ToPart, Pick, ToBench, Place }
 
@@ -90,10 +87,7 @@ public class AssistantTidy : AssistantJob
     {
         while (!Yielding && _carried.Count < PartCarry.Max && Nearest() is LoosePart part)
         {
-            var under = part.Body.position;
-            under.y = walker.Feet.y;
-            if (Footprint.OnFloor(part.Body.position.y)) under = Vector3.MoveTowards(under, walker.Feet, pickReach);
-            if (NavMesh.SamplePosition(under, out var hit, ReachSlack, NavMesh.AllAreas) && Go(hit.position, part.Body.position, State.ToPart)) { _target = part; return; }
+            if (GoBeside(part.Body.position, pickReach)) { _target = part; _state = State.ToPart; return; }
             _skipped.Add(part);
         }
         if (_carried.Count > 0)

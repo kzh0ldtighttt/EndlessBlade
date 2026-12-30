@@ -20,6 +20,7 @@ public sealed class LogHeap
     readonly Rect _bed;
     readonly float _floor, _length, _radius;
     readonly List<Lying> _logs = new List<Lying>();   // 놓인 순서(뒤의 것이 앞의 것 위에 얹힘)
+    readonly List<float> _thick = new List<float>();  // _logs와 같은 순서: 남은 두께(1 = 새 장작). 타서 낮아져도 아랫면은 그대로
     readonly float[] _along = new float[Samples], _under = new float[Samples];
 
     /// <param name="bed">장작이 벗어나지 않을 바닥 범위(x, z)</param>
@@ -55,13 +56,31 @@ public sealed class LogHeap
     }
 
     /// <summary>장작을 더미 맨 뒤에 넣는다. 날아오는 사이 더미가 바뀌었을 수 있어 높이는 다시 셈한다.</summary>
-    public void Add(Lying log) => _logs.Add(Settle(new Vector2(log.at.x, log.at.z), log.yaw, _logs.Count));
+    public void Add(Lying log)
+    {
+        _logs.Add(Settle(new Vector2(log.at.x, log.at.z), log.yaw, _logs.Count));
+        _thick.Add(1f);
+    }
+
+    /// <summary>i번째 장작이 타서 두께가 thick(0~1)만 남음: 그 위에 얹힌 것이 내려앉는다.</summary>
+    public void Thin(int i, float thick)
+    {
+        if (_thick[i] == thick) return;
+        _thick[i] = thick;
+        Resettle(i + 1);
+    }
 
     /// <summary>가장 먼저 놓인 것을 빼고 나머지를 내려앉힌다.</summary>
     public void RemoveOldest()
     {
         _logs.RemoveAt(0);
-        for (int i = 0; i < _logs.Count; i++) _logs[i] = Settle(new Vector2(_logs[i].at.x, _logs[i].at.z), _logs[i].yaw, i);
+        _thick.RemoveAt(0);
+        Resettle(0);
+    }
+
+    void Resettle(int from)
+    {
+        for (int i = from; i < _logs.Count; i++) _logs[i] = Settle(new Vector2(_logs[i].at.x, _logs[i].at.z), _logs[i].yaw, i);
     }
 
     /// <summary>yaw 방향 장작의 가운데가 있을 수 있는 범위(양 끝까지 바닥 안).</summary>
@@ -109,7 +128,7 @@ public sealed class LogHeap
     /// <summary>수평 위치 p에서 장작 가운데 축이 내려갈 수 있는 가장 낮은 높이.</summary>
     float Support(Vector2 p, int below)
     {
-        float y = _floor + _radius, reach = 4f * _radius * _radius, end = _along[Samples - 1];
+        float y = _floor + _radius, end = _along[Samples - 1];
         for (int i = 0; i < below; i++)
         {
             var o = _logs[i];
@@ -117,7 +136,8 @@ public sealed class LogHeap
             var center = new Vector2(o.at.x, o.at.z);
             float t = Mathf.Clamp(Vector2.Dot(p - center, dir), -end, end);
             float gap = (p - center - dir * t).sqrMagnitude;
-            if (gap < reach) y = Mathf.Max(y, o.at.y + o.slope * t + Mathf.Sqrt(reach - gap));
+            float reach = _radius * (1f + _thick[i]);   // 낮아진 장작은 아랫면이 같은 더 가는 장작으로 봄
+            if (gap < reach * reach) y = Mathf.Max(y, o.at.y - _radius * (1f - _thick[i]) + o.slope * t + Mathf.Sqrt(reach * reach - gap));
         }
         return y;
     }

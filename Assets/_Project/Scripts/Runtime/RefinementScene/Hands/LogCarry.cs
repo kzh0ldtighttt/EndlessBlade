@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>빈 오른손으로 장작 더미에서 한 개를 들고 다니다 화로에 넣거나 더미에 되돌리거나 바닥에 떨어뜨린다(바닥의 장작은 FloorLogs). 조수가 나르는 장작(Lend → ThrowIn·TakeBack·LayDown)도 같은 재고와 던지는 길을 쓴다. 손목의 자리·각도와 들어 올리는 길은 맨손 광석(HandCarry)과 같고, 손가락만 장작 굵기에 맞춰 감싼다. 더미의 수는 Woodpile이 세고, 손에 드는 장작은 이 오브젝트 하나를 켜고 꺼서 쓴다.</summary>
+/// <summary>빈 오른손으로 장작 더미에서 한 개를 들고 다니다 화로에 넣거나 더미에 되돌리거나 바닥에 떨어뜨린다(바닥의 장작은 FloorLogs). 조수가 나르는 장작(Lend → ThrowIn·TakeBack·LayDown)도 같은 재고와 던지는 길을 쓴다. 손목의 자리·각도는 맨손 광석(HandCarry)과 같고, 받침대에는 열린 위쪽으로만 드나들며, 손가락만 장작 굵기에 맞춰 감싼다. 더미의 수는 Woodpile이 세고, 손에 드는 장작은 이 오브젝트 하나를 켜고 꺼서 쓴다.</summary>
 [DefaultExecutionOrder(100)]
 public class LogCarry : MonoBehaviour
 {
@@ -18,8 +18,8 @@ public class LogCarry : MonoBehaviour
     [SerializeField] Transform pile;
     [Tooltip("화구 입구에서 손을 놓는 장작의 자세")]
     [SerializeField] Transform mouth;
-    [Tooltip("화구 안 장작(던진 장작이 멎을 자리)")]
-    [SerializeField] ForgeLogs hearth;
+    [Tooltip("화구에 던져 넣는 움직임(조수와 함께 씀)")]
+    [SerializeField] LogThrow thrower;
     [Tooltip("장작이 더미·화구에 닿는 소리")]
     [SerializeField] DropImpact drops;
     [Tooltip("손가락으로 감싸는 반지름(m)")]
@@ -27,12 +27,10 @@ public class LogCarry : MonoBehaviour
     [Tooltip("들고 다닐 때 손목의 카메라 기준 위치(m). HandCarry와 같은 값")]
     [SerializeField] Vector3 wristPosition = new Vector3(0.212f, -0.169f, 0.422f);
     [SerializeField, Min(0.05f)] float moveSeconds = 0.5f;
-    [Tooltip("화구 입구에서 던진 장작이 안에 떨어지기까지(초)")]
-    [SerializeField, Min(0.05f)] float tossSeconds = 0.32f;
-    [Tooltip("던진 장작이 그리는 포물선 높이(m)")]
-    [SerializeField, Min(0f)] float tossArc = 0.05f;
-    [Tooltip("조수의 손에서 화구 입구까지 날아가는 빠르기(m/s)")]
-    [SerializeField, Min(0.5f)] float throwSpeed = 3f;
+    [Tooltip("장작을 놓은 뒤 손이 밀던 쪽으로 더 나가며 멈추는 시간(초)")]
+    [SerializeField, Min(0.01f)] float followSeconds = 0.12f;
+    [Tooltip("더미에서 꺼낼 때 장작이 이만큼(0~1) 나온 뒤에 드는 각도로 돌기 시작(받침대 기둥에 걸리지 않게)")]
+    [SerializeField, Range(0f, 0.9f)] float turnAfter = 0.35f;
     [Tooltip("장작을 집을 때 소리 크기(놓는 소리와 같은 음원)")]
     [SerializeField, Range(0f, 1f)] float pickVolume = 0.4f;
 
@@ -45,7 +43,7 @@ public class LogCarry : MonoBehaviour
     Pose _from;
     Vector3 _gripAt;   // 장작 위의 쥐는 점(로컬). 방향은 집을 때마다 손에 맞춰 정함
     float _blend;
-    bool _lifted;
+    bool _lifted, _racked;   // _racked = 받침대에서 꺼내는 중
 
     public bool Holding { get; private set; }
     /// <summary>더미에서 손이 닿아야 하는 점(월드).</summary>
@@ -77,7 +75,8 @@ public class LogCarry : MonoBehaviour
         log.SetPositionAndRotation(at.position, at.rotation);
         grip.SetParent(log, false);
         grip.localPosition = _gripAt;
-        var grab = hand.Grab(grip, gripRadius, new Pose(wristPosition, Quaternion.identity), straight: true);   // 부르는 순간 쥐는 각도(InHand)가 정해져 아래 HeldRotation이 씀
+        _racked = !fallen;
+        var grab = hand.Grab(grip, gripRadius, new Pose(wristPosition, Quaternion.identity), straight: true, over: _racked ? stock.ClearHeight : (float?)null);   // 부르는 순간 쥐는 각도(InHand)가 정해져 아래 HeldRotation이 씀
         grip.rotation = Along(log.forward);
         if (fallen) Floor.Remove(fallen);
         log.gameObject.SetActive(true);
@@ -95,12 +94,26 @@ public class LogCarry : MonoBehaviour
         _lifted = false;
         stock.AimFree();
         var at = Natural(new Pose(pile.position, pile.rotation));
-        yield return PoseTween.Move(log, at.position, at.rotation, moveSeconds, 0.1f);
+        yield return Lower(at);
         log.gameObject.SetActive(false);
         stock.Put(at.rotation);
         drops.Knock(DropKind.Log, at.position);
-        yield return hand.Release();
+        yield return hand.Release(over: stock.ClearHeight);
         End();
+    }
+
+    /// <summary>든 장작을 받침대 위에서 놓을 방향으로 돌린 뒤 빈 자리 at으로 내린다(꺼낼 때와 거꾸로).</summary>
+    IEnumerator Lower(Pose at)
+    {
+        var from = new Pose(log.position, log.rotation);
+        var above = new Vector3(at.position.x, stock.ClearHeight, at.position.z);
+        for (float k = 0f; k < 1f;)
+        {
+            k = Mathf.Min(1f, k + Time.deltaTime / moveSeconds);
+            float s = k * k * (3f - 2f * k);
+            log.SetPositionAndRotation(PoseTween.Over(from.position, at.position, above, s), Quaternion.Slerp(from.rotation, at.rotation, Mathf.SmoothStep(0f, 1f, s / (1f - turnAfter))));
+            if (k < 1f) yield return null;
+        }
     }
 
     /// <summary>손을 펴서 장작을 놓는다. 부르는 순간 바닥용 장작 fallen으로 바뀌고, 돌려주는 것은 손이 빈손으로 돌아오는 움직임이다.</summary>
@@ -112,18 +125,29 @@ public class LogCarry : MonoBehaviour
         return hand.Release(still: true);
     }
 
-    /// <summary>화구 입구까지 옮겨 안으로 던지고, 장작이 떨어지는 순간 landed를 부른다(연료 더하기).</summary>
+    /// <summary>화구 입구로 밀어 내다 손을 펴며 놓는다. 장작은 밀던 속도 그대로 날아가고, 떨어지는 순간 landed를 부른다(연료 더하기).</summary>
     public IEnumerator Feed(System.Action landed)
     {
         _lifted = false;
         var at = Natural(new Pose(mouth.position, mouth.rotation));
-        yield return PoseTween.Move(log, at.position, at.rotation, moveSeconds, 0.05f);
-        var down = Natural(hearth.Aim(out var spot));   // 쥐는 점이 장작 자식일 때 셈해야 방향이 맞음
-        grip.SetParent(transform, true);   // 손은 입구에 남고 장작만 떨어짐
+        var toss = thrower.Aim(at, 0f, out var spot);
+        yield return thrower.Push(log, toss);
+        grip.SetParent(transform, true);   // 손은 입구에 남고 장작만 날아감
         var release = StartCoroutine(hand.Release());
-        yield return Land(log, down, spot, landed);
+        StartCoroutine(FollowThrough(thrower.Velocity(toss)));
+        yield return thrower.Fly(log, toss, spot, landed);
         yield return release;
         End();
+    }
+
+    /// <summary>손을 편 뒤 밀던 쪽으로 조금 더 나가며 멈춘다.</summary>
+    IEnumerator FollowThrough(Vector3 velocity)
+    {
+        for (float t = 0f; t < followSeconds; t += Time.deltaTime)
+        {
+            grip.position += velocity * ((1f - t / followSeconds) * Time.deltaTime);
+            yield return null;
+        }
     }
 
     /// <summary>조수의 손이 더미의 장작(fallen이 있으면 바닥의 그 장작)에 닿음: 하나 가져간다. 없으면 false.</summary>
@@ -160,39 +184,22 @@ public class LogCarry : MonoBehaviour
         return fallen;
     }
 
-    /// <summary>조수의 손(from)에서 화구 입구를 지나 플레이어와 같은 길로 떨어진다. 떨어지는 순간 landed를 부른다.</summary>
-    public void ThrowIn(Pose from, System.Action landed) => StartCoroutine(Thrown(from, landed));
+    /// <summary>조수의 손(from)에서 열린 옆 투입구 port를 지나 화구에 떨어진다. 떨어지는 순간 landed를 부르고, 그때까지 덮개는 닫히지 않는다.</summary>
+    public void ThrowIn(Pose from, SidePort port, System.Action landed) => StartCoroutine(Thrown(from, port, landed));
 
-    IEnumerator Thrown(Pose from, System.Action landed)
+    IEnumerator Thrown(Pose from, SidePort port, System.Action landed)
     {
+        port.Begin();
+        var gate = port.Gate;
+        if (Vector3.Dot(from.rotation * Vector3.forward, gate.rotation * Vector3.forward) < 0f) from.rotation *= Quaternion.Euler(0f, 180f, 0f);   // 앞뒤가 같은 장작: 덜 도는 쪽으로
         if (!_thrown) _thrown = Instantiate(log, log.parent);
         _thrown.SetPositionAndRotation(from.position, from.rotation);
         _thrown.gameObject.SetActive(true);
-        yield return Toss(_thrown, new Pose(mouth.position, mouth.rotation), Mathf.Max(0.05f, Vector3.Distance(from.position, mouth.position) / throwSpeed));
-        yield return Land(_thrown, hearth.Aim(out var spot), spot, landed);
+        var toss = thrower.Aim(gate, port.ThroughWall + thrower.LogLength * 0.5f, out var spot);
+        yield return thrower.Push(_thrown, toss);
+        yield return thrower.Fly(_thrown, toss, spot, landed);
+        port.End();
         _lent--;
-    }
-
-    /// <summary>화구 안 down까지 떨어뜨린 뒤 연료로 바꾸고, 그 자리에서 타기 시작하게 한다.</summary>
-    IEnumerator Land(Transform thrown, Pose down, LogHeap.Lying spot, System.Action landed)
-    {
-        yield return Toss(thrown, down, tossSeconds);
-        thrown.gameObject.SetActive(false);
-        landed();
-        hearth.Receive(spot, down);
-        drops.Knock(DropKind.Log, down.position);
-    }
-
-    /// <summary>장작을 down까지 포물선으로 날린다(떨어지는 순간까지 느려지지 않음).</summary>
-    IEnumerator Toss(Transform thrown, Pose down, float seconds)
-    {
-        var from = new Pose(thrown.position, thrown.rotation);
-        for (float k = 0f; k < 1f;)
-        {
-            yield return null;
-            k = Mathf.Min(1f, k + Time.deltaTime / seconds);
-            thrown.SetPositionAndRotation(Vector3.Lerp(from.position, down.position, k) + Vector3.up * (tossArc * 4f * k * (1f - k)), Quaternion.Slerp(from.rotation, down.rotation, k));
-        }
     }
 
     /// <summary>spot에 길이 방향(+z)을 맞춘 장작 자세. 둥글고 앞뒤가 같으므로, 지금 선 방향에서 손목이 가장 덜 꺾이는 쪽과 굴림을 고른다.</summary>
@@ -228,8 +235,16 @@ public class LogCarry : MonoBehaviour
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);
             float s = _blend * _blend * (3f - 2f * _blend);
-            point = Vector3.Lerp(_from.position, point, s);   // 광석처럼 손이 닿은 점을 직선으로
-            rotation = Quaternion.Slerp(_from.rotation, rotation, s);
+            if (_racked)   // 받침대에서는 위로 빠져나온 뒤 돌며 다가옴
+            {
+                point = PoseTween.Over(_from.position, point, new Vector3(_from.position.x, stock.ClearHeight, _from.position.z), s);
+                rotation = Quaternion.Slerp(_from.rotation, rotation, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(turnAfter, 1f, s)));
+            }
+            else
+            {
+                point = Vector3.Lerp(_from.position, point, s);   // 바닥 장작은 광석처럼 손이 닿은 점을 직선으로
+                rotation = Quaternion.Slerp(_from.rotation, rotation, s);
+            }
         }
         log.SetPositionAndRotation(point - rotation * toGrip, rotation);
     }

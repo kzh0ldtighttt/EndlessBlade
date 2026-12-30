@@ -35,6 +35,8 @@ public class PartDefinition : ScriptableObject
     public PartDefinition[] signature = Array.Empty<PartDefinition>();
     public Vector3 grip;                      // 핸들 전용: 손바닥에 닿는 쥐는 부분 가운데(파츠 로컬, 메시 단위)
     public float gripRadius;                  // 핸들 전용: 쥐는 부분 반지름(메시 단위, 손가락이 감싸는 굵기)
+    [Tooltip("칼날 전용: 슴베(가드를 끼우는 막대)와 날 몸체의 경계. 칼날 전체 길이 비율(0 = 슴베 끝, 1 = 칼끝). 연마·담금질은 이 위쪽 몸체만")]
+    [Range(0f, 0.5f)] public float tang;
     public Texture2D grindIcon;               // 칼날 전용: 연마도 아이콘 마스크(도안서 윤곽의 칼날 부분, 칼끝 오른쪽, 읽기 가능)
     public SwordStats baseStats;
 

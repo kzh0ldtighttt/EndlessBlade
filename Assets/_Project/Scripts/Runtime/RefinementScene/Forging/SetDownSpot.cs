@@ -123,18 +123,19 @@ public class SetDownSpot : MonoBehaviour
         int n = Physics.RaycastNonAlloc(eye, dir, Hits, aimReach, ~0, QueryTriggerInteraction.Ignore);
         RestTop best = null;
         float near = aimReach;
-        foreach (var t in loose.Tops)
-        {
-            if (!t.Catches) continue;
-            float d = (t.Height - eye.y) / dir.y;
-            if (d <= 0f || d >= near) continue;
-            var p = eye + dir * d;
-            if (!t.Over(p) && !(t.Over(p, AimEdge) && Struck(t, n))) continue;
-            if (Hidden(t, d, n)) continue;
-            best = t;
-            near = d;
-            at = p;
-        }
+        for (int pass = 0; pass < 2 && !best; pass++)   // 바로 보는 윗면부터(나란한 윗면이 있어도), 없으면 가장자리를 벗어나 본 것
+            foreach (var t in loose.Tops)
+            {
+                if (!t.Catches) continue;
+                float d = (t.Height - eye.y) / dir.y;
+                if (d <= 0f || d >= near) continue;
+                var p = eye + dir * d;
+                if (pass == 0 ? !t.Over(p) : !(t.Over(p, AimEdge) && Struck(t, n))) continue;
+                if (Hidden(t, d, n)) continue;
+                best = t;
+                near = d;
+                at = p;
+            }
         return best;
     }
 

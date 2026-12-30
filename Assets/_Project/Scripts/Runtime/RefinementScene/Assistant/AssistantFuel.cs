@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>조수의 장작 보충: 보관대의 장작을 하나씩 집어 화로 옆 투입구(SidePort)까지 들고 가, 덮개를 열고 던져 넣은 뒤 닫는다. 사지 않으며 값도 치르지 않는다.
+/// <summary>조수의 장작 보충: 보관대의 장작을 하나씩 집어 화로 옆 투입구(SidePort)까지 들고 가, 던져 넣는다. 덮개는 첫 장작 때 한 번 열어 두고, 더 넣을 것이 없을 때 한 번 닫는다. 사지 않으며 값도 치르지 않는다.
 /// 시키면 화로가 가득 차거나 장작이 떨어질 때까지, 스스로 할 때는 가득의 autoShare까지만 넣는다.
 /// 재고(Woodpile)·화로 용량(ForgeFuel)·던지는 길은 플레이어와 같은 것을 쓴다(LogCarry). 장작은 손이 닿는 순간에만 옮기고, 드는 동안은 AssistantParts가 그림으로 보인다.
 /// 그 사이 화로가 가득 차거나 양쪽 투입구가 다 막히면 보관대에 돌려놓고, 다른 행동이 끼어들면 덮개는 저절로 닫히고 장작은 발치에 내려놓는다(이어서 할 때 그것부터 집음).</summary>
@@ -48,6 +48,7 @@ public class AssistantFuel : AssistantJob
     void Update()
     {
         if (Running && Taken) { Leave(); LayDown(); _state = State.Wait; _wait = retrySeconds; return; }
+        if (_port && _port.Held && PortMoved) _port.Close();   // 열어 둔 사이 화로가 옮겨짐: 닫고 새 자리에서 다시 엶
         switch (_state)
         {
             case State.Wait:
@@ -76,7 +77,7 @@ public class AssistantFuel : AssistantJob
                     if (_switched || !ToForge(_port)) ToPile();
                     else _switched = true;
                 }
-                else if (walker.Holding) Begin(State.Open, false);
+                else if (walker.Holding) Begin(_port.Held ? State.Throw : State.Open, false);
                 return;
             case State.Open:
                 if (Touching()) _port.Open();
@@ -93,14 +94,14 @@ public class AssistantFuel : AssistantJob
                 ShowHandling();
                 if (!timeline.Done) return;
                 if (PortMoved && _carrying) { if (!ToForge()) ToPile(); }
-                else Begin(State.Shut, false);
+                else if (_carrying || !Room || Yielding || !ToLog()) Begin(State.Shut, false);   // 더 넣을 수 있으면 열어 둔 채 다음 장작으로
                 return;
             case State.Shut:
                 if (Touching()) _port.Close();
                 ShowHandling();
                 if (!timeline.Done) return;
                 if (_carrying) ToPile();   // 손을 뻗는 사이 가득 참
-                else if (!Ordered || !Room || !ToLog()) Finish();   // 시킨 일이면 가득 찰 때까지 되풀이
+                else if (!Ordered || !Room || !ToLog()) Finish();   // Ordered = 닫는 사이 시킴
                 return;
             case State.ToPile:
                 if (walker.Holding) Begin(State.PutBack, false);
@@ -127,15 +128,14 @@ public class AssistantFuel : AssistantJob
         return GoBeside(_target ? _target.position : logs.PilePoint, State.ToLog);
     }
 
-    /// <summary>가까운 투입구로 떠난다. 막혔거나(플레이어, 설비) 방금 막힌 쪽(except)이면 다른 쪽으로. 갈 곳이 없으면 false.</summary>
+    /// <summary>열어 둔 투입구로, 없으면 가까운 쪽으로 떠난다. 막혔거나(플레이어, 설비) 방금 막힌 쪽(except)이면 다른 쪽으로. 갈 곳이 없으면 false.</summary>
     bool ToForge(SidePort except = null)
     {
-        Leave();
         SidePort near = null, far = null;
         foreach (var p in ports)
         {
             if (p == except || Occupied(p)) continue;
-            if (!near || Flat(p.Stand - walker.Feet) < Flat(near.Stand - walker.Feet)) (near, far) = (p, near);
+            if (!near || (p.Held != near.Held ? p.Held : Flat(p.Stand - walker.Feet) < Flat(near.Stand - walker.Feet))) (near, far) = (p, near);
             else far = p;
         }
         return Head(near) || Head(far);
@@ -157,6 +157,7 @@ public class AssistantFuel : AssistantJob
     bool Head(SidePort port)
     {
         if (!port || !Go(port.Stand, port.LidPoint)) return false;
+        if (_port != port) Leave();   // 반대쪽으로 바꾸면 쓰던 쪽은 닫음
         _port = port;
         _portAt = port.Stand;
         _state = State.ToForge;

@@ -26,8 +26,10 @@ public class AssistantPinch : MonoBehaviour
     [SerializeField] Vector2 backDirection = new Vector2(0.8f, 0.6f);
     [Tooltip("손바닥·손목을 오른쪽으로 빼는 각도(도): 엄지·검지 사이 점(볼 끝)을 축으로 수평으로만 돌려, 높이는 그대로 두고 손이 얼굴 가운데를 덜 가림")]
     [SerializeField, Range(0f, 45f)] float palmOutward = 15f;
-    [Tooltip("볼에 손이 닿는 거리(m): 오른쪽 어깨에서 볼 끝까지. 넘으면 안내·E 모두 없음")]
+    [Tooltip("볼에 손이 닿는 거리(m): 오른쪽 어깨에서 볼 끝까지")]
     [SerializeField, Min(0.1f)] float reachDistance = 0.65f;
+    [Tooltip("말을 걸 수 있는 거리(m): 플레이어와 조수 발의 수평 거리. 넘으면 안내·E 모두 없음")]
+    [SerializeField, Min(0.1f)] float talkDistance = 1.4f;
     [Tooltip("오른쪽 어깨: 눈에서 오른쪽(x)·아래(y) 거리(m)")]
     [SerializeField] Vector2 shoulder = new Vector2(0.18f, 0.25f);
     [Tooltip("플레이어 쪽으로 도는 시간(초)")]
@@ -53,7 +55,10 @@ public class AssistantPinch : MonoBehaviour
     /// <summary>손이 처음 집을 볼 끝(월드): 꼬집기 그림 tips[0]을 기본 표정 판 위 점으로 바꾼 것.</summary>
     public Vector3 CheekPoint => face.PlatePoint(new Vector2((tips[0].x - faceRect.x) / faceRect.width, (tips[0].y - faceRect.y) / faceRect.height));
 
-    /// <summary>지금 선 자리에서 오른손이 볼 끝에 닿음(안내·E 실행 같은 판정).</summary>
+    /// <summary>말을 걸 만큼 가까움(안내·E 실행 같은 판정). 벽 너머인지는 WorkMode가 본다.</summary>
+    public bool Near => !walker.IsJwg && (BodyBlock.Flat(viewer.position) - BodyBlock.Flat(walker.Feet)).sqrMagnitude <= talkDistance * talkDistance;
+
+    /// <summary>지금 선 자리에서 오른손이 볼 끝에 닿음(볼 꼬집기용).</summary>
     public bool InReach
     {
         get

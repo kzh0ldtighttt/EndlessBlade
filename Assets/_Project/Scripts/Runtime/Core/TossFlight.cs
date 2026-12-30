@@ -25,7 +25,7 @@ public sealed class TossFlight
     public Vector3 End => _path[_path.Count - 1];
 
     /// <summary>세로 속도 up으로 던진 것이 height만큼 떨어지는 시간(초).</summary>
-    public static float FallSeconds(float height, float up, float gravity) => (up + Mathf.Sqrt(up * up + 2f * gravity * Mathf.Max(0f, height))) / gravity;
+    public static float FallSeconds(float height, float up, float gravity) => (up + Mathf.Sqrt(Mathf.Max(0f, up * up + 2f * gravity * height))) / gravity;
 
     /// <param name="center">물건 가운데(월드)</param>
     /// <param name="to">바닥에 누운 회전</param>

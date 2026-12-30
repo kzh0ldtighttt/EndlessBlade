@@ -233,7 +233,7 @@ public class WorkMode : MonoBehaviour
             case AimAction.PickTongs: return reach.ToTongs;
             case AimAction.PickHammer: return reach.ToHammer;
             case AimAction.PutDown: return HeldItem ? PutPose(station, out var rest, out _) && reach.ToRest(motions.Rested(rest)) : station == toolRack && reach.ToTools;
-            case AimAction.Interact: return assistant && assistant.InReach;
+            case AimAction.Interact: return assistant && assistant.Near && reach.Sees(assistant.CheekPoint);
             case AimAction.PickLog when log: return reach.ToFloor(log.position);
             case AimAction.PickLog:
             case AimAction.ReturnLog: return reach.ToPoint(logs.PilePoint);

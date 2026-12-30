@@ -30,6 +30,8 @@ public class SidePort : MonoBehaviour
     public Vector3 LidPoint => lid.position;
     public float ThroughWall => throughWall;
     public bool IsOpen => _turn >= 1f;
+    /// <summary>열어 둔 채임(아직 닫으라고 하지 않음).</summary>
+    public bool Held => _wanted;
 
     void Awake() => _shut = lid.localRotation;
 

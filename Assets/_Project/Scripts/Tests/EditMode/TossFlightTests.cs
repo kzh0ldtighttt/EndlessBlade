@@ -69,6 +69,16 @@ public class TossFlightTests
     }
 
     [Test]
+    public void Arc_UpToAHigherTop_ComesDownOntoIt()
+    {
+        var to = new Vector3(0.6f, 1.25f, 0f);
+        var f = TossFlight.Arc(Vector3.up, Quaternion.identity, to, Quaternion.identity, 0.35f, Gravity);
+        Assert.Less(Vector3.Distance(to, f.End), 1e-4f);
+        Assert.Less(Vector3.Distance(to, f.At(f.Seconds - TossFlight.Step).position), 0.05f, "끝에서 튀어 오르지 않음");
+        Assert.Greater(f.At(f.Seconds - TossFlight.Step).position.y, to.y - 1e-3f, "위에서 내려앉음");
+    }
+
+    [Test]
     public void Bent_StartsInTheHand_AndEndsAtTheNewSpot()
     {
         var f = Throw(0f);

@@ -25099,12 +25099,16 @@ MonoBehaviour:
   left:
   - {fileID: 2800000, guid: d24d43e9bd8253e47b2d31ba88b759a2, type: 3}
   - {fileID: 2800000, guid: 2f3edafc360838a4a80acd5bfc85cbbc, type: 3}
+  - {fileID: 2800000, guid: b6f2b2a6c7ba93c448ae717127174ad6, type: 3}
   - {fileID: 2800000, guid: aa9ae0dbd01174e40ae1c5739a5d5023, type: 3}
+  - {fileID: 2800000, guid: 2f3edafc360838a4a80acd5bfc85cbbc, type: 3}
   - {fileID: 2800000, guid: b6f2b2a6c7ba93c448ae717127174ad6, type: 3}
   right:
   - {fileID: 2800000, guid: 3406f2d9183818642a977f18f205e22b, type: 3}
   - {fileID: 2800000, guid: ad5c7dcd970345448a93ac896973afd7, type: 3}
+  - {fileID: 2800000, guid: 37d9d6753ec9536439c38c85ef0e27c1, type: 3}
   - {fileID: 2800000, guid: c958907fed721624db5ca0bf9a970942, type: 3}
+  - {fileID: 2800000, guid: ad5c7dcd970345448a93ac896973afd7, type: 3}
   - {fileID: 2800000, guid: 37d9d6753ec9536439c38c85ef0e27c1, type: 3}
   idle:
   - {fileID: 2800000, guid: 2735f99fc77c4774199e913d013958ea, type: 3}
@@ -25115,12 +25119,16 @@ MonoBehaviour:
   leftMask:
   - {fileID: 2800000, guid: 911e22b87497007459b1093c13e25e86, type: 3}
   - {fileID: 2800000, guid: bef0af72a76eb1d409291ef441d72af3, type: 3}
+  - {fileID: 2800000, guid: 408c928de12353c42835f3957b3c663f, type: 3}
   - {fileID: 2800000, guid: 0288aba78965ba147996e87e4dea800b, type: 3}
+  - {fileID: 2800000, guid: bef0af72a76eb1d409291ef441d72af3, type: 3}
   - {fileID: 2800000, guid: 408c928de12353c42835f3957b3c663f, type: 3}
   rightMask:
   - {fileID: 2800000, guid: 3582687ddd8ef8142af98f56630216a8, type: 3}
   - {fileID: 2800000, guid: 38873a8732d2c7b4bb08e8f09cf0cd72, type: 3}
+  - {fileID: 2800000, guid: 41fdcb7dc3f576246861ded8e9f8fa79, type: 3}
   - {fileID: 2800000, guid: de864a3cbeea10b478d4f7eec3e39cd7, type: 3}
+  - {fileID: 2800000, guid: 38873a8732d2c7b4bb08e8f09cf0cd72, type: 3}
   - {fileID: 2800000, guid: 41fdcb7dc3f576246861ded8e9f8fa79, type: 3}
   idleMask:
   - {fileID: 2800000, guid: 669291d246475c348be42a815f20caef, type: 3}
@@ -27043,7 +27051,7 @@ Transform:
   m_GameObject: {fileID: 1208936377}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.79356667, z: 0}
+  m_LocalPosition: {x: 0, y: 0.79997694, z: 0}
   m_LocalScale: {x: 0.522, y: 0.005, z: 0.522}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -41701,15 +41709,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.96
+      value: 1.04
       objectReference: {fileID: 0}
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.96
+      value: 1.04
       objectReference: {fileID: 0}
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.96
+      value: 1.04
       objectReference: {fileID: 0}
     - target: {fileID: -2615226900936063861, guid: 3e116fdc39bd3584f9640fba1acde0a3, type: 3}
       propertyPath: m_LocalPosition.x
@@ -41850,9 +41858,9 @@ MonoBehaviour:
   fx: {fileID: 1509227715}
   state: {fileID: 1509227722}
   tilt: 46
-  oilDepth: 0.750304
-  innerRadius: 0.24576
+  oilDepth: 0.819496
   clearance: 0.01
+  innerRadius: 0.26624
   rimHeight: 0.08
   rimClearance: 0.06
   sizzleVolume: 1

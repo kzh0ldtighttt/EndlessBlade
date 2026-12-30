@@ -110,9 +110,15 @@ MonoBehaviour:
     - picture: {fileID: 2800000, guid: 60a483c161d64a29baae7ba574478d0f, type: 3}
       mask: {fileID: 2800000, guid: ed50a209d3eb40bf9d34110a010c5a6c, type: 3}
       hand: {x: 147, y: 316}
+    - picture: {fileID: 2800000, guid: dfc7a58a9b9c404e96b0c8359aa69508, type: 3}
+      mask: {fileID: 2800000, guid: e52692f5fd6d408583f32fce8bf99895, type: 3}
+      hand: {x: 154, y: 313}
     - picture: {fileID: 2800000, guid: 83d4969375924f98934906e7e8cf6e33, type: 3}
       mask: {fileID: 2800000, guid: a942bd71217e44e6a324e11eca751157, type: 3}
       hand: {x: 157, y: 311}
+    - picture: {fileID: 2800000, guid: 60a483c161d64a29baae7ba574478d0f, type: 3}
+      mask: {fileID: 2800000, guid: ed50a209d3eb40bf9d34110a010c5a6c, type: 3}
+      hand: {x: 147, y: 316}
     - picture: {fileID: 2800000, guid: dfc7a58a9b9c404e96b0c8359aa69508, type: 3}
       mask: {fileID: 2800000, guid: e52692f5fd6d408583f32fce8bf99895, type: 3}
       hand: {x: 154, y: 313}
@@ -145,9 +151,15 @@ MonoBehaviour:
     - picture: {fileID: 2800000, guid: 91666871b62a40a8b42168a7972cf8aa, type: 3}
       mask: {fileID: 2800000, guid: 4fc79300b18d41648b688ab7e5f9548a, type: 3}
       hand: {x: 348, y: 318}
+    - picture: {fileID: 2800000, guid: 527fc62d7d99435a811f034deb4a0f9a, type: 3}
+      mask: {fileID: 2800000, guid: a11970b97e2244ad8c47debeed786d98, type: 3}
+      hand: {x: 363, y: 313}
     - picture: {fileID: 2800000, guid: 75d253f6d82d408da8114914edfcac69, type: 3}
       mask: {fileID: 2800000, guid: c9396f9483c34d599838782f54852624, type: 3}
       hand: {x: 360, y: 315}
+    - picture: {fileID: 2800000, guid: 91666871b62a40a8b42168a7972cf8aa, type: 3}
+      mask: {fileID: 2800000, guid: 4fc79300b18d41648b688ab7e5f9548a, type: 3}
+      hand: {x: 348, y: 318}
     - picture: {fileID: 2800000, guid: 527fc62d7d99435a811f034deb4a0f9a, type: 3}
       mask: {fileID: 2800000, guid: a11970b97e2244ad8c47debeed786d98, type: 3}
       hand: {x: 363, y: 313}

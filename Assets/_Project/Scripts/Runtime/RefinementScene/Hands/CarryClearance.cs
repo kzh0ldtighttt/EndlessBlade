@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-/// <summary>자유 이동 중 든 도구의 운반 자세가 벽·설비에 닿지 않도록 몸 쪽으로 당길 거리를 정한다(도구마다 하나, 자세 적용은 HammerRig·TongsRig).
+/// <summary>자유 이동 중 든 도구의 운반 자세가 벽·설비·조수에 닿지 않도록 몸 쪽으로 당길 거리를 정한다(도구마다 하나, 자세 적용은 HammerRig·TongsRig).
 /// 도구는 캡슐로, 문 재료는 상자로 보고, 원래 자세부터 조금씩 당겨 처음 비는 자리를 쓴다(벽을 등졌을 때 뒤쪽 벽 때문에 당기지 않음). 시점이 돌면 이전 시점과 지금 사이도 나눠 검사한다.
 /// 걷거나 도는 쪽의 잠시 뒤 자세도 미리 보아 닿기 전부터 조금씩 당긴다(면을 스치면 조금만 닿아도 멀리 물러나야 비므로). 지금 닿으면 바로 당기고, 공간이 생기면 부드럽게 돌아간다. 작업 모드에서는 당기지 않는다.</summary>
 public class CarryClearance : MonoBehaviour
@@ -22,7 +22,7 @@ public class CarryClearance : MonoBehaviour
     }
 
     const int MaxSteps = 8, Samples = 40, Looks = 6;
-    static readonly Collider[] Overlaps = new Collider[32];
+    static readonly Collider[] Overlaps = new Collider[64];
 
     [Tooltip("손·도구 기준 시점(HandFrame)")]
     [SerializeField] Transform viewer;
@@ -48,6 +48,9 @@ public class CarryClearance : MonoBehaviour
     [SerializeField, Min(1f)] float stepDegrees = 6f;
     [Tooltip("장애물로 보지 않는 것(자식 포함): 플레이어·도구·재료, 조준용 상자")]
     [SerializeField] Transform[] ignore;
+
+    [Tooltip("장애물로 볼 몸체 트리거(조수 몸통). 다른 트리거는 무시하므로 조준용 상자와 따로 둠")]
+    [SerializeField] Collider[] bodies = new Collider[0];
 
     Pose _viewer;      // 지난 검사 때 시점
     Vector3 _velocity; // 시점 이동(m/s)
@@ -153,17 +156,17 @@ public class CarryClearance : MonoBehaviour
         foreach (var c in shape)
         {
             Ends(c, tool, offset, out var a, out var b);
-            int n = Physics.OverlapCapsuleNonAlloc(a, b, c.radius + margin, Overlaps, ~0, QueryTriggerInteraction.Ignore);
+            int n = Physics.OverlapCapsuleNonAlloc(a, b, c.radius + margin, Overlaps, ~0, QueryTriggerInteraction.Collide);
             if (AnyObstacle(n)) return true;
         }
         if (!(load is Load l)) return false;
         Box(l, tool, offset, out var center, out var half, out var rotation);
-        return AnyObstacle(Physics.OverlapBoxNonAlloc(center, half, Overlaps, rotation, ~0, QueryTriggerInteraction.Ignore));
+        return AnyObstacle(Physics.OverlapBoxNonAlloc(center, half, Overlaps, rotation, ~0, QueryTriggerInteraction.Collide));
     }
 
     bool AnyObstacle(int count)
     {
-        for (int i = 0; i < count; i++) if (!Ignored(Overlaps[i].transform)) return true;
+        for (int i = 0; i < count; i++) if (Overlaps[i].isTrigger ? Array.IndexOf(bodies, Overlaps[i]) >= 0 : !Ignored(Overlaps[i].transform)) return true;
         return false;
     }
 

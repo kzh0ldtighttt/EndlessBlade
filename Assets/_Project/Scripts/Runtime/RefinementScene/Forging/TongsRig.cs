@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Serialization;
 
 /// <summary>왼손 집게(이 오브젝트 = 이동 피벗, 자식: 시각 모델·왼손·터치 콜라이더·집는 점 grip).
-/// 작업대에 놓임(Rest) → 카메라 왼쪽 아래에 들림(Carry, 재료는 문 각도 그대로 집게와 한 몸으로 움직이고, 왼손목의 좌우 자리는 무엇을 물든 같음) → 재료의 무는 점을 따라감(Follow).
+/// 작업대에 놓임(Rest) → 카메라 왼쪽 아래에 들림(Carry, 재료는 문 각도 그대로 집게와 한 몸으로 움직이고, 왼손목의 좌우 자리는 무엇을 물든 같고, 재료를 물면 높이도 망치 든 손목과 같음) → 재료의 무는 점을 따라감(Follow).
 /// 자세가 바뀔 땐 moveSeconds 동안 부드럽게 옮긴다. 원석 진동(OreShake)보다 늦게 갱신해 집게 끝이 원석에서 떨어지지 않는다.</summary>
 [DefaultExecutionOrder(100)]
 public class TongsRig : MonoBehaviour
@@ -229,7 +229,7 @@ public class TongsRig : MonoBehaviour
         var rot = Quaternion.Slerp(_from.rotation, to.rotation, s);
         bool follow = _mode == Mode.Follow && _attached && _ore;
         transform.SetPositionAndRotation(follow ? _ore.transform.TransformPoint(_bite) - rot * GripOffset : Vector3.Lerp(_from.position, to.position, s), rot);
-        if (_mode == Mode.Carry && hand && !MirrorsHand) transform.position += Body * Vector3.right * (s * WristShift());
+        if (_mode == Mode.Carry && hand && !MirrorsHand) transform.position += s * WristShift(hand.HeldWrist);
         if (_mode == Mode.Carry && clearance) transform.position += s * clearance.Offset(Settling(to), Load());
         if (jaw && _ore && (_attached || _mode == Mode.Carry) && _thickness != _gripped)   // 닿으면 닫고, 두드려 얇아지면 따라 조임
         {
@@ -246,16 +246,24 @@ public class TongsRig : MonoBehaviour
         _ore.transform.position += Vector3.up * lift;
     }
 
-    /// <summary>왼손목을 정해진 좌우 자리에 두려면 집게를 오른쪽으로 옮길 거리(m).</summary>
-    float WristShift() =>
-        -wristLeft - (Quaternion.Inverse(Body) * (hand.HeldWrist - viewer.position)).x;
+    /// <summary>wrist(월드)에 있는 왼손목을 정해진 좌우 자리에, 칼날을 물었으면 망치 든 손목 높이에도 두려면 집게를 옮길 거리(월드).</summary>
+    Vector3 WristShift(Vector3 wrist)
+    {
+        var local = Quaternion.Inverse(Body) * (wrist - viewer.position);
+        return Body * new Vector3(-wristLeft - local.x, _ore && hammer && _mirrorReach ? HammerWristHeight() - local.y : 0f, 0f);
+    }
+
+    /// <summary>망치를 든 오른손목의 시점 기준 높이(m). 숙이는 각도는 문 재료와 같은 한도까지만 따라간다.</summary>
+    float HammerWristHeight() =>
+        (Quaternion.Euler(HoldPitch, 0f, 0f) * viewer.InverseTransformDirection(_mirrorReach.HammerCarryPose(hammer).position - viewer.position)).y;
+
+    float HoldPitch => Mathf.Min(oreHoldPitch, Mathf.DeltaAngle(0f, viewer.eulerAngles.x));
 
     /// <summary>운반 자세 to에 손목 자리 맞춤까지 더한, 다 옮긴 뒤의 자세.</summary>
     Pose Settling(Pose to)
     {
         if (!hand || MirrorsHand) return to;
-        var wrist = to.position + to.rotation * _handLocal.position;
-        to.position += Body * Vector3.right * (-wristLeft - (Quaternion.Inverse(Body) * (wrist - viewer.position)).x);
+        to.position += WristShift(to.position + to.rotation * _handLocal.position);
         return to;
     }
 
@@ -280,8 +288,7 @@ public class TongsRig : MonoBehaviour
             return new Pose(viewer.TransformPoint(wideCarryPosition), viewer.rotation * Quaternion.Euler(wideCarryEuler));
         }
         var held = Body * _heading;
-        float pitch = Mathf.Min(oreHoldPitch, Mathf.DeltaAngle(0f, viewer.eulerAngles.x));
-        return new Pose(viewer.position + Body * Quaternion.Euler(pitch, 0f, 0f) * oreHoldPosition - held * GripOffset, held);
+        return new Pose(viewer.position + Body * Quaternion.Euler(HoldPitch, 0f, 0f) * oreHoldPosition - held * GripOffset, held);
     }
 
     Pose Target()

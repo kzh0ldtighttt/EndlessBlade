@@ -25,7 +25,7 @@ public static class AimRules
             case AimKind.Hammer: return Has(hands, RightHand) ? AimAction.None : AimAction.PickHammer;
             case AimKind.Material when Has(hands, HandState.Tongs): return Has(hands, HandState.TongsMaterial) ? AimAction.None : AimAction.PickWithTongs;
             case AimKind.Material when hands == HandState.Empty && !hot: return AimAction.PickByHand;
-            case AimKind.Assistant: return hands == HandState.Empty ? AimAction.Interact : AimAction.None;   // 조수 볼 꼬집기는 두 손이 다 비었을 때만
+            case AimKind.Assistant: return (hands & ~(HandState.Tongs | HandState.TongsMaterial | HandState.Hammer)) == HandState.Empty ? AimAction.Interact : AimAction.None;   // 도구(집게에 문 재료 포함)를 든 채로도 메뉴를 염
             case AimKind.Woodpile: return Has(hands, HandState.Log) ? AimAction.ReturnLog : Has(hands, RightHand) ? AimAction.None : AimAction.PickLog;
             case AimKind.FallenLog: return Has(hands, RightHand) ? AimAction.None : AimAction.PickLog;
             case AimKind.Part: return Has(hands, RightHand & ~HandState.Part) || (Has(hands, HandState.Part) && Has(hands, HandState.Tongs)) ? AimAction.None : AimAction.PickPart;

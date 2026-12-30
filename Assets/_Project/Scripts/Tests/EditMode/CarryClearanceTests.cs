@@ -54,6 +54,12 @@ public class CarryClearanceTests
         Assert.That(Need(0f, 0f), Is.InRange(0.1f, 0.9f));
         _wall.GetComponent<BoxCollider>().isTrigger = true;
         Assert.AreEqual(0f, Need(0f, 0f), 1e-3f);
+        var so = new SerializedObject(_clearance);   // 몸체로 지정한 트리거만 장애물
+        var bodies = so.FindProperty("bodies");
+        bodies.arraySize = 1;
+        bodies.GetArrayElementAtIndex(0).objectReferenceValue = _wall.GetComponent<BoxCollider>();
+        so.ApplyModifiedPropertiesWithoutUndo();
+        Assert.That(Need(0f, 0f), Is.InRange(0.1f, 0.9f));
     }
 
     [Test]

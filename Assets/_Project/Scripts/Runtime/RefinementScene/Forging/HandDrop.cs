@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>두 손에 든 것(재료·집게·망치·장작·파츠)을 한꺼번에 놓는다. 부르는 순간 손에서 모두 풀리고, 날아가 정착하는 동안은 Active일 뿐이라 이동·시점은 이어진다.
+/// <summary>두 손에 든 것(맨손 재료·집게·망치·장작·파츠)을 한꺼번에 놓는다. 집게가 재료를 물고 있으면 그 재료만 놓고 나머지는 그대로 들어, 도구는 다음 번에 놓는다. 부르는 순간 손에서 풀리고, 날아가 정착하는 동안은 Active일 뿐이라 이동·시점은 이어진다.
 /// 물건은 바닥에 자리 잡은 뒤에야 다시 집을 수 있게 기록한다. 길과 자리는 SetDownSpot, 소리와 반동은 DropImpact.</summary>
 public class HandDrop : MonoBehaviour
 {
@@ -19,11 +19,18 @@ public class HandDrop : MonoBehaviour
     /// <summary>놓은 물건이 날아가거나 손이 돌아오는 중.</summary>
     public bool Active { get; private set; }
 
-    /// <summary>든 것을 모두 보는 쪽으로 던진다. 하나라도 떨어질 자리가 없으면 모두 든 채 false.</summary>
+    /// <summary>집게가 문 재료만, 없으면 든 것을 모두 보는 쪽으로 던진다. 하나라도 떨어질 자리가 없으면 모두 든 채 false.</summary>
     public bool Begin()
     {
         if (Active) return false;
-        var ore = motions.Tongs.Holding || hand.Holding ? ores.Current : null;
+        if (motions.Tongs.Holding)
+        {
+            setDown.Begin();
+            if (!setDown.Toss(ores.Current.transform, 0f, out var load)) return false;
+            StartCoroutine(RunLoad(ores.Current, load));
+            return true;
+        }
+        var ore = hand.Holding ? ores.Current : null;
         SetDownSpot.Landing item = default, tongs = default, hammer = default, log = default;
         var spots = new SetDownSpot.Landing[parts.Count];
         setDown.Begin();
@@ -33,6 +40,18 @@ public class HandDrop : MonoBehaviour
             if (!setDown.Toss(parts[i].Body, (i - (spots.Length - 1) * 0.5f) * partFan, out spots[i])) return false;
         StartCoroutine(Run(ore, item, tongs, hammer, log, spots));
         return true;
+    }
+
+    /// <summary>집게를 벌려 문 재료만 떨어뜨리고, 빈 집게는 든 채 운반 자세로 돌아온다.</summary>
+    IEnumerator RunLoad(OreView ore, SetDownSpot.Landing at)
+    {
+        Active = true;
+        var raise = StartCoroutine(motions.DropLoad());
+        yield return drops.Drop(ore.transform, at, ore.IsLong ? DropKind.Blade : DropKind.Ore);
+        yield return raise;
+        ores.SetDown(at.Size);
+        Physics.SyncTransforms();
+        Active = false;
     }
 
     IEnumerator Run(OreView ore, SetDownSpot.Landing item, SetDownSpot.Landing tongs, SetDownSpot.Landing hammer, SetDownSpot.Landing log, SetDownSpot.Landing[] spots)

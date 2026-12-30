@@ -21,8 +21,12 @@ public class AimRulesTests
     [TestCase(AimKind.Hammer, HandState.Hammer, false, AimAction.None)]
     [TestCase(AimKind.None, HandState.Empty, false, AimAction.None)]
     [TestCase(AimKind.Assistant, HandState.Empty, false, AimAction.Interact)]
-    [TestCase(AimKind.Assistant, HandState.Tongs, false, AimAction.None)]
-    [TestCase(AimKind.Assistant, HandState.Hammer, false, AimAction.None)]
+    [TestCase(AimKind.Assistant, HandState.Tongs, false, AimAction.Interact)]
+    [TestCase(AimKind.Assistant, HandState.Hammer, false, AimAction.Interact)]
+    [TestCase(AimKind.Assistant, HandState.Tongs | HandState.TongsMaterial | HandState.Hammer, true, AimAction.Interact)]   // 뜨거운 재료를 물고 있어도
+    [TestCase(AimKind.Assistant, HandState.Hammer | HandState.PartStack, false, AimAction.None)]
+    [TestCase(AimKind.Assistant, HandState.HandMaterial, false, AimAction.None)]
+    [TestCase(AimKind.Assistant, HandState.Log, false, AimAction.None)]
     [TestCase(AimKind.Woodpile, HandState.Tongs | HandState.TongsMaterial, false, AimAction.PickLog)]   // 왼손 집게는 상관없음
     [TestCase(AimKind.Woodpile, HandState.Hammer, false, AimAction.None)]
     [TestCase(AimKind.Woodpile, HandState.Log, false, AimAction.ReturnLog)]

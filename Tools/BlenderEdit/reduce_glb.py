@@ -1,8 +1,10 @@
 """VARCO GLB 하나를 목표 삼각형 수로 감면하고 방향·크기·피벗(바닥 가운데)을 맞춰 새 GLB로 저장한다.
 
 실행(프로젝트 루트):
-  blender -b --factory-startup --python Tools/BlenderEdit/reduce_glb.py -- <in.glb> <out.glb> <이름> --tris N [--yaw 도] [--size 폭 높이 길이] [--keep-normals]
+  blender -b --factory-startup --python Tools/BlenderEdit/reduce_glb.py -- <in.glb> <out.glb> <이름> --tris N [--yaw 도] [--size 폭 높이 길이] [--keep-normals] [--flatten-bottom 높이] [--sharp 도]
   --keep-normals: 감면 전 법선을 감면 결과에 옮긴다(감면 뒤 면이 얼룩지게 반사될 때, 2026-12-21 FlatWall).
+  --flatten-bottom: 바닥에서 이 높이(원본 단위) 아래 꼭짓점을 그 높이로 눌러 둥근 배를 평평하게(면·UV 유지, 2026-12-30 금 원석).
+  --sharp: 이웃 면 각도가 이보다 크면 모서리를 나눠 각지게(실행 중 법선을 다시 계산해도 유지, 2026-12-30 자철석).
   --center: 피벗을 바닥 가운데 대신 부피 가운데로(칼날 파츠: BladeA·B와 같은 가운데 피벗, 2026-12-21).
   --yaw: 위쪽 축 회전. --size: Unity 기준 x y z(m), 축마다 맞추므로 원본 비율에서 벗어난 정도를 출력한다.
 """
@@ -32,6 +34,9 @@ bm = bmesh.new(); bm.from_mesh(o.data)
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)   # UV 이음매 꼭짓점을 합쳐야 감면 중 벌어지지 않는다
 bmesh.ops.triangulate(bm, faces=bm.faces)
 before = len(bm.faces)
+if "--flatten-bottom" in a:
+    cut = min(v.co.z for v in bm.verts) + float(a[a.index("--flatten-bottom") + 1])
+    for v in bm.verts: v.co.z = max(v.co.z, cut)
 bm.to_mesh(o.data); bm.free()
 
 bpy.context.view_layer.objects.active = o
@@ -42,6 +47,11 @@ if ref:
     t.use_loop_data = True; t.data_types_loops = {"CUSTOM_NORMAL"}; t.loop_mapping = "POLYINTERP_NEAREST"
     bpy.ops.object.modifier_apply(modifier="n")
     bpy.data.objects.remove(ref)
+
+if "--sharp" in a:
+    if o.data.has_custom_normals:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    o.data.set_sharp_from_angle(angle=math.radians(float(a[a.index("--sharp") + 1])))
 
 def bounds():
     v = [p.co for p in o.data.vertices]

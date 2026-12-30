@@ -24,7 +24,8 @@ public sealed class ForgingSession
     public int LengthHits { get; }
     public int ShapeHits { get; }
     public int TargetHits => LengthHits + ShapeHits;
-    public int Hits { get; private set; }
+    /// <summary>누적 유효 타수(일반 1, 보너스는 소수일 수 있음). 목표를 넘지 않는다.</summary>
+    public float Hits { get; private set; }
     /// <summary>0 = 원래 색, 1 = 새빨갛게 달아오름.</summary>
     public float Heat { get; private set; }
     /// <summary>담금질로 오른 내구도 단계 = 마친 담금질 횟수(담금질을 마칠 때 한 번 +1, 최대 maxQuenches).</summary>
@@ -153,7 +154,7 @@ public sealed class ForgingSession
 
     /// <summary>망치가 원석에 닿은 순간. 타격 동작 하나에 한 번만 집계되고(count = 줄일 남은 타격 수, 목표를 넘지 않음), 목표에 닿으면 칼날 완성 → 재가열(열 유지)로.
     /// 형태 완성 뒤(담금질 회차)는 count와 상관없이 1타씩 세고, temperHits에 닿으면 담금질 준비 완료 → 기름통으로.</summary>
-    public bool RegisterHit(int count = 1)
+    public bool RegisterHit(float count = 1f)
     {
         if (_pending != ForgeTarget.Ore || Step != ForgeStep.Strike) return false;
         _pending = ForgeTarget.None;

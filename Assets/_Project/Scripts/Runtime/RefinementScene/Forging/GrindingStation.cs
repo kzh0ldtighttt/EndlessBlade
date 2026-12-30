@@ -34,14 +34,12 @@ public class GrindingStation : MonoBehaviour
     [Header("손")]
     [Tooltip("크랭크 손잡이를 쥘 오른손")]
     [SerializeField] HandReach rightHand;
-    [Tooltip("집게를 쥔 왼손. 연마 중엔 칼날을 뒤집어도 손등이 하늘을 향함")]
-    [SerializeField] HandReach leftHand;
     [Tooltip("손이 쥐는 손잡이 점(크랭크 피벗 자식, 축 = 로컬 z = 숫돌 축 방향). 크랭크와 함께 돌지만 방향은 그대로라 손이 손잡이 위에서 돌지 않음")]
     [SerializeField] Transform crankHandle;
     [Tooltip("오른손이 실제로 쥐는 점(crankHandle 자식). 손 위치만 옮길 때 이 점의 로컬 위치를 조절(-z = 플레이어 오른쪽)")]
     [SerializeField] Transform crankGrip;
     [SerializeField, Min(0.005f)] float handleRadius = 0.018f;
-    [Tooltip("왼손이 쥔 집게(뒤집을 때 칼날과 함께 돎)")]
+    [Tooltip("왼손이 쥔 집게(뒤집을 때 제자리에서 턱만 벌렸다 다시 묾)")]
     [SerializeField] TongsRig tongs;
 
     [Header("크랭크")]
@@ -65,9 +63,9 @@ public class GrindingStation : MonoBehaviour
     [Header("칼날")]
     [Tooltip("좌우 이동 속도(m/초)")]
     [SerializeField, Min(0.01f)] float slideSpeed = 0.35f;
-    [Tooltip("앞·뒷면을 돌리는 시간(초). 왼손이 놓은 사이에 휙 돎")]
+    [Tooltip("앞·뒷면을 돌리는 시간(초). 턱을 벌린 사이에 휙 돎")]
     [SerializeField, Min(0.05f)] float rollSeconds = 0.18f;
-    [Tooltip("뒤집기 전후로 왼손이 놓는 시간·다시 쥐는 시간(초, 각각)")]
+    [Tooltip("뒤집기 전후로 턱을 벌리는 시간·다시 무는 시간(초, 각각)")]
     [SerializeField, Min(0.03f)] float looseSeconds = 0.12f;
     [Tooltip("숫돌에 대지 않을 때 띄우는 대기 높이(m)")]
     [SerializeField, Min(0f)] float hoverGap = 0.04f;
@@ -99,7 +97,7 @@ public class GrindingStation : MonoBehaviour
     public bool Gripping => tongs.Holding;
     public float WheelRatio => _spin.Ratio;
     public WorkStation Station => station;
-    /// <summary>칼날을 뒤집는 중(왼손이 놓았다 다시 쥘 때까지). 끝날 때까지 작업 종료·감상을 미룬다.</summary>
+    /// <summary>칼날을 뒤집는 중(턱을 벌렸다 다시 물 때까지). 끝날 때까지 작업 종료·감상을 미룬다.</summary>
     public bool Flipping => _flip.Running;
     /// <summary>숫돌 회전축(월드, 단위).</summary>
     public Vector3 AxleWorld => wheel.TransformDirection(axle).normalized;
@@ -126,7 +124,7 @@ public class GrindingStation : MonoBehaviour
     void Awake()
     {
         _spin = NewSpin(true);
-        _flip = new BladeFlip(leftHand, tongs, rollSeconds, looseSeconds);
+        _flip = new BladeFlip(tongs, rollSeconds, looseSeconds);
         _wheelRest = wheel.localRotation;
         _crankRest = crank.localRotation;
         AlignHandle();
@@ -187,7 +185,7 @@ public class GrindingStation : MonoBehaviour
         _flip.Reset(DownFace == 1 ? 180f : 0f);
         _gap = hoverGap;
         Halt();
-        rightHand.KeepBackUp = leftHand.KeepBackUp = true;
+        rightHand.KeepBackUp = true;
         var eye = view.transform;
         var body = Quaternion.Inverse(Quaternion.Euler(0f, eye.eulerAngles.y, 0f));
         StartCoroutine(rightHand.Grab(crankGrip, handleRadius, new Pose(body * (crankGrip.position - eye.position), body * crankGrip.rotation), pick: false));
@@ -199,15 +197,6 @@ public class GrindingStation : MonoBehaviour
         _flip.Reset(_flip.Face);
         rightHand.KeepBackUp = false;
         StartCoroutine(rightHand.Release());
-        StartCoroutine(SettleLeft());
-    }
-
-    /// <summary>뒤집힌 채로 마쳐도 왼손이 따라 구르지 않게, 집게가 드는 자세로 돌아온 뒤에 손등 맞춤을 푼다.</summary>
-    IEnumerator SettleLeft()
-    {
-        yield return null;
-        while (!tongs.Settled) yield return null;
-        if (!_active) leftHand.KeepBackUp = false;
     }
 
     void Work(float dt)

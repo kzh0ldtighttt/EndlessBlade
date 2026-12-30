@@ -4,7 +4,7 @@ using UnityEngine.AI;
 
 /// <summary>작업 모드 진입·종료와 자유 이동 중 집기·내려놓기. 입력 장치를 모르고, DesktopControls가 Enter·Leave·Handle을 부른다.
 /// 모루는 들어온 쪽 넓은 면의 상판 가운데 앞으로 짧게 옮겨 서며 좌우축을 모루의 긴 축에 맞추고(설 자리가 없으면 들어가지 않음), 다른 작업대와 종료는 선 자리 그대로다.
-/// 모루는 단조가 남았으면 망치를 든 때만 쓰고, 손님 검은 손잡이가 뿔 쪽에 놓이는 면에서는 쓰지 않는다. 연마대는 숫돌·크랭크가 오른쪽에 오는 넓은 면에서, 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만 쓴다.
+/// 모루는 단조가 남았으면 망치를 든 때만 쓰고, 집게로 문 재료가 바로 두드릴 상태일 때 들어가 한 번에 모루에 올리고 망치를 대기시킨다(식었거나 모루 차례가 아니면 든 채 동작 불가음). 손님 검은 손잡이가 뿔 쪽에 놓이는 면에서는 쓰지 않는다. 연마대는 숫돌·크랭크가 오른쪽에 오는 넓은 면에서, 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만 쓴다.
 /// 연마대 앞 자리로 옮겨 서서(취소되면 든 것 그대로), 오른손에 망치가 있으면 연마대 왼쪽(grindHammerRest)에 기대어 두고, 집게로 문 칼날을 숫돌 위로 옮기고 연마(GrindingStation)를 받으며,
 /// 마치면 집게에 문 채 들어 올리고 크랭크를 놓은 뒤 기대어 둔 망치를 다시 든다.
 /// 집게(왼손)·망치(오른손)는 하나씩 집고, 내려놓기는 한 번에 든 것을 모두 원래 자리에 둔다.
@@ -126,7 +126,9 @@ public class WorkMode : MonoBehaviour
     public WorkStation HammerAt => motions.Hammer.Parked ? _hammerAt : motions.Hammer.Dropped ? null : toolRack;
     /// <summary>판정 상자가 조립대 트레이의 파츠임.</summary>
     public bool OnTray(Collider touch) => assembly && assembly.PickOf(touch) != null;
-    /// <summary>마지막 Enter·Handle이 임시 물건을 치울 자리가 없어 취소됨(동작 불가음).</summary>
+    /// <summary>들어가는 사이 재료가 식어 모루에 올리지 못하고 도로 나옴(동작 불가음).</summary>
+    public event System.Action AnvilRefused;
+    /// <summary>마지막 Enter·Handle이 임시 물건을 치울 자리가 없거나 모루 앞에 설 수 없어 취소됨(동작 불가음).</summary>
     public bool ClearFailed { get; private set; }
     /// <summary>판정 상자가 설비 위에 던져 놓은 물건이면 그 설비(아니면 null).</summary>
     public WorkStation StationUnder(Collider touch) => loose.StationUnder(touch);
@@ -197,9 +199,12 @@ public class WorkMode : MonoBehaviour
 
     bool AnvilReady => LooseOnAnvil() ? motions.Tongs.InHand && motions.Hammer.InHand : motions.Hammer.InHand || !forging.NeedsHammer;
 
-    /// <summary>모루를 쓸 준비는 됐는데 손님 검의 손잡이가 뿔 쪽이라 들어갈 수 없음(E를 누른 순간 동작 불가음).</summary>
-    public bool HornBlocks(AimKind aimed, WorkStation station) =>
-        aimed == AimKind.Station && station == anvil && !logs.Holding && parts.Count == 0 && AnvilReady && HiltOverHorn && reach.ToAnvil;
+    /// <summary>올릴 재료(모루에 던져 둔 것이나 집게로 문 것)를 지금은 두드릴 수 없음: 덜 달궜거나 모루 차례가 아님.</summary>
+    bool Unworkable => LooseOnAnvil() is OreView waiting ? !forging.CanAnvilOf(waiting) : motions.Tongs.Holding && !forging.CanAnvil;
+
+    /// <summary>모루를 쓸 준비는 됐는데 재료를 두드릴 수 없거나 손님 검의 손잡이가 뿔 쪽이라 들어갈 수 없음(E를 누른 순간 동작 불가음).</summary>
+    public bool AnvilBlocks(AimKind aimed, WorkStation station) =>
+        aimed == AimKind.Station && station == anvil && !logs.Holding && parts.Count == 0 && AnvilReady && (HiltOverHorn || (Unworkable && motions.Hammer.InHand)) && reach.ToAnvil;   // 망치 없는 모루는 소리 없이 무시
 
     /// <summary>칼날을 들었는데 기름을 다 써서 담글 수 없음(E를 누른 순간 동작 불가음).</summary>
     public bool OilBlocks(AimKind aimed, WorkStation station) =>
@@ -209,7 +214,7 @@ public class WorkMode : MonoBehaviour
     bool Usable(WorkStation station)
     {
         if ((logs.Holding || parts.Count > 0) && !IsLectern(station)) return false;
-        if (station == anvil) return AnvilReady && !HiltOverHorn;
+        if (station == anvil) return AnvilReady && !HiltOverHorn && !Unworkable;
         if (station == barrel) return motions.Tongs.Holding && forging.CanQuench && !motions.Barrel.Oil.Spent;   // 담금질할 차례의 칼날을 물었고 기름이 남았을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
         if (grind && station == grind) return forging.CanGrind && motions.Tongs.Holding && !hand.Holding && (ores.OnLoan || !ore.Design.IsSpecial);   // 특수 검은 수리 의뢰로 맡았을 때만
@@ -248,7 +253,7 @@ public class WorkMode : MonoBehaviour
         Pose? spot = null;
         if (station == anvil)
         {
-            if (!AnvilSpot(out var pose)) return false;
+            if (!AnvilSpot(out var pose)) { ClearFailed = true; return false; }
             spot = pose;
         }
         else if ((grind && station == grind) || IsAssembly(station) || IsDye(station))
@@ -256,7 +261,7 @@ public class WorkMode : MonoBehaviour
             if (!FixedSpot(station, out var pose)) return false;
             spot = pose;
         }
-        if (spot is Pose p && player.Blocked(player.transform.position, p.position)) return false;   // 설 자리까지 조수가 막고 있음
+        if (spot is Pose p && player.Blocked(player.transform.position, p.position)) { ClearFailed = station == anvil; return false; }   // 설 자리까지 조수가 막고 있음
         var waiting = station == anvil ? LooseOnAnvil() : null;
         if (!clearing.Plan(station, waiting, spot, null)) { ClearFailed = true; return false; }
         if (waiting) forging.Select(waiting);
@@ -403,6 +408,11 @@ public class WorkMode : MonoBehaviour
             yield break;
         }
         if (NeedsOre && OreAt == station && station != grind) yield return forging.Resume();   // 두고 간 작업을 이어서(연마대는 칼날을 집지 않음)
+        if (station != anvil || !motions.Tongs.Holding || forging.OreOnAnvil) yield break;
+        yield return forging.PutOnAnvil();   // 클릭 없이 바로 올리고 망치 대기까지
+        if (forging.OreOnAnvil) yield break;
+        AnvilRefused?.Invoke();
+        yield return LeaveRun();
     }
 
     /// <summary>기름통: 들어가서 담그고 식혀 꺼낸 뒤 바로 나온다. 한 동작이라 그동안 E·클릭은 Busy로 막힌다.</summary>
@@ -434,7 +444,7 @@ public class WorkMode : MonoBehaviour
         if (forging.OnGrinder)   // 집게에 문 칼날을 숫돌에서 들어 올림
         {
             forging.OreLifted();
-            yield return motions.Raise();
+            yield return motions.LiftFromGrind();
         }
         if (dye && dye.Active)   // 검을 다시 오른손에
         {

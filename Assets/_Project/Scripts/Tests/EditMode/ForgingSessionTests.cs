@@ -443,6 +443,37 @@ public class ForgingSessionTests
     }
 
     [Test]
+    public void BonusHit_TwoAndHalf_AddsExactly()
+    {
+        ForgingSession New()
+        {
+            var s = new ForgingSession(4, 4, 6, 6, 30f, 0.25f, 3f, 3f, new System.Random(1), 2);
+            void Do(ForgeTarget t) { Assert.IsTrue(s.TryBegin(t)); s.Finish(); }
+            Do(ForgeTarget.Tongs); Do(ForgeTarget.Ore); s.Tick(3f, true); Do(ForgeTarget.Anvil);
+            return s;
+        }
+        void Hit(ForgingSession s, float count) { Assert.IsTrue(s.TryBegin(ForgeTarget.Ore)); Assert.IsTrue(s.RegisterHit(count)); s.Finish(); }
+        var bonus = New();
+        var normal = New();
+        Hit(bonus, 2.5f);
+        Assert.AreEqual(2.5f / 4f, bonus.Form);
+        Hit(bonus, 2.5f);   // 길이 4타 경계를 넘어 1타가 형태 다듬기로
+        for (int i = 0; i < 5; i++) Hit(normal, 1f);
+        Assert.AreEqual(5f, bonus.Hits);
+        Assert.AreEqual(normal.Hits, bonus.Hits, "보너스 둘 = 일반 다섯");
+        Assert.AreEqual(1f + 1f / 6f, bonus.Form, 1e-6f);
+        Hit(bonus, 2.5f); Hit(bonus, 2f);
+        Assert.IsFalse(bonus.IsShaped, "9.5 / 10");
+        Hit(bonus, 2.5f);
+        Assert.AreEqual(10f, bonus.Hits, "목표에서 멈춤");
+        Assert.AreEqual(2f, bonus.Form);
+        bonus.Tick(3f, true);
+        Assert.IsTrue(bonus.TryBegin(ForgeTarget.Anvil)); bonus.Finish();
+        Hit(bonus, 2.5f);
+        Assert.AreEqual(1, bonus.TemperHits, "담금질 준비는 1타씩");
+    }
+
+    [Test]
     public void WalkPlan_SideSeen_MatchesViewer()
     {
         var toViewer = Vector2.down;   // 보는 사람이 -z에서 +z를 봄

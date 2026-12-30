@@ -328,13 +328,13 @@ public static class PlayDriver
         Fail("불에 닿는 자리를 찾지 못함");
     }
 
-    static int Hits => Forging.Session.Hits + Forging.Session.TemperHits;
+    static float Hits => Forging.Session.Hits + Forging.Session.TemperHits;
 
     static IEnumerator Strike(int count)
     {
         for (int n = 0; n < count; n++)
         {
-            int before = Hits;
+            float before = Hits;
             if (!Work.AtAnvil) { Fail("모루 작업 모드가 아님(" + n + "타 뒤)"); yield break; }
             ForgeFlowProbe.Click(Camera.main.WorldToScreenPoint(Ores.Current.TopCenter));
             yield return Settle();

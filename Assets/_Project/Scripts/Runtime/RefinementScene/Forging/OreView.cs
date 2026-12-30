@@ -295,14 +295,43 @@ public class OreView : MonoBehaviour
         return transform.TransformPoint(local);
     }
 
+    const int PatchRays = 8;
+    readonly Vector3[] _patch = new Vector3[PatchRays];
+
+    /// <summary>표면의 한 점 center(이 오브젝트 로컬) 둘레 radius 안의 지금 형태 위에 얹을 원판의 자세(로컬, 위 = +y):
+    /// 둘레 경사에 맞춰 maxTilt(도)까지 기울이고, 그 안의 가장 높은 돌기보다 margin만큼 위에 둔다.</summary>
+    public Pose PatchOver(Vector3 center, float radius, float maxTilt, float margin)
+    {
+        Physics.SyncTransforms();   // 타격 진동으로 옮겨진 콜라이더를 맞춤(표시가 새로 뜰 때만)
+        for (int i = 0; i < PatchRays; i++)
+        {
+            float a = i * 2f * Mathf.PI / PatchRays;
+            var from = new Vector3(center.x + Mathf.Cos(a) * radius, _shape.max.y + 0.05f, center.z + Mathf.Sin(a) * radius);
+            bool hit = surface.Raycast(new Ray(transform.TransformPoint(from), -transform.up), out var at, _shape.size.y + 0.1f);
+            _patch[i] = hit ? transform.InverseTransformPoint(at.point) : new Vector3(from.x, center.y, from.z);   // 가장자리 밖은 평평한 것으로
+        }
+        var normal = Vector3.zero;
+        for (int i = 0; i < PatchRays; i++) normal += Vector3.Cross(_patch[(i + 1) % PatchRays] - center, _patch[i] - center);
+        normal = Vector3.RotateTowards(Vector3.up, normal.normalized, maxTilt * Mathf.Deg2Rad, 0f);
+        float lift = 0f;
+        foreach (var p in _patch) lift = Mathf.Max(lift, Vector3.Dot(p - center, normal));
+        foreach (var p in ShapePoints)
+        {
+            var d = p - center;
+            float up = Vector3.Dot(d, normal);
+            if (up > lift && (d - normal * up).sqrMagnitude <= radius * radius) lift = up;
+        }
+        return new Pose(center + normal * (lift + margin), Quaternion.FromToRotation(Vector3.up, normal));
+    }
+
     /// <summary>망치가 닿은 순간 호출: 그 프레임에 바로 형태 진행도 form(0~2, ForgingSession.Form)으로 변형을 시작해 morphSeconds × strikes 안에 끝내고,
     /// 다음 타격까지 그 형태를 유지한다. strikes = 이번 타격이 몇 타격분인지(보너스는 그만큼 길게 펴서 한 번에 튀지 않게).
     /// blend = 표면 혼합 목표(누적 유효 타수 / 목표 타수), 같은 시간·이징으로 따라 오른다.</summary>
-    public void MorphTo(float form, float blend, int strikes = 1)
+    public void MorphTo(float form, float blend, float strikes = 1f)
     {
         _blendFrom = _blend;
         _blendTo = Mathf.Clamp01(blend);
-        _seconds = morphSeconds * Mathf.Max(1, strikes);
+        _seconds = morphSeconds * Mathf.Max(1f, strikes);
         _from = _shown;
         _to = Mathf.Clamp(form, 0f, 2f);
         _t = 0f;

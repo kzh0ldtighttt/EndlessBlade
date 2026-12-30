@@ -61,12 +61,13 @@ public class ForgeLogs : MonoBehaviour
     public LogToss Aim(Pose gate, float speed, float gravity, float straight, out LogHeap.Lying spot)
     {
         gate = ToHearth(gate);
+        var reach = shape.Reach(gate, straight);
         LogToss best = default;
         spot = default;
         float least = float.MaxValue;
         for (int i = 0; i < aims && least > 0f; i++)
         {
-            var lying = _heap.Throw(_rng, 3);
+            var lying = _heap.Throw(_rng, 3, reach);
             var toss = new LogToss(gate, lying.at, lying.Axis, speed, gravity, straight);
             float bad = toss.Overlap(shape, length, radius) + Mathf.Max(0f, toss.Spin - MaxSpin) * 1e-5f;
             if (bad >= least) continue;
@@ -86,6 +87,7 @@ public class ForgeLogs : MonoBehaviour
         _burning.Set(fuel.State.Logs);
         while (_heap.Count >= _burning.Count) _heap.RemoveOldest();
         _heap.Add(spot);
+        at.position.y = Mathf.Max(at.position.y, _heap[_heap.Count - 1].at.y);   // 날아오는 사이 다른 장작이 먼저 놓였으면 그 위에
         Show(_burning.Id(_burning.Count - 1), at.position, at.rotation);
     }
 
@@ -95,6 +97,7 @@ public class ForgeLogs : MonoBehaviour
         logs[id].localRotation = rotation;
         logs[id].gameObject.SetActive(true);
         if (_stage[id] != 0) stages.Swap(_renderers[id], _stage[id] = 0);   // 다 탄 장작이 쓰던 모델: 새 장작 모습으로
+        stages.Pose(logs[id], _renderers[id].transform, 0, 0f, radius);
     }
 
     void Update()

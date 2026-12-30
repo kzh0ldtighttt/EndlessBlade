@@ -35,8 +35,8 @@ public class ForgingController : MonoBehaviour
     [Tooltip("이어지는 형태 다듬기 목표 타수 범위(길이 고정, 폭·두께·칼끝 윤곽). 끝나면 칼날 완성")]
     [SerializeField, Min(1)] int minShapeHits = 10;
     [SerializeField, Min(1)] int maxShapeHits = 20;
-    [Tooltip("보너스 타격 한 번이 줄이는 남은 타격 수")]
-    [SerializeField, Min(1)] int bonusHits = 2;
+    [Tooltip("보너스 타격 한 번이 일반 타격 몇 번만큼 나아가는지(소수 가능)")]
+    [SerializeField, Min(1f)] float bonusHits = 2.5f;
     [Tooltip("담금질 회차마다 재가열 뒤 모루에서 더 칠 타수(보너스 없음). 채우면 담금질 준비 완료")]
     [SerializeField, Min(1)] int temperHits = 10;
     [Tooltip("담금질 최대 횟수(1회부터 연마 가능)")]
@@ -228,6 +228,7 @@ public class ForgingController : MonoBehaviour
                 break;
             case ForgeTarget.Anvil:
                 yield return motions.OntoAnvil();
+                feedback.SetDown();
                 yield return motions.ReadyHammer();
                 break;
             case ForgeTarget.Quench: yield return motions.Quench(_session.BeginQuench, () => _session.IsQuenched); break;
@@ -263,6 +264,16 @@ public class ForgingController : MonoBehaviour
         yield return motions.Grip(false);
         if (motions.TipLeft) yield return motions.OntoAnvil();   // 반대쪽 넓은 면에서 다시 잡으면 칼끝이 오른쪽으로 오게 돌려 놓음
         yield return motions.ReadyHammer();
+    }
+
+    /// <summary>지금 모루에 올려 두드릴 수 있음(다 달궜고 모루 차례).</summary>
+    public bool CanAnvil => CanAnvilOf(ore);
+    public bool CanAnvilOf(OreView other) => SessionOf(other).Next == ForgeTarget.Anvil;
+
+    /// <summary>집게로 든 재료를 모루에 올리고 망치를 대기시킨다. 그새 식어 올릴 차례가 아니면 아무 일도 없다.</summary>
+    public IEnumerator PutOnAnvil()
+    {
+        if (_session.TryBegin(ForgeTarget.Anvil)) yield return Run(ForgeTarget.Anvil);
     }
 
     /// <summary>재료를 진열대에 내려놓는다(place = 손·집게 동작). 담금질(연마)까지 마친 칼날이면 완료가 된다.</summary>
@@ -301,11 +312,12 @@ public class ForgingController : MonoBehaviour
     void OnContact(float strength)
     {
         bool tempering = _session.IsShaped;
-        if (!_session.RegisterHit(_bonus ? bonusHits : 1)) return;
+        float hits = _bonus ? bonusHits : 1f;
+        if (!_session.RegisterHit(hits)) return;
         int goal = _session.TemperGoal;
         float clarity = tempering ? (goal > 1 ? (_session.TemperHits - 1f) / (goal - 1f) : 1f) : -1f;   // 준비 타격: 1타 일반음 → 10타 가장 맑은 음
         feedback.Play(ores.Index, _strikePoint, strength, _bonus, ore.Shake, clarity);
-        if (!tempering) ore.MorphTo(_session.Form, (float)_session.Hits / _session.TargetHits, _bonus ? bonusHits : 1);   // 표면 혼합 = 보너스 포함 누적 타수 / 목표, 담금질 회차 타격은 길이·형태 그대로
+        if (!tempering) ore.MorphTo(_session.Form, _session.Hits / _session.TargetHits, hits);   // 표면 혼합 = 보너스 포함 누적 타수 / 목표, 담금질 회차 타격은 길이·형태 그대로
         if (!tempering && _session.IsShaped) Shaped?.Invoke();
         if (tempering && _session.QuenchReady) QuenchPrepared?.Invoke();   // 준비가 끝나면 ToQuench라 더 칠 수 없음
     }

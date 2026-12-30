@@ -11,7 +11,7 @@ public class AssistantTools : AssistantJob
     [SerializeField] StationClear clearing;
     [Tooltip("도로 내려놓을 빈 자리 찾기")]
     [SerializeField] SetDownSpot setDown;
-    [Tooltip("거치대·바닥에 닿는 소리")]
+    [Tooltip("바닥에 닿는 소리")]
     [SerializeField] DropImpact drops;
     [Tooltip("도구 거치대 앞 설 자리(거치대 자식, 앞에서부터 갈 수 있는 곳)")]
     [SerializeField] Transform[] spots;
@@ -23,8 +23,6 @@ public class AssistantTools : AssistantJob
     [SerializeField, Min(1f)] float leftSeconds = 20f;
     [Tooltip("바닥의 도구에서 이만큼(m) 떨어져 섬")]
     [SerializeField, Min(0f)] float pickReach = 0.15f;
-    [Tooltip("거치대에 거는 소리 크기(떨어뜨리는 소리 대비)")]
-    [SerializeField, Range(0f, 1f)] float stowVolume = 0.5f;
 
     const float Moved = 0.05f;   // 거치대가 이만큼 옮겨졌으면 다시 찾아감
 
@@ -134,7 +132,7 @@ public class AssistantTools : AssistantJob
         Carry(false);
         _target.rig.transform.gameObject.SetActive(true);
         _target.rig.Stow();
-        drops.Knock(_target.kind, _target.rig.RestPosition, stowVolume);
+        if (_target.kind == DropKind.Tongs) sound.StowTongs(); else sound.StowHammer();
     }
 
     void Carry(bool on)

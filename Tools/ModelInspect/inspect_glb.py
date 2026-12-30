@@ -7,12 +7,16 @@
   - 오브젝트 수(1이어야 함), 삼각형 수, 크기(m), 바닥 높이, 이미지와 해상도
   - 열린 경계 엣지 수(구멍·찢어짐 후보, 0이 정상), 비다양체 엣지 수
   - 속 빈 통 검사: 위에서 가운데로 쏜 광선이 처음 닿는 높이(안쪽 바닥) / 가운데 중간 높이에서 옆으로 쏜 광선이 안쪽 벽에 닿는지
-  - 렌더: 밝은 배경, Workbench STUDIO + cavity(요철 확인), 앞·뒤·좌·우·45도·위
+  - 바닥 접점: 최저점에서 길이의 0.8% 안에 있는 부분의 덩어리 수·면적 비율, 무게중심이 접점 안쪽인지(여유 m).
+    접점 3곳 이상 + 안쪽이면 안정. 비율이 크면(대략 30% 이상) 밑면이 잘린 평판이라는 뜻
+  - 렌더: 밝은 배경, Workbench STUDIO + cavity(요철 확인), 앞·뒤·좌·우·45도·위·밑(view_bottom)
+  여러 모델을 같은 조명·배율로 나란히 비교하려면 lineup_views.py
   --fit-height: 바닥 가운데 피벗 + 균일 스케일로 높이를 H(m)에 맞춘 뒤 --export 경로로 GLB 저장
 """
 import sys, math, os
 import bpy, bmesh
 from mathutils import Vector
+from mathutils.geometry import convex_hull_2d
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 src, out = argv[0], argv[1]
@@ -76,6 +80,36 @@ for d in [Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((-1, 0, 0)), Vector((0, -
     h, l, n, *_ = bpy.context.scene.ray_cast(dg, mid, d)
     log(f"ray sideways {tuple(d)} from inside: hit={h} dist={(l - mid).length if h else 0:.3f} facing_in={(n.dot(d) < 0) if h else None}")
 
+# 바닥 접점: 아래에서 위로 격자 광선을 쏘아 바닥 가까이 있는 칸을 덩어리로 묶는다
+step = max(size) / 150
+tol = max(size) * 0.008
+low, under = {}, 0
+for i in range(int(size.x / step) + 1):
+    for j in range(int(size.y / step) + 1):
+        at = Vector((lo.x + (i + 0.5) * step, lo.y + (j + 0.5) * step, lo.z - 0.1))
+        hit, l, *_ = bpy.context.scene.ray_cast(dg, at, Vector((0, 0, 1)))
+        under += hit
+        if hit and l.z - lo.z < tol: low[i, j] = l.to_2d()
+patches, left = 0, set(low)
+while left:
+    patches += 1
+    todo = [left.pop()]
+    while todo:
+        i, j = todo.pop()
+        for n in [(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)]:
+            if n in left: left.remove(n); todo.append(n)
+vol, com = 0.0, Vector()
+for o in meshes:
+    o.data.calc_loop_triangles()
+    for t in o.data.loop_triangles:
+        a, b, c = (o.matrix_world @ o.data.vertices[k].co for k in t.vertices)
+        v = a.dot(b.cross(c)); vol += v; com += (a + b + c) * v / 4
+com = (com / vol).to_2d() if vol else Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2))
+pts = list(low.values())
+hull = [pts[k] for k in convex_hull_2d(pts)] if len(pts) > 2 else []
+margin = min((((b - a).x * (com - a).y - (b - a).y * (com - a).x) / (b - a).length for a, b in zip(hull, hull[1:] + hull[:1]) if (b - a).length > 1e-9), default=-1.0)
+log(f"contact patches={patches} (within {tol * 1000:.1f} mm of lowest point) area={len(low) / max(1, under) * 100:.0f}% of underside, center of mass inside by {margin:.4f} m")
+
 # 렌더
 scene = bpy.context.scene
 scene.render.engine = "BLENDER_WORKBENCH"
@@ -88,7 +122,7 @@ world = bpy.data.worlds.new("w"); world.color = (0.85, 0.85, 0.85); scene.world 
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); scene.collection.objects.link(cam); scene.camera = cam
 center = (lo + hi) / 2
 r = size.length * 1.6
-for name, az, el in [("front", 0, 10), ("back", 180, 10), ("left", 90, 10), ("right", -90, 10), ("q45", 45, 35), ("top", 0, 85)]:
+for name, az, el in [("front", 0, 10), ("back", 180, 10), ("left", 90, 10), ("right", -90, 10), ("q45", 45, 35), ("top", 0, 85), ("bottom", 0, -89)]:
     a, e = math.radians(az), math.radians(el)
     cam.location = center + Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) * r
     cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()

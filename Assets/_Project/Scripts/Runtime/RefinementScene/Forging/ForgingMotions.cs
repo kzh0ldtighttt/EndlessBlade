@@ -25,6 +25,8 @@ public class ForgingMotions : MonoBehaviour
     [Tooltip("모루 위에서 회전하기 전에 소재를 띄울 간격(m)")]
     [SerializeField, Min(0.02f)] float anvilClearance = 0.17f;
 
+    [Tooltip("연마할 때 칼날에 직각으로 문 집게가 숫돌 쪽으로 숙인 각도(도). 클수록 왼손이 높아짐")]
+    [SerializeField, Range(0f, 45f)] float grindPitch = 10f;
     [Tooltip("망치 대기 지점(모루에 놓은 소재 기준 m, +z = 칼끝 방향, +y = 위)")]
     [SerializeField] Vector3 hammerAside = new Vector3(0f, 0.05f, 0.36f);
 
@@ -155,13 +157,22 @@ public class ForgingMotions : MonoBehaviour
     /// <summary>집게로 문 재료를 rest(진열대 칼날 자리·받침 등)에 내려놓고 집게를 뗀다.</summary>
     public IEnumerator PlaceOn(Pose rest) => PlaceAndRelease(Rested(rest));
 
-    /// <summary>집게로 문 칼날을 숫돌 위 대기 자세로 옮긴다(집게는 놓지 않고 문 각도 그대로 따라감, 이후 연마대가 칼날을 움직임).</summary>
+    /// <summary>집게로 문 칼날을 숫돌 위 대기 자세로 옮긴다. 칼날은 가로로 놓이고, 옮기는 동안 집게는 화면 아래쪽에서 앞으로 뻗어 칼날 길이축에 직각이 된다(이후 연마대가 칼날을 움직이면 그 각도로 따라감).</summary>
     public IEnumerator OntoGrind()
     {
         var rest = GrindRest;
-        tongs.Keep();
+        var ahead = Vector3.Cross(rest.rotation * Vector3.forward, Vector3.up);   // 칼끝이 오른쪽이면 플레이어 앞쪽
+        tongs.HoldStill(Quaternion.LookRotation(ahead, Vector3.up) * Quaternion.Euler(grindPitch, 0f, 0f));
         yield return Place(rest.position + Vector3.up * anvilClearance, rest.rotation, 0.05f);
         yield return Place(rest.position, rest.rotation, 0f);
+        tongs.FollowAgain();
+    }
+
+    /// <summary>숫돌에서 곧게 들어 올린 뒤 드는 자세로(칼날이 숫돌 위를 쓸고 돌지 않게).</summary>
+    public IEnumerator LiftFromGrind()
+    {
+        yield return Place(ore.transform.position + Vector3.up * anvilClearance, ore.transform.rotation, 0f);
+        yield return tongs.Carry();
     }
 
     IEnumerator PlaceAndRelease(Pose rest)

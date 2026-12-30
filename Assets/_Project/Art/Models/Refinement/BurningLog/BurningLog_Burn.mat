@@ -31,31 +31,15 @@ Material:
         m_Texture: {fileID: 2800000, guid: b36ba1da80a998346b681b46f787679e, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _BurnMask:
-        m_Texture: {fileID: 2800000, guid: 7d94ded3df8f6504e8c623d598258d73, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _CharBump:
-        m_Texture: {fileID: 2800000, guid: 5c9c288e94fc73241bffc25bba8e30c8, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _CharMap:
-        m_Texture: {fileID: 2800000, guid: 394e484febee6334d8853d4562d20efb, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
     - _EmberMask:
-        m_Texture: {fileID: 2800000, guid: 7db5d0ba59cba8e478df36290d3b78e4, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AshFrom: 0.75
-    - _Burn: 0
     - _Fire: 1
     - _Smoothness: 0.12
-    - _VanishFrom: 0.95
     m_Colors:
-    - _AshColor: {r: 0.41999996, g: 0.39999998, b: 0.37999994, a: 1}
     - _EmberColor: {r: 3, g: 0.75, b: 0.12, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

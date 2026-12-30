@@ -1,0 +1,5 @@
+  Assets/_Project/Scenes/RefinementScene.unity Lights/ParticleSystemRenderer.m_Materials.Array.data[0]: 누락 참조
+  Assets/_Project/Scenes/RefinementScene.unity Lights/ParticleSystemRenderer.m_Mesh: 누락 참조
+  Assets/_Project/Scenes/RefinementScene.unity Sparkles Handler/ParticleSystemRenderer.m_Materials.Array.data[0]: 누락 참조
+  Assets/_Project/Scenes/RefinementScene.unity Sparkles Handler/ParticleSystemRenderer.m_Mesh: 누락 참조
+  Assets/_Project/Scenes/RefinementScene.unity Sparkles/ParticleSystemRenderer.m_Mesh: 누락 참조

@@ -17,6 +17,8 @@ public abstract class AssistantJob : MonoBehaviour
     float _stuck;
     Vector3 _last, _at;   // _at = 다루는 물건 쪽
 
+    public AssistantWalker Walker => walker;
+
     /// <summary>플레이어가 시킨 이 일이 남아 있음.</summary>
     public bool Ordered { get; protected set; }
     /// <summary>플레이어가 시킨 일이 무엇이든 남아 있음(구경·메롱은 새로 시작하지 않음).</summary>
@@ -94,12 +96,13 @@ public abstract class AssistantJob : MonoBehaviour
     }
 
     /// <summary>손동작을 이어 간다. 이번에 손이 물건에 닿았으면 true.</summary>
-    protected bool Touching() => timeline.Tick(Time.deltaTime);
+    protected bool Touching() => timeline.Tick(walker.Attending ? 0f : Time.deltaTime);   // 말을 거는 동안은 손동작도 멈춤
 
     protected void ShowHandling() => walker.Work(timeline.Step, _at);
 
     protected bool Stuck()
     {
+        if (walker.Attending) return false;
         _stuck = (walker.Feet - _last).sqrMagnitude > 1e-6f ? 0f : _stuck + Time.deltaTime;
         _last = walker.Feet;
         return _stuck >= stuckSeconds;

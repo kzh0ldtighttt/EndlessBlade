@@ -1,6 +1,7 @@
 using UnityEngine;
 
 /// <summary>성형 위치 표시: 다음 타격이 원석을 펴는 지점(칼끝 → 몸통으로 이동)에 표시를 띄우고, 뜬 뒤 bonusSeconds 안에 그 근처를 누르면 보너스로 판정한다.
+/// 표시는 지금 형태의 표면 경사에 맞춰 기울이고 둘레 돌기 위로 띄우지만, 보너스 판정은 띄우기 전의 실제 표면 점으로 한다.
 /// 표시는 solidSeconds 동안 그대로 보이다가 bonusSeconds까지 서서히 사라진다(사라지는 동안에도 보너스 유효). 원석의 자식이라 진동을 따라가며, 형태가 바뀌는 동안은 숨긴다.</summary>
 public class StrikeGuide : MonoBehaviour
 {
@@ -16,11 +17,16 @@ public class StrikeGuide : MonoBehaviour
     [SerializeField, Min(0f)] float bonusSeconds = 1f;
     [Tooltip("표시가 완전히 보이는 시간(초). 그 뒤 bonusSeconds까지 서서히 사라짐")]
     [SerializeField, Min(0f)] float solidSeconds = 0.7f;
+    [Tooltip("표시를 둘레의 가장 높은 돌기보다 띄울 높이(m)")]
+    [SerializeField, Min(0f)] float margin = 0.003f;
+    [Tooltip("표시가 표면 경사를 따라 기우는 최대 각도(도)")]
+    [SerializeField, Range(0f, 60f)] float maxTilt = 35f;
     [SerializeField, Min(0f)] float pulseSpeed = 5f;
     [SerializeField, Range(0f, 0.6f)] float pulseAmount = 0.25f;
 
     Vector3 _baseScale;
     float _progress = -1f, _shownAt;
+    OreView _on;   // 표시를 붙인 광석
     Vector3 _local;   // 표시한 점(원석 로컬, 윗면)
     BonusWindow _bonus;
     Renderer _renderer;
@@ -41,11 +47,14 @@ public class StrikeGuide : MonoBehaviour
     public void Show(float progress)
     {
         if (ore.IsMorphing) { Hide(); return; }
-        if (progress == _progress) return;
+        if (progress == _progress && _on == ore) return;
         _progress = progress;
+        _on = ore;
         if (marker.parent != ore.transform) marker.SetParent(ore.transform, false);   // 광석을 바꾸면 표시도 옮겨 붙임
         _local = ore.transform.InverseTransformPoint(ore.SurfacePoint(ore.FrontLocal(progress)));
-        marker.localPosition = _local + Vector3.up * 0.002f;
+        var pose = ore.PatchOver(_local, Mathf.Max(_baseScale.x, _baseScale.z) * 0.5f * (1f + pulseAmount), maxTilt, margin);   // 가장 커졌을 때 반지름 기준
+        marker.localPosition = pose.position;
+        marker.localRotation = pose.rotation;
         marker.gameObject.SetActive(true);
         _shownAt = Time.time;
         SetAlpha(1f);

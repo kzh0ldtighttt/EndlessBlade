@@ -46,13 +46,16 @@ public class TongsRig : MonoBehaviour, IHandTool
     [SerializeField, Min(0.05f)] float moveSeconds = 0.45f;
     [Tooltip("도구·재료를 집고 놓을 때만 moveSeconds와 집게 개폐 시간에 곱하는 배율(1 = 그대로). 담금질에는 적용하지 않음")]
     [SerializeField, Range(0.3f, 1f)] float pickPace = 1f;
+    [Tooltip("연마 중 칼날을 뒤집을 때 턱을 벌리고 다시 무는 빠르기 배율")]
+    [SerializeField, Min(1f)] float clampHaste = 2f;
     [Tooltip("자유 이동 중 벽·설비에 닿지 않게 운반 자세를 당김(문 재료도 함께). 비우면 없음")]
     [SerializeField] CarryClearance clearance;
 
     Mode _mode;
     OreView _ore;
     Quaternion _grasp, _graspFrom;   // 집게 기준 재료 각도(문 동안 고정), Carry 시작 때의 값
-    Quaternion _turnFrom;            // 뒤집기 시작 때의 _grasp
+    bool _still;                     // 재료가 움직여도 집게 방향은 _stillAt 그대로(무는 점만 따라감)
+    Quaternion _stillAt;             // 그 방향(월드)
     Quaternion _heading;             // 몸 방향 기준 집게 각도
     Vector3 _bite, _biteFrom;        // 무는 점(재료 로컬)
     float _thickness;                // 무는 점의 두께
@@ -124,22 +127,41 @@ public class TongsRig : MonoBehaviour, IHandTool
     public void Keep()
     {
         _grasp = Quaternion.Inverse(transform.rotation) * _ore.transform.rotation;
-        _press = false;
+        _press = _still = false;
         _mode = Mode.Follow;
         _blend = 1f;
     }
 
-    /// <summary>자세를 옮기는 중이 아님.</summary>
-    public bool Settled => _blend >= 1f;
-
-    /// <summary>문 재료(Keep 중)가 길이 축으로 반 바퀴 도는 동안 집게도 제 길이 축으로 함께 돌게 한다: BeginTurn 뒤 매 프레임 Turn(0~1).
-    /// 재료에 그대로 매달려 돌면 집게가 기운 만큼 손잡이가 반대쪽으로 넘어가므로, 무는 각도를 맞은편으로 옮겨 손잡이 자리를 지킨다.</summary>
-    public void BeginTurn() => _turnFrom = _grasp;
-
-    public void Turn(float s)
+    /// <summary>문 채로 집게 방향을 world(월드)로 옮겨 그대로 둔다. 재료가 움직이고 돌아도 무는 점만 따라가고, 재료는 그 점을 축으로 턱 안에서 돈다. FollowAgain까지.</summary>
+    public void HoldStill(Quaternion world)
     {
-        var half = Quaternion.AngleAxis(180f, Vector3.forward);
-        _grasp = Quaternion.Slerp(_turnFrom, Quaternion.Inverse(half) * _turnFrom * half, s);
+        Blend(Mode.Follow, false).MoveNext();
+        _press = false;
+        _attached = true;
+        _still = true;
+        _stillAt = world;
+    }
+
+    /// <summary>지금 재료와 이루는 각도로 다시 단단히 문다.</summary>
+    public void FollowAgain()
+    {
+        if (_still && _ore) _grasp = Quaternion.Inverse(_stillAt) * _ore.transform.rotation;   // 이번 프레임에 재료가 돈 만큼까지
+        _still = false;
+    }
+
+    /// <summary>칼날이 턱 사이에서 돌 수 있게 집게는 제자리에 두고 턱만 벌린다. Clamp로 다시 묾.</summary>
+    public void Unclamp()
+    {
+        HoldStill(transform.rotation);
+        if (!jaw) return;
+        jaw.Haste = clampHaste;
+        jaw.Open();
+    }
+
+    public void Clamp()
+    {
+        FollowAgain();
+        _gripped = -1f;   // LateUpdate가 두께에 맞춰 다시 조임
     }
 
     /// <summary>진열대를 옮김: 돌아갈 원래 자리도 함께.</summary>
@@ -223,6 +245,7 @@ public class TongsRig : MonoBehaviour, IHandTool
         _from = new Pose(transform.position, transform.rotation);
         _mode = mode;
         _blend = 0f;
+        _still = false;
         while (_blend < 1f) yield return null;
         if (jaw) jaw.Haste = 1f;
         if (_mode == Mode.Follow) _attached = true;   // 닿음 → 이제부터 문 채로 따라감
@@ -238,6 +261,7 @@ public class TongsRig : MonoBehaviour, IHandTool
             _bite = Vector3.Lerp(_biteFrom, _ore.HoldInner, s);   // 두드리는 동안은 뿌리 쪽 끝을 묾
             _thickness = _ore.HoldThickness;
         }
+        if (_still && _ore) _grasp = Quaternion.Inverse(_stillAt) * _ore.transform.rotation;
         var to = Target();
         var rot = Quaternion.Slerp(_from.rotation, to.rotation, s);
         bool follow = _mode == Mode.Follow && _attached && _ore;
@@ -250,7 +274,7 @@ public class TongsRig : MonoBehaviour, IHandTool
             Bite(_gripped);
             jaw.Grip(_gripped);
         }
-        if (jaw && _ore) jaw.SetRollOffset(_biteRoll = TongsAngles.BiteRoll(transform.up, _ore.transform.up, grip.forward, _biteRoll));
+        if (jaw && _ore && !_still) jaw.SetRollOffset(_biteRoll = TongsAngles.BiteRoll(transform.up, _ore.transform.up, grip.forward, _biteRoll));
         if (_mode != Mode.Carry || !_ore) return;
         _ore.transform.rotation = transform.rotation * Quaternion.Slerp(_graspFrom, _grasp, s);
         _ore.transform.position += grip.position - _ore.transform.TransformPoint(_bite);

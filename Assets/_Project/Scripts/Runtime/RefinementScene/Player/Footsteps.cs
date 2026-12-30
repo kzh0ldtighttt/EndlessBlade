@@ -46,10 +46,7 @@ public class Footsteps : MonoBehaviour
 
     void Step()
     {
-        int i = Random.Range(0, _clip < 0 || steps.Length < 2 ? steps.Length : steps.Length - 1);
-        if (_clip >= 0 && steps.Length > 1 && i >= _clip) i++;   // 바로 앞 소리는 건너뜀
-        _clip = i;
         _source.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
-        _source.PlayOneShot(steps[i], volume);
+        _source.PlayOneShot(ClipPick.Next(steps, ref _clip), volume);
     }
 }

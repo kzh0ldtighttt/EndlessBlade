@@ -50,7 +50,7 @@ public class LogTossTests
                 bool clear = false;
                 for (int i = 0; i < 10 && !clear; i++)
                 {
-                    spot = heap.Throw(rng, 3);
+                    spot = heap.Throw(rng, 3, Hearth.Reach(front ? Front : Side, front ? 0f : 0.55f));
                     clear = new LogToss(front ? Front : Side, spot.at, spot.Axis, 2.2f, 9.8f, front ? 0f : 0.55f).Overlap(Hearth, Length, Radius) <= 0f;
                 }
                 heap.Add(spot);

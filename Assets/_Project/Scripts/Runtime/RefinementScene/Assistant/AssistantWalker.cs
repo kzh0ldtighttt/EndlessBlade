@@ -98,7 +98,10 @@ public class AssistantWalker : MonoBehaviour
     /// <summary>배회 중 제자리에 서 있음(다른 행동을 시작해도 되는 때).</summary>
     public bool Idle => Wandering && !_schedule.Walking && _at == _to;
     /// <summary>배회 중(걷거나 쉬거나).</summary>
-    public bool Wandering => _mode == Mode.Wander;
+    public bool Wandering => _mode == Mode.Wander && !Attending;
+    /// <summary>플레이어가 말을 거는 중: 하던 행동을 그대로 멈추고 선 자리에서 플레이어를 본다. 풀면 이어서 한다.</summary>
+    public bool Attending { get; private set; }
+    public void Attend(bool on) => Attending = on;
     public bool Traveling => _mode == Mode.Travel;
     public bool Holding => _mode == Mode.Hold;
     /// <summary>지금 이동 속도(m/s, 검증용).</summary>
@@ -238,6 +241,13 @@ public class AssistantWalker : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
+        if (Attending)
+        {
+            FaceToward(viewer.position);
+            card.rotation = Quaternion.RotateTowards(card.rotation, _facing, turnSpeed * dt);
+            Draw(false);
+            return;
+        }
         if (_mode == Mode.Wander) Wander(dt);
         else if (_mode == Mode.Travel && _at == _to)
         {
@@ -261,8 +271,9 @@ public class AssistantWalker : MonoBehaviour
         bool loaded = parts && parts.Count > 0;
         if (carry && !IsJwg && (loaded || _work.HasValue))
         {
-            if (_work.HasValue) Face(_workAt - World(_at));
-            var step = _work ?? HandleStep.Stand;
+            bool working = _work.HasValue && !Attending;
+            if (working) Face(_workAt - World(_at));
+            var step = working ? _work.Value : HandleStep.Stand;
             var seen = carry.Facing(_side);
             var a = moved ? seen.Walk(cycle) : seen.At(step, loaded);
             var z = moved ? carry.rear.Walk(cycle) : carry.rear.At(step, loaded);

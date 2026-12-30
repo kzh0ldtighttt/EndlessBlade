@@ -42,7 +42,13 @@ public class DesktopControls : MonoBehaviour
     /// <summary>마우스로 고르는 화면(게시판·상점·보조)이 떠 있음.</summary>
     bool PickingScreen => (trade && trade.BoardOpen) || (shop && shop.IsOpen) || (assistantMenu && assistantMenu.IsOpen);
 
-    void OnDisable() => Cursor.lockState = CursorLockMode.None;
+    void OnEnable() => work.AnvilRefused += sound.Cannot;
+
+    void OnDisable()
+    {
+        work.AnvilRefused -= sound.Cannot;
+        Cursor.lockState = CursorLockMode.None;
+    }
 
     void Update()
     {
@@ -150,11 +156,11 @@ public class DesktopControls : MonoBehaviour
         if (movable && mouse.middleButton.wasPressedThisFrame) { placement.Begin(movable); hud.ShowPlacing(); return; }
         var action = work.Decide(aimed, station, aimedOre, aim.FallenLog, aim.Part);
         hud.ShowAim(action, action == AimAction.StorePart ? work.Assembly.Station : action == AimAction.Use || action == AimAction.PutDown ? station : null, canEdit, movable);
-        if (use && action == AimAction.None && (work.HornBlocks(aimed, station) || work.OilBlocks(aimed, station))) sound.Cannot();
+        if (use && action == AimAction.None && (work.AnvilBlocks(aimed, station) || work.OilBlocks(aimed, station))) sound.Cannot();
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
         else work.Handle(action, station, aimedOre, aim.FallenLog, aim.Part);
-        if (work.ClearFailed) sound.Cannot();   // 작업면의 물건을 치울 자리가 없음
+        if (work.ClearFailed) sound.Cannot();   // 작업면의 물건을 치울 자리가 없거나 모루 앞에 설 수 없음
     }
 
     Vector2 MoveInput(Keyboard keyboard) => new Vector2(Axis(keyboard.dKey, keyboard.aKey), _muteWS ? 0f : Axis(keyboard.wKey, keyboard.sKey));

@@ -37,8 +37,8 @@ public sealed class LogHeap
     public int Count => _logs.Count;
     public Lying this[int i] => _logs[i];
 
-    /// <summary>던진 장작이 멎을 자리. 무작위로 tries번 골라 가장 낮게 놓이는 것(더미가 높이 솟지 않게). 더미에 넣지는 않는다.</summary>
-    public Lying Throw(System.Random rng, int tries)
+    /// <summary>던진 장작이 멎을 자리. 무작위로 tries번 골라 가장 낮게 놓이는 것(더미가 높이 솟지 않게). 더미에 넣지는 않는다. within = 가운데가 있을 범위(x, z, 비우면 바닥 전체).</summary>
+    public Lying Throw(System.Random rng, int tries, Rect? within = null)
     {
         var best = default(Lying);
         float lowest = float.MaxValue;
@@ -46,6 +46,7 @@ public sealed class LogHeap
         {
             float yaw = (float)rng.NextDouble() * Mathf.PI;
             var room = Room(yaw);
+            if (within is Rect w) room = Rect.MinMaxRect(Mathf.Clamp(w.xMin, room.xMin, room.xMax), Mathf.Clamp(w.yMin, room.yMin, room.yMax), Mathf.Clamp(w.xMax, room.xMin, room.xMax), Mathf.Clamp(w.yMax, room.yMin, room.yMax));
             var log = Settle(new Vector2(Mathf.Lerp(room.xMin, room.xMax, (float)rng.NextDouble()), Mathf.Lerp(room.yMin, room.yMax, (float)rng.NextDouble())), yaw, _logs.Count);
             float top = log.at.y + Mathf.Abs(log.slope) * _length * 0.5f;
             if (top >= lowest - Tiny) continue;

@@ -23,20 +23,21 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
-    - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: ef9b5126540b6024e948079ff0d5fae2, type: 3}
+    - _BurnColor:
+        m_Texture: {fileID: 18700000, guid: a4c7f4963e6ca404483e7700c4b636d4, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: b36ba1da80a998346b681b46f787679e, type: 3}
+    - _BurnEmber:
+        m_Texture: {fileID: 18700000, guid: 446c848d0511b5c4f9290a90e61d6407, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _EmberMask:
-        m_Texture: {fileID: 0}
+    - _BurnNormal:
+        m_Texture: {fileID: 18700000, guid: 418836768c217ea43ae4aba66280a434, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Burn: 0
     - _Fire: 1
     - _Smoothness: 0.12
     m_Colors:

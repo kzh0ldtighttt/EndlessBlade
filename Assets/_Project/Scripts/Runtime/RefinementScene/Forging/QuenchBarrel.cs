@@ -73,7 +73,7 @@ public class QuenchBarrel : MonoBehaviour
     float Depth(OreView ore)
     {
         var tip = ore.TipLocal;
-        float depth = Mathf.Min(oilDepth - clearance, ore.Length * (1f - ore.Design.tang)), radius = innerRadius - clearance;
+        float depth = Mathf.Min(oilDepth - clearance, ore.Length * (1f - ore.Design.tang) + 0.007f), radius = innerRadius - clearance;
         // 통보다 넓은 점은 입구 위에, 가드·손잡이는 수면 위에 남긴다
         void Limit(Vector3 point, bool fitting)
         {

@@ -8,17 +8,15 @@ public class LogThrow : MonoBehaviour
     [SerializeField] ForgeLogs hearth;
     [Tooltip("장작이 화구에 떨어지는 소리")]
     [SerializeField] DropImpact drops;
-    [Tooltip("손을 떠난 뒤 수평 빠르기(m/s)")]
-    [SerializeField, Min(0.5f)] float speed = 2.2f;
-    [Tooltip("날아가는 동안의 중력(m/s²). 클수록 많이 휘어 떨어짐")]
+    [Tooltip("날아가는 동안의 중력(m/s²). 클수록 빨리 떨어지고, 그만큼 수평으로도 빨라짐")]
     [SerializeField, Min(1f)] float gravity = 9.8f;
-    [Tooltip("밀어 내는 시간의 범위(초). 이 안에서 거리에 맞춰 고르게 빨라짐")]
+    [Tooltip("밀어 내는 시간의 범위(초). 이 안에서 거리에 맞춰 고르게 빨라짐(빠르게 떠날 때는 더 짧아질 수 있음)")]
     [SerializeField] Vector2 pushSeconds = new Vector2(0.3f, 0.6f);
 
     public float LogLength => hearth.LogLength;
 
     /// <summary>gate(월드)에서 떠날 길을 정한다. straight = 떠난 방향 그대로 가야 하는 거리(m).</summary>
-    public LogToss Aim(Pose gate, float straight, out LogHeap.Lying spot) => hearth.Aim(gate, speed, gravity, straight, out spot);
+    public LogToss Aim(Pose gate, float straight, out LogHeap.Lying spot) => hearth.Aim(gate, gravity, straight, out spot);
 
     /// <summary>떠나는 순간의 속도(월드).</summary>
     public Vector3 Velocity(in LogToss toss) => hearth.ToWorld(toss.Velocity);
@@ -27,7 +25,8 @@ public class LogThrow : MonoBehaviour
     public IEnumerator Push(Transform log, LogToss toss)
     {
         var from = hearth.ToHearth(new Pose(log.position, log.rotation));
-        float seconds = Mathf.Clamp(2f * Vector3.Distance(from.position, toss.from.position) / Mathf.Max(0.1f, toss.Velocity.magnitude), pushSeconds.x, pushSeconds.y);
+        float natural = 2f * Vector3.Distance(from.position, toss.from.position) / Mathf.Max(0.1f, toss.Velocity.magnitude);
+        float seconds = Mathf.Max(0.01f, Mathf.Min(Mathf.Clamp(natural, pushSeconds.x, pushSeconds.y), natural * 1.5f));   // 1.5배보다 길면 뒤로 물러났다 나감
         for (float k = 0f; k < 1f;)
         {
             yield return null;

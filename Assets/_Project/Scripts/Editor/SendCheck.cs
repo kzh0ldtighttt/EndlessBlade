@@ -61,10 +61,17 @@ public static class SendCheck
         var assistant = GameObject.Find("BlacksmithAssistant");
         if (!assistant || !assistant.transform.Find("Card/Body")) yield return "조수 회피 몸체(Body)가 걷는 Card 아래에 없음(v0.81.0)";
 
-        var stages = new SerializedObject(Object.FindAnyObjectByType<ForgeLogs>(FindObjectsInactive.Include)).FindProperty("stages.stages");
-        bool filled = stages.arraySize > 0;
-        for (int i = 0; i < stages.arraySize; i++)
-            filled &= stages.GetArrayElementAtIndex(i).FindPropertyRelative("mesh").objectReferenceValue && stages.GetArrayElementAtIndex(i).FindPropertyRelative("material").objectReferenceValue;
-        if (!filled) yield return "화로 장작의 연소 단계에 빈 모델·재질이 있음(v0.82.0)";
+        var fire = new SerializedObject(Object.FindAnyObjectByType<ForgeLogs>(FindObjectsInactive.Include));
+        int shapes = fire.FindProperty("stages.stages").arraySize - 1;
+        var logs = fire.FindProperty("logs");
+        bool filled = shapes > 0;
+        for (int i = 0; i < logs.arraySize; i++)
+        {
+            var log = logs.GetArrayElementAtIndex(i).objectReferenceValue as Transform;
+            var wood = log ? log.GetComponentInChildren<SkinnedMeshRenderer>(true) : null;
+            filled &= wood && wood.sharedMesh && wood.sharedMesh.blendShapeCount == shapes && wood.sharedMaterial
+                      && new[] { "_BurnColor", "_BurnNormal", "_BurnEmber" }.All(map => wood.sharedMaterial.GetTexture(map) is Texture2DArray layers && layers.depth == shapes + 1);
+        }
+        if (!filled) yield return "화로 장작의 블렌드 셰이프나 단계 텍스처가 단계 수와 맞지 않음(v0.85.0)";
     }
 }

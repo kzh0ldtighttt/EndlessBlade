@@ -2889,6 +2889,7 @@ GameObject:
   - component: {fileID: 5608321654115661374}
   - component: {fileID: 8995494256340569356}
   - component: {fileID: 6563639928957351655}
+  - component: {fileID: 1568832746721416674}
   m_Layer: 0
   m_Name: OrderPanel
   m_TagString: Untagged
@@ -2960,6 +2961,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.ContentSizeFitter
   m_HorizontalFit: 2
   m_VerticalFit: 2
+--- !u!225 &1568832746721416674
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3852931772434709894}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &3860245150950158630
 GameObject:
   m_ObjectHideFlags: 0
@@ -5152,6 +5165,8 @@ MonoBehaviour:
   frontFrame: {fileID: 4659254334102858652}
   backFrame: {fileID: 6429926171212009211}
   total: {fileID: 0}
+  quench: {fileID: 0}
+  forging: {fileID: 0}
   unground: {r: 0.85, g: 0.15, b: 0.12, a: 1}
   ground: {r: 0.2, g: 0.85, b: 0.25, a: 1}
   paintInterval: 0.1
@@ -6624,7 +6639,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::InteractionHud
   crosshair: {fileID: 969172237518929639}
   prompt: {fileID: 1618460901126772213}
-  storage: {fileID: 0}
   lectern: {fileID: 0}
   cornerPrompt: {fileID: 2719823976661410764}
   panels: {fileID: 171428338725736705}
@@ -6645,6 +6659,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EndlessBlade.Runtime::TradeHud
   money: {fileID: 5032942118049907895}
   order: {fileID: 3852931772434709894}
+  orderFade: 0.3
   orderDesign: {fileID: 7146748687716192291}
   orderGrind: {fileID: 1265146276748762932}
   orderQuench: {fileID: 1410074096288349327}

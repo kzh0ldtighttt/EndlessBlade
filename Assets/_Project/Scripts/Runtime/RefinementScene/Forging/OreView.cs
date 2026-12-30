@@ -39,6 +39,9 @@ public class OreView : MonoBehaviour
     [Tooltip("터치 판정 여유(m)")]
     [SerializeField, Min(0f)] float touchPadding = 0.03f;
 
+    [Tooltip("집기 안내에 넣을 광석 이름(번역 표 key). 비우면 이름 없음(손님 검)")]
+    [SerializeField] string nameKey;
+
     static readonly int OreTextureId = Shader.PropertyToID("baseColorTexture");
     static readonly int OreOrmId = Shader.PropertyToID("metallicRoughnessTexture");
 
@@ -66,6 +69,8 @@ public class OreView : MonoBehaviour
     PartDefinition _firstDesign;   // 처음(씬) 도안: 새 원석의 기본 도안
 
     public bool IsFinished { get; private set; }
+    /// <summary>아직 칼날이 아닌 광석의 이름(번역 표 key). 칼날이 된 뒤에는 null.</summary>
+    public string OreName => IsFinished || string.IsNullOrEmpty(nameKey) ? null : nameKey;
     /// <summary>작업대 위 처음 자리(월드).</summary>
     public Pose Home { get; private set; }
     /// <summary>진열대를 옮김: 원래 자리도 함께.</summary>

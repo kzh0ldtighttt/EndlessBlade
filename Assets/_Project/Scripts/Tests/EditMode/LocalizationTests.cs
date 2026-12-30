@@ -79,8 +79,9 @@ public class LocalizationTests
         var prompt = (Text)hud.FindProperty("prompt").objectReferenceValue;
         var corner = (Text)hud.FindProperty("cornerPrompt").objectReferenceValue;
         var names = table.Keys.Where(k => k.StartsWith("station.")).Select(get).ToArray();
+        var ores = table.Keys.Where(k => k.StartsWith("rawOre.") || k == "ore.hematite" || k == "ore.magnetite").Select(get).ToArray();   // 집기 안내에 들어가는 광석 이름
         foreach (var key in table.Keys.Where(k => k.StartsWith("prompt.")))
-            foreach (var text in names.Select(n => string.Format(get(key), "E", n)).Distinct()) Measure(prompt, text, font, bad);
+            foreach (var text in (key.StartsWith("prompt.pickOre") ? ores : names).Select(n => string.Format(get(key), "E", n)).Distinct()) Measure(prompt, text, font, bad);
         Measure(corner, string.Format(get("corner.leave"), "E"), font, bad);
         Measure(corner, string.Format(get("corner.inspect"), "W/S", get("key.wheelClick")), font, bad);
         Measure(corner, string.Format(get("corner.placing"), get("key.wheel"), "E", "Q"), font, bad);

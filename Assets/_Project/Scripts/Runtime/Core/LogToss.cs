@@ -1,10 +1,10 @@
 using UnityEngine;
 
-/// <summary>손을 떠난 장작 하나의 길(순수 로직, 어느 좌표계든 y = 위). 떠나는 속도(Velocity)로 시작해 한 번도 솟지 않고 휘어 내려가 to에 떨어진다.
+/// <summary>손을 떠난 장작 하나의 길(순수 로직, 어느 좌표계든 y = 위). 떠나는 속도(Velocity, 낮은 자리로는 수평)로 시작해 중력으로 빨라지며 to에 떨어진다. 걸리는 시간은 낙차와 중력이 정하고 수평 빠르기를 거기에 맞춘다.
 /// straight m를 가는 동안은 떠날 때 방향 그대로이고(좁은 구멍을 길이로 지나감), 그 뒤에 놓일 방향으로 돈다.</summary>
 public readonly struct LogToss
 {
-    const float MinSeconds = 0.15f, MaxSeconds = 0.4f;
+    const float MinSeconds = 0.12f;   // 낙차가 거의 없는 자리(약 7cm 아래)에서 순간 이동처럼 보이지 않게
 
     public readonly Pose from, to;
     public readonly float seconds;
@@ -13,13 +13,13 @@ public readonly struct LogToss
     readonly float _gravity, _turnFrom;
 
     /// <param name="axis">놓일 때 길이 방향(앞뒤는 덜 도는 쪽)</param>
-    /// <param name="speed">수평 빠르기(m/s)</param>
-    public LogToss(Pose from, Vector3 at, Vector3 axis, float speed, float gravity, float straight = 0f)
+    public LogToss(Pose from, Vector3 at, Vector3 axis, float gravity, float straight = 0f)
     {
         var way = at - from.position;
         float flat = new Vector2(way.x, way.z).magnitude;
-        seconds = Mathf.Clamp(flat / Mathf.Max(0.1f, speed), MinSeconds, MaxSeconds);
-        _gravity = Mathf.Min(gravity, 2f * Mathf.Max(0f, -way.y) / (seconds * seconds));   // 떨어질 높이가 낮으면 덜 휘게(위로 던져 올리지 않음)
+        float drop = Mathf.Max(0f, -way.y);
+        seconds = Mathf.Max(MinSeconds, Mathf.Sqrt(2f * drop / gravity));
+        _gravity = drop > 0f ? 2f * drop / (seconds * seconds) : gravity;   // 놓는 곳보다 높은 더미뿐일 때만 살짝 던져 올림(ForgeLogs.Aim이 피함)
         Velocity = way / seconds + Vector3.up * (0.5f * _gravity * seconds);
         _turnFrom = flat > 0f ? Mathf.Min(0.95f, straight / flat) : 0f;
         var forward = from.rotation * Vector3.forward;

@@ -155,7 +155,8 @@ public class DesktopControls : MonoBehaviour
         var movable = placement ? placement.Candidate(aim) : null;
         if (movable && mouse.middleButton.wasPressedThisFrame) { placement.Begin(movable); hud.ShowPlacing(); return; }
         var action = work.Decide(aimed, station, aimedOre, aim.FallenLog, aim.Part);
-        hud.ShowAim(action, action == AimAction.StorePart ? work.Assembly.Station : action == AimAction.Use || action == AimAction.PutDown ? station : null, canEdit, movable);
+        hud.ShowAim(action, action == AimAction.StorePart ? work.Assembly.Station : action == AimAction.Use || action == AimAction.PutDown ? station : null,
+            aimedOre && (action == AimAction.PickByHand || action == AimAction.PickWithTongs) ? aimedOre.OreName : null, canEdit, movable);
         if (use && action == AimAction.None && (work.AnvilBlocks(aimed, station) || work.OilBlocks(aimed, station))) sound.Cannot();
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);

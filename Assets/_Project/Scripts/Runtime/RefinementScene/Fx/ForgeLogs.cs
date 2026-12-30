@@ -1,13 +1,13 @@
 using UnityEngine;
 
-/// <summary>화구 안 장작 모습: 던져 넣은 장작이 멎을 무작위 자리(LogHeap), 장작마다 탄 정도(BurningLogs)에 맞는 단계의 모델(BurnStages), 아래 것이 낮아지거나 다 타면 나머지가 그 자리에서 내려앉는 움직임.</summary>
+/// <summary>화구 안 장작 모습: 던져 넣은 장작이 멎을 무작위 자리(LogHeap), 장작마다 탄 정도(BurningLogs)에 따라 이어지는 모습(BurnStages), 아래 것이 낮아지거나 다 타면 나머지가 그 자리에서 내려앉는 움직임.</summary>
 public class ForgeLogs : MonoBehaviour
 {
     [SerializeField] ForgeFuel fuel;
     [SerializeField] ForgeFire fire;
-    [Tooltip("장작 모델(가득 찬 수만큼, 길이 = z, 원점 = 가운데). 같은 부모(화구 기준점) 아래에 둘 것. 모델·재질은 stages가 바꿔 끼움")]
+    [Tooltip("장작 모델(가득 찬 수만큼, 길이 = z, 원점 = 가운데). 같은 부모(화구 기준점) 아래에 둘 것. 자식에 블렌드 셰이프 모델(BurningLogMorph)의 SkinnedMeshRenderer")]
     [SerializeField] Transform[] logs;
-    [Tooltip("탄 정도에 따른 다섯 모델")]
+    [Tooltip("탄 정도에 따른 다섯 단계")]
     [SerializeField] BurnStages stages;
     [Tooltip("장작이 놓이는 받침 범위(화구 기준점의 x, z, m). 앞쪽은 입구 턱보다 안쪽")]
     [SerializeField] Rect bed = new Rect(-0.42f, -0.28f, 0.82f, 0.7f);
@@ -21,29 +21,31 @@ public class ForgeLogs : MonoBehaviour
     [SerializeField, Range(1, 20)] int aims = 10;
     [Tooltip("시작할 때 들어 있는 장작이 한 차례마다 더 타 있는 정도(장작 1개 타는 시간 기준)")]
     [SerializeField, Range(0f, 1f)] float startSpread = 0.35f;
-    [Tooltip("아래 장작이 다 탄 뒤 나머지가 내려앉는 빠르기(m/초)")]
-    [SerializeField, Min(0.01f)] float settleSpeed = 0.15f;
-    [Tooltip("내려앉으며 기우는 빠르기(도/초)")]
-    [SerializeField, Min(1f)] float settleTurn = 40f;
+    [Tooltip("아래 장작이 타며 낮아질 때 따라 내려앉는 빠르기(1초에 남은 거리의 몇 배)")]
+    [SerializeField, Min(0.1f)] float settleRate = 3f;
 
-    static readonly int Fire = Shader.PropertyToID("_Fire");
+    static readonly int Fire = Shader.PropertyToID("_Fire"), Burn = Shader.PropertyToID("_Burn");
+    const float ShapeStep = 0.004f, ThinStep = 0.01f;   // 형태·더미 높이는 이만큼 달라졌을 때만 다시 셈(눈에 띄지 않는 차이)
     readonly System.Random _rng = new System.Random();
     BurningLogs _burning;
     LogHeap _heap;   // _burning과 같은 순서
-    Renderer[] _renderers;
-    int[] _stage;    // 모델 번호마다 지금 끼운 단계
+    SkinnedMeshRenderer[] _renderers;
+    float[] _shape;  // 모델 번호마다 지금 형태의 단계 자리
+    float[] _down;   // 모델 번호마다 아랫면이 아래로 돌 각도(BurnStages.Pose)
+    float[] _fall;   // 모델 번호마다 떨어지는 빠르기(m/초, 0 = 받쳐져 있음)
     MaterialPropertyBlock _look;
     Transform Hearth => logs[0].parent;
 
     void Start()   // 연료를 채운(Awake) 뒤
     {
         _look = new MaterialPropertyBlock();
-        _renderers = new Renderer[logs.Length];
-        _stage = new int[logs.Length];
+        _renderers = new SkinnedMeshRenderer[logs.Length];
+        _shape = new float[logs.Length];
+        _down = new float[logs.Length];
+        _fall = new float[logs.Length];
         for (int i = 0; i < logs.Length; i++)
         {
-            _renderers[i] = logs[i].GetComponentInChildren<Renderer>(true);
-            stages.Swap(_renderers[i], 0);
+            _renderers[i] = logs[i].GetComponentInChildren<SkinnedMeshRenderer>(true);
             logs[i].gameObject.SetActive(false);
         }
         _heap = new LogHeap(bed, shape.floor, length, radius);
@@ -57,8 +59,8 @@ public class ForgeLogs : MonoBehaviour
 
     const float MaxSpin = 1000f;   // 날아가며 이보다 빨리 돌아야 하는 자리(도/초)는 피함
 
-    /// <summary>gate(월드)에서 손을 떠난 장작이 날아가는 길과 멎을 자리 spot(화구 기준점). 부를 때마다 달라진다. 장작 전체가 턱·벽을 지나가는 자리를 고르고, 없으면 가장 덜 걸리는 자리.</summary>
-    public LogToss Aim(Pose gate, float speed, float gravity, float straight, out LogHeap.Lying spot)
+    /// <summary>gate(월드)에서 손을 떠난 장작이 날아가는 길과 멎을 자리 spot(화구 기준점). 부를 때마다 달라진다. 장작 전체가 턱·벽을 지나가고 놓는 곳보다 낮은 자리를 고르고, 없으면 가장 덜 걸리는 자리.</summary>
+    public LogToss Aim(Pose gate, float gravity, float straight, out LogHeap.Lying spot)
     {
         gate = ToHearth(gate);
         var reach = shape.Reach(gate, straight);
@@ -68,8 +70,8 @@ public class ForgeLogs : MonoBehaviour
         for (int i = 0; i < aims && least > 0f; i++)
         {
             var lying = _heap.Throw(_rng, 3, reach);
-            var toss = new LogToss(gate, lying.at, lying.Axis, speed, gravity, straight);
-            float bad = toss.Overlap(shape, length, radius) + Mathf.Max(0f, toss.Spin - MaxSpin) * 1e-5f;
+            var toss = new LogToss(gate, lying.at, lying.Axis, gravity, straight);
+            float bad = toss.Overlap(shape, length, radius) + Mathf.Max(0f, lying.at.y - gate.position.y) + Mathf.Max(0f, toss.Spin - MaxSpin) * 1e-5f;
             if (bad >= least) continue;
             (least, best, spot) = (bad, toss, lying);
         }
@@ -96,8 +98,19 @@ public class ForgeLogs : MonoBehaviour
         logs[id].localPosition = position;
         logs[id].localRotation = rotation;
         logs[id].gameObject.SetActive(true);
-        if (_stage[id] != 0) stages.Swap(_renderers[id], _stage[id] = 0);   // 다 탄 장작이 쓰던 모델: 새 장작 모습으로
-        stages.Pose(logs[id], _renderers[id].transform, 0, 0f, radius);
+        _fall[id] = 0f;
+        Look(id, 0f);   // 다 탄 장작이 쓰던 모델: 새 장작 모습으로
+    }
+
+    /// <summary>모델 id를 탄 정도에 맞는 모습으로.</summary>
+    void Look(int id, float burnt)
+    {
+        float stage = stages.At(burnt);
+        if (Mathf.Abs(stage - _shape[id]) >= ShapeStep || stage == 0f) stages.Shape(_renderers[id], _shape[id] = stage);
+        _look.SetFloat(Fire, fire.Level);
+        _look.SetFloat(Burn, stage);
+        _renderers[id].SetPropertyBlock(_look);
+        stages.Pose(logs[id], _renderers[id].transform, burnt, radius, ref _down[id]);
     }
 
     void Update()
@@ -110,22 +123,28 @@ public class ForgeLogs : MonoBehaviour
             for (int i = 0; i < _burning.Count; i++) if (_burning.Id(i) == id) at = i;
             if (at < 0) { if (logs[id].gameObject.activeSelf) logs[id].gameObject.SetActive(false); continue; }
             float burnt = _burning.Burnt(at);
-            int stage = stages.Of(burnt);
-            if (stage != _stage[id]) stages.Swap(_renderers[id], _stage[id] = stage);
-            _heap.Thin(at, stages.Thickness(stage));
-            _look.SetFloat(Fire, fire.Level);
-            _renderers[id].SetPropertyBlock(_look);
-            Settle(logs[id], _heap[at]);
-            stages.Pose(logs[id], _renderers[id].transform, stage, burnt, radius);
+            _heap.Thin(at, Mathf.Round(stages.Thickness(burnt) / ThinStep) * ThinStep);
+            Settle(logs[id], _heap[at], ref _fall[id]);
+            Look(id, burnt);
         }
     }
 
-    /// <summary>놓인 자세로 서서히 내려앉는다. 둥근 장작이라 굴림과 앞뒤는 지금 그대로 둔다.</summary>
-    void Settle(Transform log, LogHeap.Lying to)
+    const float Loose = 0.005f, Gravity = 9.81f;   // 받침과 이만큼(m) 넘게 벌어지면 떨어짐
+
+    /// <summary>놓인 자세로 내려앉는다. 받치던 것이 없어져 벌어졌으면 중력으로 떨어지고, 타며 조금씩 낮아지는 것은 부드럽게 따라간다. 둥근 장작이라 굴림과 앞뒤는 지금 그대로 둔다.</summary>
+    void Settle(Transform log, LogHeap.Lying to, ref float fall)
     {
-        log.localPosition = Vector3.MoveTowards(log.localPosition, to.at, settleSpeed * Time.deltaTime);
         var forward = log.localRotation * Vector3.forward;
-        var axis = Vector3.Dot(forward, to.Axis) < 0f ? -to.Axis : to.Axis;
-        log.localRotation = Quaternion.RotateTowards(log.localRotation, Quaternion.FromToRotation(forward, axis) * log.localRotation, settleTurn * Time.deltaTime);
+        var rest = Quaternion.FromToRotation(forward, Vector3.Dot(forward, to.Axis) < 0f ? -to.Axis : to.Axis) * log.localRotation;
+        float gap = Mathf.Max(Vector3.Distance(log.localPosition, to.at), Quaternion.Angle(log.localRotation, rest) * Mathf.Deg2Rad * length * 0.5f);   // 가운데와 끝 중 더 벌어진 쪽
+        float share = 1f - Mathf.Exp(-settleRate * Time.deltaTime);
+        if (fall > 0f || gap > Loose)
+        {
+            fall += Gravity * Time.deltaTime;
+            share = fall * Time.deltaTime >= gap ? 1f : fall * Time.deltaTime / gap;
+            if (share >= 1f) fall = 0f;
+        }
+        log.localPosition = Vector3.Lerp(log.localPosition, to.at, share);
+        log.localRotation = Quaternion.Slerp(log.localRotation, rest, share);
     }
 }

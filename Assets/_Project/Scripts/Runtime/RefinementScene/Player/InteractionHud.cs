@@ -25,6 +25,7 @@ public class InteractionHud : MonoBehaviour
 
     AimAction _action;
     WorkStation _station;
+    string _ore;   // 집을 광석 이름(번역 표 key). null = 이름 없음
     bool _widthAim, _placeAim;
     string _promptKey, _promptArg;   // 조준 안내 대신 띄운 문구(번역 표 key). null = 조준 안내
     string _cornerKey = "";
@@ -45,15 +46,16 @@ public class InteractionHud : MonoBehaviour
         cornerPrompt.text = CornerText();
     }
 
-    /// <summary>자유 이동: 조준점과 E가 할 일 하나. widthEdit = 숫돌을 조준해 R로 폭 편집에 들어갈 수 있음, place = 조준한 설비를 휠 클릭으로 옮길 수 있음(아래 줄).</summary>
-    public void ShowAim(AimAction action, WorkStation station, bool widthEdit = false, bool place = false)
+    /// <summary>자유 이동: 조준점과 E가 할 일 하나. widthEdit = 숫돌을 조준해 R로 폭 편집에 들어갈 수 있음, place = 조준한 설비를 휠 클릭으로 옮길 수 있음(아래 줄), ore = 집을 광석 이름의 번역 표 key(칼날·다른 물건은 null).</summary>
+    public void ShowAim(AimAction action, WorkStation station, string ore, bool widthEdit = false, bool place = false)
     {
         crosshair.SetActive(true);
         Corner(Carrying ? "corner.setDown" : "");
         ShowState(null);
-        if (_promptKey == null && action == _action && station == _station && widthEdit == _widthAim && place == _placeAim) return;
+        if (_promptKey == null && action == _action && station == _station && ore == _ore && widthEdit == _widthAim && place == _placeAim) return;
         _action = action;
         _station = station;
+        _ore = ore;
         _widthAim = widthEdit;
         _placeAim = place;
         _promptKey = _promptArg = null;
@@ -63,7 +65,7 @@ public class InteractionHud : MonoBehaviour
     string PromptText()
     {
         if (_promptKey != null) return Loc.Get(_promptKey, PlayKeys.Use, Loc.Get(_promptArg));
-        string text = _action == AimAction.None || _action == AimAction.ReturnLog ? "" : Loc.Get(AimKey(), PlayKeys.Use, _station ? Loc.Get(_station.NameKey) : "");
+        string text = _action == AimAction.None || _action == AimAction.ReturnLog ? "" : Loc.Get(AimKey(), PlayKeys.Use, _station ? Loc.Get(_station.NameKey) : Loc.Get(_ore));
         if (_widthAim) text = Below(text, Loc.Get("prompt.widthEdit", PlayKeys.WidthEdit));
         return _placeAim ? Below(text, Loc.Get("prompt.place", Loc.Get("key.wheelClick"))) : text;
     }
@@ -75,6 +77,9 @@ public class InteractionHud : MonoBehaviour
             case AimAction.StorePart: return "prompt.use";
             case AimAction.Use: return lectern && _station == lectern ? "prompt.design" : "prompt.use";
             case AimAction.PickTongs: return "prompt.pickTongs";
+            case AimAction.PickHammer: return "prompt.pickHammer";
+            case AimAction.PickWithTongs: return _ore == null ? "prompt.pickByTongs" : "prompt.pickOreByTongs";
+            case AimAction.PickByHand: return _ore == null ? "prompt.pick" : "prompt.pickOre";
             case AimAction.PutDown: return "prompt.display";
             case AimAction.Interact: return "prompt.interact";
             case AimAction.AddFuel: return "prompt.fuel";
@@ -210,6 +215,7 @@ public class InteractionHud : MonoBehaviour
         crosshair.SetActive(aiming);
         _action = AimAction.None;
         _station = null;
+        _ore = null;
         _widthAim = _placeAim = false;
         _promptKey = _promptArg = null;
         prompt.text = "";

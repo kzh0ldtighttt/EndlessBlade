@@ -16,6 +16,7 @@ public class RestTop : MonoBehaviour
 
     public WorkStation Station => station;
     public bool Catches => catches;
+    public Vector2 Size => size;
     public float Height => transform.position.y;
     public bool Owns(Collider c) => c.transform.IsChildOf(body);
 
@@ -32,6 +33,23 @@ public class RestTop : MonoBehaviour
     /// <summary>차지하는 크기 item(물건 로컬 x, z)인 물건이 pose에서 떨어지지 않고 놓임.</summary>
     public bool Stable(Rect item, Pose pose) =>
         RestArea.Stable(size * 0.5f, item, Local(pose.position), Mathf.DeltaAngle(transform.eulerAngles.y, pose.rotation.eulerAngles.y));
+
+    /// <summary>body가 가장 많이 튀어나온 변의 바깥쪽 방향(튀어나온 곳이 없으면 0).</summary>
+    public Vector3 Off(in Footprint body)
+    {
+        var best = Vector3.zero;
+        float most = 0f;
+        for (int i = 0; i < 4; i++)
+        {
+            var side = Quaternion.Euler(0f, transform.eulerAngles.y + i * 90f, 0f) * Vector3.forward;
+            var axis = new Vector2(side.x, side.z);
+            float over = Vector2.Dot(body.Center - new Vector2(transform.position.x, transform.position.z), axis) + body.Extent(axis) - (i % 2 == 0 ? size.y : size.x) * 0.5f;
+            if (over <= most) continue;
+            most = over;
+            best = side;
+        }
+        return best;
+    }
 
     Vector2 Local(Vector3 p)
     {

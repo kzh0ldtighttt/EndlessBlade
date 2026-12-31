@@ -55,5 +55,6 @@ public readonly struct Footprint
     }
 
     bool Split(Vector2 axis, in Footprint o) => Mathf.Abs(Vector2.Dot(o.Center - Center, axis)) >= Extent(axis) + o.Extent(axis);
-    float Extent(Vector2 axis) => Half.x * Mathf.Abs(Vector2.Dot(_x, axis)) + Half.y * Mathf.Abs(Vector2.Dot(_y, axis));
+    /// <summary>가운데에서 axis(단위) 쪽 끝까지.</summary>
+    public float Extent(Vector2 axis) => Half.x * Mathf.Abs(Vector2.Dot(_x, axis)) + Half.y * Mathf.Abs(Vector2.Dot(_y, axis));
 }

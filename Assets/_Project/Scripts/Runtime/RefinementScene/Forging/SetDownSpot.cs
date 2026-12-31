@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-/// <summary>손에 든 물건을 보는 쪽으로 가볍게 놓았을 때 날아가는 길(TossFlight)과 멈출 자리를 물건마다 정한다. 손을 떠난 순간의 회전은 끝까지 그대로다.
-/// 길이 받칠 수 있는 설비 윗면(RestTop)에 닿으면 닿은 그 자리에 둔다. 거기가 좁거나 다른 물건에 막혀 받치지 못하면 미끄러져 곁의 바닥으로 떨어진다(상판의 다른 자리로 옮기지 않음).
-/// 바닥에서는 다른 물건과 겹치거나 걸어가서 집을 수 없는 자리면 가장 가까운 빈 자리로 휜다. 입력이 들어왔을 때만 부른다.</summary>
+/// <summary>손에 든 물건을 보는 쪽으로 가볍게 놓았을 때 날아가는 길(TossFlight)을 물건마다 정한다. 손을 떠난 순간의 회전은 끝까지 그대로다.
+/// 길이 받칠 수 있는 설비 윗면(RestTop)이나 바닥에 닿으면 닿은 그 자리에 둔다. 벽·설비·놓여 있는 물건에는 부피(ItemShape)로 부딪혀, 닿은 곳에서 막히거나 미끄러져 떨어진다. 빈자리를 찾아 옮기지 않는다.
+/// 멈춘 곳이 걸어가서 집을 수 없는 자리면 던지지 않고 그 자리에서 곧게 떨어뜨린다. 작업 전에 치우기(Beside)와 조수(RestNear)만 빈 바닥을 찾는다. 입력이 들어왔을 때만 부른다.</summary>
 public class SetDownSpot : MonoBehaviour
 {
     public struct Landing
@@ -14,8 +14,15 @@ public class SetDownSpot : MonoBehaviour
         /// <summary>물건 상자(물건 자세 기준 m).</summary>
         public Bounds bounds;
         public TossFlight flight;
+        public ItemShape shape;
         /// <summary>위에서 본 크기(Footprint.At에 pose와 함께 줌).</summary>
         public Rect Size => Footprint.Shadow(bounds, pose.rotation);
+        /// <summary>날기 시작하고 t초 뒤의 물건 자세.</summary>
+        public Pose At(float t)
+        {
+            var center = flight.At(t);
+            return new Pose(center.position - center.rotation * bounds.center, center.rotation);
+        }
     }
 
     [SerializeField] OreSet ores;
@@ -31,8 +38,6 @@ public class SetDownSpot : MonoBehaviour
     [SerializeField, Min(0f)] float speed = 2.6f;
     [Tooltip("던진 물건에 걸리는 중력(m/s²). 클수록 빨리 떨어짐")]
     [SerializeField, Min(1f)] float gravity = 16f;
-    [Tooltip("닿은 자리를 못 쓰고 둘레에도 빈 자리가 없을 때 대신 찾는 자리(발 앞 m)")]
-    [SerializeField, Min(0f)] float nearest = 0.5f;
 
     const float WalkSlack = 0.5f;   // 착지 지점과 걸을 수 있는 바닥 사이(이 안에 서면 숙여서 닿음)
     const float Skin = 0.01f;       // 스치는 것은 겹침으로 보지 않음
@@ -43,7 +48,24 @@ public class SetDownSpot : MonoBehaviour
     static readonly float[] Rings = { 0f, 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 1f, 1.3f };
     static readonly float[] BesideRings = { 0.4f, 0.55f, 0.7f, 0.85f, 1f, 1.2f, 1.4f, 1.7f, 2f, 2.4f };
 
-    static readonly List<Vector3> Points = new List<Vector3>();
+    const float Touch = 0.003f;     // 물건끼리 이만큼까지는 닿은 것으로 봄(m)
+    const float Near = 3f;          // 이보다 먼 물건은 부딪힐 수 없음(m)
+    const float TopThick = 0.1f;
+
+    /// <summary>날아가는 물건이 부딪히는 것: 놓여 있는 물건, 상판, 방금 함께 놓은 물건.</summary>
+    sealed class Solid
+    {
+        public Transform body;   // 부피를 아직 재지 않은 물건
+        public ItemShape shape;
+        public Bounds bounds;
+        public Pose pose;
+        public RestTop top;
+    }
+
+    readonly List<Solid> _solids = new List<Solid>();
+    readonly List<Landing> _kept = new List<Landing>();        // 이번에 먼저 놓은 것
+    readonly Dictionary<Transform, ItemShape> _shapes = new Dictionary<Transform, ItemShape>();   // 한 번 놓는 동안 같은 물건을 다시 재지 않게
+    readonly List<Transform> _bodies = new List<Transform>();
     readonly List<Footprint> _taken = new List<Footprint>();   // 이번에 같이 던지는 물건들의 자리
     NavMeshPath _path;
 
@@ -53,67 +75,159 @@ public class SetDownSpot : MonoBehaviour
     public void Begin()
     {
         _taken.Clear();
+        _kept.Clear();
+        _shapes.Clear();
+        Refresh();
+    }
+
+    /// <summary>먼저 놓은 것이 자리 잡은 뒤, 남은 것을 지금 모습에서 다시 정한다.</summary>
+    public void Refresh()
+    {
         Physics.SyncTransforms();
+        _solids.Clear();
+        foreach (var k in _kept) _solids.Add(new Solid { shape = k.shape, bounds = k.bounds, pose = k.pose });
+        var held = work.HeldItem;
+        loose.Solids(_bodies);
+        foreach (var body in _bodies)
+            if (body != held && (body.position - player.transform.position).sqrMagnitude < Near * Near)
+                _solids.Add(new Solid { body = body, bounds = ItemMesh.Measure(body, out _), pose = new Pose(body.position, body.rotation) });
+        foreach (var t in loose.Tops)
+            if (t.Catches) _solids.Add(new Solid { top = t, shape = ItemShape.Block(new Bounds(Vector3.down * (TopThick * 0.5f), new Vector3(t.Size.x, TopThick, t.Size.y))), pose = new Pose(t.transform.position, t.transform.rotation) });
+    }
+
+    /// <summary>Toss로 정한 길대로 놓기로 한다. Refresh 뒤에 정하는 물건은 이것이 놓인 자리에 부딪힌다.</summary>
+    public void Keep(in Landing landing)
+    {
+        _kept.Add(landing);
+        _taken.Add(Footprint.At(landing.Size, landing.pose));
+    }
+
+    /// <summary>a와 b를 함께 놓으면 날아가는 동안이나 멈춘 자리에서 부피가 겹침. held = b를 아직 손에 든 채 a만 놓을 때.</summary>
+    public static bool Crosses(in Landing a, in Landing b, bool held)
+    {
+        float end = held ? a.flight.Seconds : Mathf.Max(a.flight.Seconds, b.flight.Seconds);
+        bool apart = false;   // 손에서 이미 겹쳐 있던 것은 떨어진 뒤부터 봄
+        for (float t = 0f; ; t += TossFlight.Step * 0.5f)
+        {
+            bool meet = a.shape.Overlaps(a.At(t), b.shape, b.At(held ? 0f : t), Touch);
+            if (meet && (apart || t >= end)) return true;
+            apart |= !meet;
+            if (t >= end) return false;
+        }
     }
 
     /// <summary>body 자리에는 놓지 않는다(작업자가 설 자리 등). Begin 뒤에 부른다.</summary>
     public void Reserve(in Footprint body) => _taken.Add(body);
 
-    /// <summary>든 물건 item을 보는 쪽(좌우로 fan도 비켜)으로 놓은 길과 멈출 자리. 안전한 자리가 없으면 false.</summary>
+    /// <summary>든 물건 item을 보는 쪽(좌우로 fan도 비켜)으로 놓은 길과 멈출 자세. 다시 집을 수 있는 곳에 멈추지 못하면 곧게 떨어뜨리고, 그것도 안 되면 false. 실제로 놓으면 Keep을 부를 것.</summary>
     public bool Toss(Transform item, float fan, out Landing landing)
     {
-        var bounds = Measure(item, out var ore);
-        landing = new Landing { bounds = bounds };
+        var bounds = ItemMesh.Measure(item, out var ore);
         var feet = player.transform.position;
         var rotation = item.rotation;
         var center = item.position + rotation * bounds.center;
-        float low = Low(item, ore, center);
-        Func<Vector3, bool> blocked = at => Obstructed(at, rotation, bounds.extents, low);
-        RestTop hit = null;
-        var rest = default(Pose);
-        bool slipped = false;   // 받치지 못하는 윗면에 닿음: 그 뒤로는 상판의 다른 자리에도 멈추지 않고 바닥까지
-        var flight = TossFlight.Throw(center, rotation, Quaternion.Euler(0f, fan, 0f) * view.forward * speed, gravity, feet.y + low, feet, blocked, (from, to) =>
+        float low = ItemMesh.Low(item, ore, center);
+        landing = new Landing { bounds = bounds, shape = Shape(item, bounds) };
+        var shape = landing.shape;
+        bool Blocked(Vector3 at, out Vector3 off, out bool holds) => Meets(shape, new Pose(at - rotation * bounds.center, rotation), low, out off, out holds);
+        float Top(Vector3 from, Vector3 to)
         {
-            if (slipped) return float.NaN;
             foreach (var t in loose.Tops)
             {
                 float y = t.Height + low;
                 if (!t.Catches || to.y > y || from.y < y - 1e-3f) continue;
                 var at = TossFlight.Crossing(from, to, y);
-                if (!t.Over(at)) continue;
-                rest = new Pose(at - rotation * bounds.center, rotation);
-                if (Supported(t, rest, bounds, low, at)) { hit = t; return y; }
-                slipped = true;
+                var pose = new Pose(at - rotation * bounds.center, rotation);
+                if (t.Over(at) && t.Stable(Footprint.Shadow(bounds, rotation), pose) && !Blocked(at, out _, out _)) return y;
             }
             return float.NaN;
-        });
-        if (flight == null) return false;
-        if (hit)
+        }
+        var ahead = Quaternion.Euler(0f, fan, 0f) * view.forward * speed;
+        for (int k = 0; k < 2; k++)
         {
-            landing.pose = rest;
+            var flight = TossFlight.Throw(center, rotation, k == 0 ? ahead : Vector3.zero, gravity, feet.y + low, feet, Blocked, Top);
+            if (flight == null || !Reachable(flight.End + Vector3.down * low)) continue;
             landing.flight = flight;
-            _taken.Add(Footprint.At(landing.Size, rest));
+            landing.pose = new Pose(flight.End - rotation * bounds.center, rotation);
             return true;
         }
-        TossFlight result = null;
-        var end = new Vector3(flight.End.x, feet.y, flight.End.z);
-        Func<Vector3, Pose, bool> reachable = (at, pose) =>
+        return false;
+    }
+
+    ItemShape Shape(Transform item, Bounds bounds) => _shapes.TryGetValue(item, out var known) ? known : _shapes[item] = ItemMesh.Shape(item, bounds);
+
+    /// <summary>멈춘 자리(가장 낮은 점의 높이)까지 걸어가 집을 수 있음.</summary>
+    bool Reachable(Vector3 at) => at.y > player.transform.position.y + 0.05f ? Approach(at, TopReach, out _) : Walkable(at);
+
+    /// <summary>pose의 물건이 무엇인가에 닿음. off = 거기서 벗어나는 수평 방향(모르면 0), holds = 벗어날 길이 없으면 그 위에 얹혀 있어도 됨.</summary>
+    bool Meets(ItemShape shape, Pose pose, float low, out Vector3 off, out bool holds)
+    {
+        off = Vector3.zero;
+        holds = true;
+        var center = pose.position + pose.rotation * shape.Bounds.center;
+        var lift = Vector3.up * Mathf.Max(0f, shape.Depth(pose.rotation) - low);   // 기울어진 토막 상자의 빈 모서리가 가장 낮은 꼭짓점보다 내려간 만큼
+        float reach = shape.Bounds.extents.magnitude;
+        foreach (var s in _solids)
         {
-            result = flight.Bent(new Vector3(at.x - end.x, 0f, at.z - end.z));
-            return result.ClearerThan(flight, blocked);
-        };
-        Func<Vector3, int, Pose> stand = Kept(rotation, bounds, low);
-        if (!Settle(stand, 1, bounds, end, reachable, out landing.pose, Rings)
-            && !Settle(stand, 1, bounds, feet + Quaternion.Euler(0f, view.eulerAngles.y, 0f) * Vector3.forward * nearest, reachable, out landing.pose, Rings)) return false;
-        landing.flight = result;
+            if (s.top)
+            {
+                if (center.y - reach > s.top.Height || !shape.Overlaps(new Pose(pose.position + lift, pose.rotation), s.shape, s.pose, Touch)) continue;
+                off = s.top.Off(Footprint.At(Footprint.Shadow(shape.Bounds, pose.rotation), pose));
+                return true;
+            }
+            var middle = s.pose.position + s.pose.rotation * s.bounds.center;
+            float near = reach + s.bounds.extents.magnitude;
+            if ((middle - center).sqrMagnitude > near * near) continue;
+            s.shape ??= Shape(s.body, s.bounds);
+            if (!shape.Overlaps(pose, s.shape, s.pose, Touch)) continue;
+            off = Aside(center - middle, s.pose.rotation * s.shape.Long);
+            return true;
+        }
+        var hit = Struck(shape, center, pose, lift, low, reach);
+        if (!hit) return false;
+        holds = Stands(hit);
+        if (holds) off = Aside(center - hit.bounds.center, Vector3.zero);
         return true;
     }
 
-    /// <summary>윗면 t가 닿은 그 자리(물건 가운데 at)에서 물건을 받침: 떨어지지 않을 만큼 걸치고, 비어 있고, 다시 집을 수 있음.</summary>
-    bool Supported(RestTop t, Pose pose, Bounds bounds, float low, Vector3 at)
+    /// <summary>긴 물건 위에서는 그 옆으로 굴러 내려가는 방향, 짧은 것에서는 가운데에서 멀어지는 방향(수평).</summary>
+    static Vector3 Aside(Vector3 from, Vector3 along)
     {
-        var size = Footprint.Shadow(bounds, pose.rotation);
-        return t.Stable(size, pose) && !Taken(Footprint.At(size, pose)) && Free(pose, bounds, t, low) && Approach(at, TopReach, out _);
+        from.y = 0f;
+        var side = new Vector3(along.z, 0f, -along.x);
+        if (side.sqrMagnitude > 0.25f) from = side * (Vector3.Dot(from, side) < 0f ? -1f : 1f);
+        return from.sqrMagnitude > 1e-6f ? from.normalized : Vector3.zero;
+    }
+
+    /// <summary>물건의 부피가 겹친 벽·설비(없으면 null). 놓인 물건은 Meets가 따로 본다.</summary>
+    Collider Struck(ItemShape shape, Vector3 center, Pose pose, Vector3 lift, float low, float reach)
+    {
+        if (!First(center + lift, shape.Bounds.extents, pose.rotation, center, low, reach)) return null;   // 전체 상자부터 봐서 대부분 여기서 끝남
+        foreach (var b in shape.Boxes)
+        {
+            var c = First(pose.position + pose.rotation * b.Center + lift, b.Half, pose.rotation, center, low, reach);
+            if (c) return c;
+        }
+        return null;
+    }
+
+    Collider First(Vector3 at, Vector3 half, Quaternion rotation, Vector3 center, float low, float reach)
+    {
+        int n = Physics.OverlapBoxNonAlloc(at, Vector3.Max(half - Vector3.one * Touch, Vector3.one * 0.002f), Overlaps, rotation, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var c = Overlaps[i];
+            if (!Loose(c) && Array.IndexOf(notSolid, c) < 0 && (Stands(c) || !Above(c, center, low, reach))) return c;
+        }
+        return null;
+    }
+
+    /// <summary>설비 윗면 위로 솟은 것(트레이의 파츠, 거치대 받침, 연마대 손잡이)이라 윗면 위에서도 막힘. 설비 전체를 덮는 판정 상자는 윗면보다 높아도 아님.</summary>
+    bool Stands(Collider c)
+    {
+        if (work.OnTray(c)) return true;
+        foreach (var t in loose.Tops) if (t.Owns(c) && c.bounds.min.y > t.Height - 0.15f) return true;
+        return false;
     }
 
     /// <summary>놓이는 점 위에 회전 그대로 세운 자세. low = 가운데에서 가장 낮은 점까지.</summary>
@@ -122,11 +236,11 @@ public class SetDownSpot : MonoBehaviour
     /// <summary>윗면 from에 놓인 item을 raise만큼 집어 올린 뒤 가장 가까운 빈 바닥으로 떨구는 길과 자리. 없으면 false.</summary>
     public bool Beside(Transform item, RestTop from, float raise, out Landing landing)
     {
-        var bounds = Measure(item, out var ore);
+        var bounds = ItemMesh.Measure(item, out var ore);
         landing = new Landing { bounds = bounds };
         var center = item.position + item.rotation * bounds.center + Vector3.up * raise;
         var rotation = item.rotation;
-        float low = Low(item, ore, item.position + rotation * bounds.center);
+        float low = ItemMesh.Low(item, ore, item.position + rotation * bounds.center);
         TossFlight flight = null;
         Func<Vector3, bool> blocked = at => Obstructed(at, rotation, bounds.extents, low, from);
         if (!Settle(Kept(rotation, bounds, low), 1, bounds, new Vector3(center.x, player.transform.position.y, center.z), (_, pose) =>
@@ -141,7 +255,7 @@ public class SetDownSpot : MonoBehaviour
     /// <summary>item의 가운데가 at 위에 오게 yaw 방향으로 눕힌 자세와 그때 차지하는 크기·높이.</summary>
     public static Pose Lie(Transform item, Vector3 at, float yaw, out Rect size, out float height)
     {
-        var bounds = Measure(item, out var ore);
+        var bounds = ItemMesh.Measure(item, out var ore);
         size = Rect.MinMaxRect(bounds.min.x, bounds.min.z, bounds.max.x, bounds.max.z);
         height = bounds.size.y;
         return Lay(ore, bounds, at, yaw);
@@ -151,7 +265,7 @@ public class SetDownSpot : MonoBehaviour
     public bool RestNear(Transform item, Vector3 at, out Pose pose)
     {
         Physics.SyncTransforms();   // _taken은 그대로: 지금 날아가는 물건의 착지 자리를 피함
-        var bounds = Measure(item, out var ore);
+        var bounds = ItemMesh.Measure(item, out var ore);
         float heading = Heading(item);
         return Settle((spot, k) => Lay(ore, bounds, spot, heading + k * 45f), 4, bounds, at, (_, __) => true, out pose, Rings);
     }
@@ -175,27 +289,6 @@ public class SetDownSpot : MonoBehaviour
             }
         pose = default;
         return false;
-    }
-
-    /// <summary>지금 회전에서 center부터 보이는 가장 낮은 점까지의 높이. 기울어진 물건은 상자 모서리가 비어 있어 실제 꼭짓점으로 잰다.</summary>
-    static float Low(Transform item, OreView ore, Vector3 center)
-    {
-        float low = float.MaxValue;
-        if (ore) foreach (var p in ore.ShapePoints) low = Mathf.Min(low, (item.rotation * p).y + item.position.y);
-        foreach (var filter in item.GetComponentsInChildren<MeshFilter>())
-        {
-            if (!filter.TryGetComponent(out MeshRenderer r) || !r.enabled || !filter.sharedMesh) continue;
-            var m = filter.transform.localToWorldMatrix;
-            if (filter.sharedMesh.isReadable) filter.sharedMesh.GetVertices(Points);
-            else
-            {
-                var b = filter.sharedMesh.bounds;
-                Points.Clear();
-                for (int i = 0; i < 8; i++) Points.Add(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)));
-            }
-            foreach (var p in Points) low = Mathf.Min(low, m.m10 * p.x + m.m11 * p.y + m.m12 * p.z + m.m13);
-        }
-        return low < float.MaxValue ? center.y - low : 0f;
     }
 
     /// <summary>들고 있던 방향에서 눕히기만 한 수평 각도(도).</summary>
@@ -245,19 +338,13 @@ public class SetDownSpot : MonoBehaviour
         return false;
     }
 
-    /// <summary>pose에 놓은 물건 상자가 아무것과도 겹치지 않음(손에 든 것과, 받치고 있는 설비 on은 뺌).</summary>
-    bool Free(Pose pose, Bounds bounds, RestTop on = null, float low = 0f)
+    /// <summary>pose에 놓은 물건 상자가 아무것과도 겹치지 않음(손에 든 것은 뺌).</summary>
+    bool Free(Pose pose, Bounds bounds)
     {
-        var center = pose.position + pose.rotation * bounds.center;
-        int n = Physics.OverlapBoxNonAlloc(center, bounds.extents, Overlaps, pose.rotation, ~0, QueryTriggerInteraction.Ignore);   // 벽 충돌 상자(CarryBlocker)는 조준 광선이 무시하는 레이어라 모든 레이어를 봄
-        for (int i = 0; i < n; i++) if (!Held(Overlaps[i]) && Array.IndexOf(notSolid, Overlaps[i]) < 0 && !(on && on.Owns(Overlaps[i]) && !work.OnTray(Overlaps[i]))) return false;
-        if (!on) return true;
-        float sunk = Mathf.Max(0f, Depth(pose.rotation, bounds.extents) - low);   // 기울어진 상자의 빈 모서리가 면 아래로 내려간 만큼
-        return !Physics.CheckBox(center + Vector3.up * (2f * Skin + sunk), bounds.extents - Vector3.one * 0.002f, pose.rotation, 1 << Body, QueryTriggerInteraction.Ignore);   // 받치는 면은 띄우고 기둥·덮개만 봄
+        int n = Physics.OverlapBoxNonAlloc(pose.position + pose.rotation * bounds.center, bounds.extents, Overlaps, pose.rotation, ~0, QueryTriggerInteraction.Ignore);   // 벽 충돌 상자(CarryBlocker)는 조준 광선이 무시하는 레이어라 모든 레이어를 봄
+        for (int i = 0; i < n; i++) if (!Held(Overlaps[i]) && Array.IndexOf(notSolid, Overlaps[i]) < 0) return false;
+        return true;
     }
-
-    /// <summary>돌아간 상자의 가운데에서 가장 낮은 모서리까지.</summary>
-    static float Depth(Quaternion r, Vector3 e) => Mathf.Abs((r * Vector3.right).y) * e.x + Mathf.Abs((r * Vector3.up).y) * e.y + Mathf.Abs((r * Vector3.forward).y) * e.z;
 
     /// <summary>날아가는 물건 상자가 벽이나 설비와 겹침(옮길 수 있는 물건, 윗면보다 높이 지나가는 설비, 떠나온 윗면 from의 설비는 지나감).</summary>
     bool Obstructed(Vector3 center, Quaternion rotation, Vector3 extents, float low, RestTop from = null)
@@ -290,24 +377,4 @@ public class SetDownSpot : MonoBehaviour
         return (item && c.transform.IsChildOf(item)) || (c == work.TongsTouch && AimRules.Has(work.Hands, HandState.Tongs)) || (c == work.HammerTouch && AimRules.Has(work.Hands, HandState.Hammer));
     }
 
-    /// <summary>보이는 전체 크기(물건 자세 기준 m, 가드·손잡이 포함).</summary>
-    static Bounds Measure(Transform item, out OreView ore)
-    {
-        bool any = item.TryGetComponent(out ore);
-        var result = any ? ore.ShapeBounds : default;
-        var toItem = Matrix4x4.TRS(item.position, item.rotation, Vector3.one).inverse;
-        foreach (var r in item.GetComponentsInChildren<MeshRenderer>())
-        {
-            if (!r.enabled) continue;
-            var b = r.localBounds;
-            var m = toItem * r.transform.localToWorldMatrix;
-            for (int i = 0; i < 8; i++)
-            {
-                var p = m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)));
-                if (any) result.Encapsulate(p); else result = new Bounds(p, Vector3.zero);
-                any = true;
-            }
-        }
-        return result;
-    }
 }

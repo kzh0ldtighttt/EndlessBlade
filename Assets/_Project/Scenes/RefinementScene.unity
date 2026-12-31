@@ -21869,7 +21869,6 @@ MonoBehaviour:
   view: {fileID: 1327036953}
   speed: 2.6
   gravity: 16
-  nearest: 0.5
 --- !u!114 &938783892
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21944,6 +21943,9 @@ MonoBehaviour:
   - {fileID: 1088334636}
   - {fileID: 301720460}
   - {fileID: 317673931}
+  props:
+  - {fileID: 46775769}
+  - {fileID: 471893113}
 --- !u!1 &939829195
 GameObject:
   m_ObjectHideFlags: 0

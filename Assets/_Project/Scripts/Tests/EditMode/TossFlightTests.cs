@@ -9,7 +9,15 @@ public class TossFlightTests
     static readonly Vector3 Hand = new Vector3(0f, 1.3f, 0.4f);
 
     static TossFlight Throw(float pitchDown, Func<Vector3, bool> blocked = null) =>
-        TossFlight.Throw(Hand, Tilted, Quaternion.Euler(pitchDown, 0f, 0f) * Vector3.forward * Speed, Gravity, 0.05f, Vector3.zero, blocked ?? (p => false));
+        TossFlight.Throw(Hand, Tilted, Quaternion.Euler(pitchDown, 0f, 0f) * Vector3.forward * Speed, Gravity, 0.05f, Vector3.zero, Solid(blocked ?? (p => false)));
+
+    /// <summary>벗어나는 방향을 모르는 장애물(던진 사람 쪽으로 미끄러짐). holds = 벗어나지 못하면 얹힘.</summary>
+    static TossFlight.Contact Solid(Func<Vector3, bool> hit, bool holds = false) => (Vector3 p, out Vector3 off, out bool rests) =>
+    {
+        off = Vector3.zero;
+        rests = holds;
+        return hit(p);
+    };
 
     [Test]
     public void LookingLower_LandsCloser_AndAlwaysSoonerThanBefore()
@@ -48,25 +56,44 @@ public class TossFlightTests
     [Test]
     public void Rotation_StaysAsReleased()
     {
-        foreach (var f in new[] { Throw(0f), Throw(60f), Throw(0f, p => p.z > 0.8f), Throw(0f).Bent(Vector3.right), TossFlight.Down(Vector3.up, Vector3.right, Tilted, Gravity) })
+        foreach (var f in new[] { Throw(0f), Throw(60f), Throw(0f, p => p.z > 0.8f), TossFlight.Down(Vector3.up, Vector3.right, Tilted, Gravity) })
             for (float t = 0f; t <= f.Seconds; t += TossFlight.Step) Assert.AreEqual(Tilted, f.At(t).rotation);
     }
 
     [Test]
-    public void Bent_LeavesThePathBeforeTheLastHit()
+    public void ThinObstacle_IsNotSkipped_AndTheFallStartsAtTheContact()
     {
-        var f = Throw(0f, p => p.z > 0.7f && p.y < 0.8f);
-        var bent = f.Bent(Vector3.right * 0.3f);
-        for (float t = 0f; t <= f.Seconds; t += TossFlight.Step)
-            if (f.At(t).position.y >= 0.8f) Assert.AreEqual(0f, bent.At(t).position.x, 1e-4f);
-        Assert.AreEqual(0.3f, bent.End.x, 1e-4f);
+        var f = Throw(0f, p => p.z > 0.8f && p.z < 0.815f && p.y > 0.3f);   // 한 걸음(약 3cm)보다 얇은 자루
+        Assert.LessOrEqual(f.End.z, 0.8f);
+        Assert.AreEqual(0.05f, f.End.y, 1e-4f);
+        float reached = 0f;
+        for (float t = 0f; t <= f.Seconds; t += TossFlight.Step) reached = Mathf.Max(reached, f.At(t).position.z);
+        Assert.Greater(reached, 0.78f, "닿은 곳까지는 원래 길 그대로");
+    }
+
+    [Test]
+    public void ObstacleBeforeTheTop_ComesFirst()
+    {
+        var f = TossFlight.Throw(Hand, Tilted, Vector3.forward * Speed, Gravity, 0.05f, Vector3.zero, Solid(p => p.z > 0.7f && p.y > 0.8f),
+            (from, to) => to.z > 0.75f && from.y >= 0.8f && to.y <= 0.8f ? 0.8f : float.NaN);
+        Assert.AreEqual(0.05f, f.End.y, 1e-4f, "상판에 닿기 전에 막힘");
+        Assert.LessOrEqual(f.End.z, 0.7f);
+    }
+
+    [Test]
+    public void StuckOnItems_StaysWhereItTouched()
+    {
+        var f = TossFlight.Throw(Hand, Tilted, Vector3.zero, Gravity, 0.05f, new Vector3(Hand.x, 0f, Hand.z), Solid(p => p.y < 0.6f, holds: true));
+        Assert.AreEqual(0.6f, f.End.y, 0.01f);
+        Assert.AreEqual(Hand.x, f.End.x, 1e-4f);
+        Assert.AreEqual(Hand.z, f.End.z, 1e-4f);
     }
 
     [Test]
     public void SupportingTop_StopsTheFlightThere()
     {
         var crossed = Vector3.zero;
-        var f = TossFlight.Throw(Hand, Tilted, Vector3.forward * Speed, Gravity, 0.05f, Vector3.zero, p => false, (from, to) =>
+        var f = TossFlight.Throw(Hand, Tilted, Vector3.forward * Speed, Gravity, 0.05f, Vector3.zero, Solid(p => false), (from, to) =>
         {
             if (to.z <= 0.7f || from.y < 0.8f || to.y > 0.8f) return float.NaN;
             crossed = TossFlight.Crossing(from, to, 0.8f);
@@ -114,16 +141,5 @@ public class TossFlightTests
         if (height < 0.5f) Assert.Greater(EndSlope(f), 5f, "끝은 거의 수직");
         Assert.IsTrue(f.Hits(p => p.x > 0.5f));
         Assert.IsFalse(f.Hits(p => p.x > 0.7f));
-    }
-
-    [Test]
-    public void Bent_StartsInTheHand_AndEndsAtTheNewSpot()
-    {
-        var f = Throw(0f);
-        var bent = f.Bent(Vector3.right * 0.3f);
-        Assert.AreEqual(Hand, bent.At(0f).position);
-        Assert.AreEqual(f.End.x + 0.3f, bent.End.x, 1e-4f);
-        Assert.IsFalse(bent.ClearerThan(f, p => p.x > 0.2f));
-        Assert.IsTrue(bent.ClearerThan(f, p => p.z > 1f));
     }
 }

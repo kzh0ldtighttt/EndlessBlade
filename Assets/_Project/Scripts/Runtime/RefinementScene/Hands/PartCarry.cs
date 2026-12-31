@@ -128,11 +128,11 @@ public class PartCarry : MonoBehaviour
         yield return hand.Release();
     }
 
-    /// <summary>든 파츠를 모두 놓는다. 부르는 순간 손에서 풀리고, 돌려주는 것은 손이 빈손으로 돌아오는 움직임이다. loose는 바닥에 닿은 뒤 Floor에 넣을 것.</summary>
-    public IEnumerator Drop(out LoosePart[] loose)
+    /// <summary>든 파츠 part를 놓는다. 부르는 순간 손에서 풀리고, 돌려주는 것은 손이 빈손으로 돌아오는 움직임이다(아직 든 것이 있으면 null). part는 바닥에 닿은 뒤 Floor에 넣을 것.</summary>
+    public IEnumerator Drop(LoosePart part)
     {
-        loose = _held.ToArray();
-        _held.Clear();
+        _held.Remove(part);
+        if (_held.Count > 0) return null;
         var hand = OnPalm ? left : right;
         OnPalm = _lifted = false;
         return hand.Release(still: true);

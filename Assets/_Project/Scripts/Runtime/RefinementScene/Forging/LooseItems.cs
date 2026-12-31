@@ -27,6 +27,8 @@ public class LooseItems : MonoBehaviour
     [SerializeField] PartCarry parts;
     [Tooltip("물건을 받칠 수 있는 설비 윗면들")]
     [SerializeField] RestTop[] tops;
+    [Tooltip("집을 수는 없지만 던진 물건이 부딪히는 소품(조수용 집게·망치). 꺼져 있으면 없는 것으로 봄")]
+    [SerializeField] Transform[] props;
 
     readonly List<Item> _all = new List<Item>();
 
@@ -43,6 +45,18 @@ public class LooseItems : MonoBehaviour
         for (int i = 0; i < logs.Floor.Count; i++) _all.Add(new Item(logs.Floor[i].transform, logs.Floor[i], DropKind.Log));
         for (int i = 0; i < parts.Floor.Count; i++) _all.Add(new Item(parts.Floor[i].Body, parts.Floor[i].Touch, DropKind.Part, parts.Floor[i]));
         return _all;
+    }
+
+    /// <summary>손에 들리지 않고 놓여 있는 물건 전부(진열대·거치대·작업대의 제자리에 있는 것 포함). 집게나 맨손에 든 재료는 가리지 않으니 부르는 쪽이 뺄 것.</summary>
+    public void Solids(List<Transform> into)
+    {
+        into.Clear();
+        for (int i = 0; i < ores.Count; i++) if (ores[i].isActiveAndEnabled) into.Add(ores[i].transform);
+        if (!motions.Tongs.InHand && motions.Tongs.isActiveAndEnabled) into.Add(motions.Tongs.transform);
+        if (!motions.Hammer.InHand && motions.Hammer.isActiveAndEnabled) into.Add(motions.Hammer.transform);
+        for (int i = 0; i < logs.Floor.Count; i++) into.Add(logs.Floor[i].transform);
+        for (int i = 0; i < parts.Floor.Count; i++) into.Add(parts.Floor[i].Body);
+        foreach (var p in props) if (p.gameObject.activeInHierarchy) into.Add(p);
     }
 
     /// <summary>가운데가 at인 물건을 받치고 있는 윗면(없으면 null).</summary>

@@ -129,7 +129,7 @@ public class AssemblyBench : MonoBehaviour
         var pick = picks[_selected];
         var part = pick.part;
         var size = _fit.PlugScale(part);
-        yield return partHand.Place(pick.touch, AttachMath.Place(hit.pose, part.plug, size), size, () =>
+        yield return partHand.Place(pick.touch, AttachMath.Place(hit.pose, part.plug, size), size, part.slot == PartSlot.Ornament, () =>
         {
             if (!Shelf.Take(part)) return;   // 실제로 붙는 순간에만 재고를 씀
             _fit.Attach(part, hit);

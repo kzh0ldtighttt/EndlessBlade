@@ -23,6 +23,8 @@ public class PlaceableProp : MonoBehaviour
     readonly List<MeshRenderer> _renderers = new List<MeshRenderer>();
     Rect _local;   // 바닥에서 차지하는 영역(이 오브젝트 방향 기준, 스케일 반영, m)
 
+    /// <summary>조수가 쓰는 중이라 옮길 수 없음.</summary>
+    public bool InUse { get; set; }
     public string Id => id;
     public Collider Touch => touch;
     public WorkStation Station => station;

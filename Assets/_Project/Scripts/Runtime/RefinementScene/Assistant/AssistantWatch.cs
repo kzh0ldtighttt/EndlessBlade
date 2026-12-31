@@ -61,7 +61,7 @@ public class AssistantWatch : MonoBehaviour
         if (now == _work) return;
         if (Watching) { Watching = false; walker.Resume(); }
         _work = now;
-        if (now < 0 || restock.AnyOrder) return;
+        if (now < 0 || restock.AnyOrder || restock.Bound) return;
         Rolls++;
         if (_rng.NextDouble() >= chance) return;
         Watching = Go(now > 0 ? stations[now - 1].station : null);

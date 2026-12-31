@@ -44,11 +44,20 @@ public class GloveFingers : MonoBehaviour
     [SerializeField] Vector2 pinchOffset = new Vector2(0.075f, 0.03f);
     [Tooltip("엄지·검지로 집을 때 나머지 세 손가락을 접는 비율")]
     [SerializeField, Range(0f, 1f)] float pinchFold = 0.7f;
+    [Header("작은 물체(보석): 엄지·검지 끝으로만 집음")]
+    [Tooltip("두 손끝이 만나는 점: 손바닥 중심에서 엄지 쪽(x)·손바닥 쪽(y)·손가락 쪽(z) 거리(m, 장갑 로컬). 검지 뿌리 바로 앞이라 중지에 닿지 않음")]
+    [SerializeField] Vector3 fineOffset = new Vector3(0.058f, 0.075f, 0.04f);
+    [Tooltip("엄지 뿌리(도, thumbOppose와 같은 뜻)")]
+    [SerializeField] Vector2 fineThumb = new Vector2(70f, -30f);
+    [Tooltip("검지 세 마디를 굽히는 비율")]
+    [SerializeField] Vector3 fineIndex = new Vector3(0.4f, 0.3f, 0.21f);
 
     readonly FingerChain[] _chains = new FingerChain[Fingers];
     readonly float[] _spread = new float[Fingers];     // 모을 때 첫 마디를 손등 축으로 돌릴 각도(도)
     readonly Vector3[] _wrap = new Vector3[Fingers];   // 손잡이에 닿을 때까지 굽힌 값
     HandleRods _rods;
+    bool _fine;                                        // 작은 물체용 자세(다음 Ready까지)
+    float _fineTurn;                                   // 그때 엄지 뿌리를 손바닥 아래로 돌린 각도(물체 두께에 맞춤)
     float _ready, _readyTarget, _grasp, _graspTarget, _idle = 1f, _idleTarget = 1f;
 
     public bool Moving => _ready != _readyTarget || _grasp != _graspTarget || _idle != _idleTarget;
@@ -59,17 +68,45 @@ public class GloveFingers : MonoBehaviour
     public Vector3 FingerLocal { get; private set; }
     public Vector3 BackLocal => backLocal.normalized;
     /// <summary>엄지·검지로 집을 때 손가락 사이 점(장갑 루트 로컬, 스케일 전).</summary>
-    public Vector3 PinchLocal => PalmLocal + FingerLocal * pinchOffset.x - BackLocal * pinchOffset.y;
+    public Vector3 PinchLocal => _fine ? PalmLocal + ThumbLocal * fineOffset.x - BackLocal * fineOffset.y + FingerLocal * fineOffset.z : PalmLocal + FingerLocal * pinchOffset.x - BackLocal * pinchOffset.y;
 
     /// <summary>엄지와 검지로 point(월드)를 집는다(가는 막대 axis·radius에 닿을 때까지 굽힘). 나머지 세 손가락은 가볍게 접는다.</summary>
     public void Pinch(Vector3 point, Vector3 axis, float radius)
     {
         _rods = new HandleRods { Point = transform.InverseTransformPoint(point), Axis = transform.InverseTransformDirection(axis.normalized), Radius = radius };
         _readyTarget = _graspTarget = 1f;
-        _wrap[0] = _chains[0].Wrap(_rods, Thumb(thumbOppose));
-        _wrap[1] = _chains[1].Wrap(_rods, Spread(1, 1f));
+        if (_fine) MeetTips(_rods.Point, radius);
+        else
+        {
+            _wrap[0] = _chains[0].Wrap(_rods, Thumb(thumbOppose));
+            _wrap[1] = _chains[1].Wrap(_rods, Spread(1, 1f));
+        }
         for (int f = 2; f < Fingers; f++) _wrap[f] = Vector3.one * pinchFold;
         Apply();
+    }
+
+    /// <summary>엄지와 검지 끝의 살이 point의 물체(반두께 radius) 겉면에 닿을 때까지 양쪽에서 다가온 자세를 정한다.</summary>
+    void MeetTips(Vector3 point, float radius)
+    {
+        _wrap[0] = Vector3.zero;
+        _wrap[1] = fineIndex * (1.4f * Meet(radius + fingerRadius, t => _chains[1].TipGap(Spread(1, 1f), fineIndex * (1.4f * t), point)));
+        _fineTurn = FineTurn(Meet(radius + thumbRadius, t => _chains[0].TipGap(Thumb(new Vector2(FineTurn(t), fineThumb.y)), Vector3.zero, point)));
+    }
+
+    float FineTurn(float t) => Mathf.Lerp(fineThumb.x - 30f, fineThumb.x + 15f, t);
+
+    /// <summary>벌린 자세(0)에서 오므리며 gap이 reach 안에 처음 드는 정도(0~1). 닿지 못하면 가장 가까운 정도.</summary>
+    static float Meet(float reach, System.Func<float, float> gap)
+    {
+        const int steps = 32;
+        float best = 0f, least = float.MaxValue;
+        for (int i = 0; i <= steps; i++)
+        {
+            float t = i / (float)steps, d = gap(t);
+            if (d <= reach) return t;
+            if (d < least) { least = d; best = t; }
+        }
+        return best;
     }
 
     void Awake()
@@ -104,9 +141,11 @@ public class GloveFingers : MonoBehaviour
     public float Haste { get; set; } = 1f;
     public float CloseSeconds => closeSeconds;
 
-    /// <summary>쥐기 전: 손가락을 모으고 살짝 굽히며 엄지를 벌린다.</summary>
-    public void Ready()
+    /// <summary>쥐기 전: 손가락을 모으고 살짝 굽히며 엄지를 벌린다. fine = 작은 물체용(중지부터는 다가갈 때부터 접어 둠).</summary>
+    public void Ready(bool fine = false)
     {
+        _fine = fine;
+        _fineTurn = FineTurn(0f);
         _readyTarget = 1f;
         _idleTarget = 0f;
     }
@@ -150,12 +189,13 @@ public class GloveFingers : MonoBehaviour
     void Apply()
     {
         float ready = Mathf.SmoothStep(0f, 1f, _ready), idle = Mathf.SmoothStep(0f, 1f, _idle);
-        var thumb = Vector2.Lerp(Vector2.Lerp(thumbReady * ready, idleThumb, idle), thumbOppose, Stage(0));
+        var open = _fine ? new Vector2(FineTurn(0f), fineThumb.y) : thumbReady;
+        var thumb = Vector2.Lerp(Vector2.Lerp(open * ready, idleThumb, idle), _fine ? new Vector2(_fineTurn, fineThumb.y) : thumbOppose, Stage(0));
         float bend = idleThumbCurl * idle;
         _chains[0].Pose(Thumb(thumb), new Vector3(0f, Mathf.Lerp(bend, _wrap[0].y, Stage(1)), Mathf.Lerp(bend, _wrap[0].z, Stage(2))));
         for (int f = 1; f < Fingers; f++)
         {
-            float curl = Mathf.Lerp(preCurl * ready, Mathf.Lerp(idleCurl.x, idleCurl.y, (f - 1f) / (Fingers - 2f)), idle);
+            float curl = Mathf.Lerp((_fine && f > 1 ? pinchFold : preCurl) * ready, Mathf.Lerp(idleCurl.x, idleCurl.y, (f - 1f) / (Fingers - 2f)), idle);
             _chains[f].Pose(Spread(f, Mathf.Max(ready, idle)), Vector3.Lerp(Vector3.one * curl, _wrap[f], Mathf.SmoothStep(0f, 1f, _grasp)));
         }
     }

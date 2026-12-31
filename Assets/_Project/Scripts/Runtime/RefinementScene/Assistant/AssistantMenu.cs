@@ -11,6 +11,8 @@ public class AssistantMenu : MonoBehaviour
     [SerializeField] Button tidyButton;
     [SerializeField] AssistantFuel fuel;
     [SerializeField] Button fuelButton;
+    [SerializeField] AssistantRepair repair;
+    [SerializeField] Button repairButton;
     [SerializeField] Button freeButton;
     [Tooltip("지시가 받아들여질 때 클릭음")]
     [SerializeField] UiSound sound;
@@ -23,6 +25,7 @@ public class AssistantMenu : MonoBehaviour
         restockButton.onClick.AddListener(() => Give(restock));
         tidyButton.onClick.AddListener(() => Give(tidy));
         fuelButton.onClick.AddListener(() => Give(fuel));
+        repairButton.onClick.AddListener(() => Give(repair));
         freeButton.onClick.AddListener(() =>
         {
             if (restock.AnyOrder) { restock.FreeAll(); sound.Click(); }
@@ -40,9 +43,10 @@ public class AssistantMenu : MonoBehaviour
 
     void Refresh()
     {
-        restockButton.interactable = restock.CanOrder;
-        tidyButton.interactable = tidy.CanOrder;
-        fuelButton.interactable = fuel.CanOrder;
+        restockButton.interactable = restock.Orderable;
+        tidyButton.interactable = tidy.Orderable;
+        fuelButton.interactable = fuel.Orderable;
+        repairButton.interactable = repair.Orderable;
         freeButton.interactable = restock.AnyOrder;
     }
 

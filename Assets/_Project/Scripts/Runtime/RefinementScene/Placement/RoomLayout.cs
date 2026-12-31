@@ -84,6 +84,7 @@ public class RoomLayout : MonoBehaviour
     /// <summary>prop을 pose에 놓을 수 있음(할당 없음, 미리보기 중 계속 부름).</summary>
     public bool CanPlace(PlaceableProp prop, Pose pose)
     {
+        if (prop.InUse) return false;
         var body = prop.FootprintAt(pose);
         var feet = BodyBlock.Flat(player.transform.position);
         if (body.Near(feet, personRadius) || (assistant && assistant.isActiveAndEnabled && body.Near(BodyBlock.Flat(assistant.Feet), personRadius))) return false;

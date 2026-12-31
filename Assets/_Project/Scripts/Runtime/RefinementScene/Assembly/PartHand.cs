@@ -22,7 +22,8 @@ public class PartHand : MonoBehaviour
 
     /// <param name="to">붙을 자세(월드)</param>
     /// <param name="toScale">붙었을 때 크기(월드)</param>
-    public IEnumerator Place(Collider tray, Pose to, Vector3 toScale, Action onTouch)
+    /// <param name="fine">보석처럼 작은 파츠: 엄지·검지 끝으로만 집음</param>
+    public IEnumerator Place(Collider tray, Pose to, Vector3 toScale, bool fine, Action onTouch)
     {
         var part = tray.transform;
         var home = new Pose(part.localPosition, part.localRotation);
@@ -35,7 +36,7 @@ public class PartHand : MonoBehaviour
         var body = Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) * Quaternion.Euler(fingerPitch, 0f, 0f);
         float radius = Mathf.Clamp(Mathf.Min(tray.bounds.extents.x, tray.bounds.extents.z), pinchRadius.x, pinchRadius.y);
         var hand = Nearer(_grip.position);
-        yield return hand.Pinch(_grip, body * Vector3.forward, body * Vector3.up, radius);
+        yield return hand.Pinch(_grip, body * Vector3.forward, body * Vector3.up, radius, fine: fine);
 
         var from = new Pose(part.position, part.rotation);
         for (float t = 0f; t < 1f;)

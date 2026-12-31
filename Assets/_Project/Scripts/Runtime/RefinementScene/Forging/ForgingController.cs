@@ -63,7 +63,6 @@ public class ForgingController : MonoBehaviour
     OreView ore => ores.Current;
     Vector3 _strikeLocal, _strikePoint;
     bool _bonus;   // 지금 타격이 보너스인지(누른 순간 정함)
-    int _timedFrame = -1;
     /// <summary>작업 모드로 쓰는 작업 지점. 자유 이동이면 null.</summary>
     public Transform Station { get; set; }
     public bool Busy => _session.Busy;
@@ -179,7 +178,7 @@ public class ForgingController : MonoBehaviour
             s.Tick(Time.deltaTime, i == ores.Index && inFire, ores[i].IsFinished, fuel.State.HeatRate);
             ores[i].SetSurface(s.Heat, s.TemperLevel);
         }
-        TickTiming();
+        timing.Tick(Station == anvilStand && _session.CanTemper, Time.deltaTime);
         if (Station != anvilStand || _session.IsShaped) Combo = 0;
         if (guide)
         {
@@ -187,14 +186,6 @@ public class ForgingController : MonoBehaviour
                 guide.Show(_session.FormAt(_session.Hits + 0.5f));
             else guide.Hide();
         }
-    }
-
-    /// <summary>프레임마다 한 번. 입력(DesktopControls)이 이 Update보다 먼저 와도 이번 프레임까지의 겹침으로 판정하도록 Strike에서도 부른다.</summary>
-    void TickTiming()
-    {
-        if (_timedFrame == Time.frameCount) return;
-        _timedFrame = Time.frameCount;
-        timing.Tick(Station == anvilStand && _session.CanTemper, Time.deltaTime);
     }
 
     /// <summary>화면 점을 지나는 눈에서 쏜 광선(바짝 붙으면 near 평면이 판정 상자 안이라 못 맞히므로 조준(AimSelector)처럼 눈에서 쏨).</summary>
@@ -219,7 +210,6 @@ public class ForgingController : MonoBehaviour
     void Strike(Ray ray)
     {
         if (!ore.DesignReady) return;   // 고른 도안의 준비 전에는 시작하지 않음(보너스 위치·타수도 그대로)
-        TickTiming();
         bool onOre = ore.TryHit(ray, out _strikeLocal);
         if (!onOre) _strikeLocal = ore.transform.InverseTransformPoint(ore.TopCenter);
         _bonus = _session.IsShaped ? timing.Strike() : onOre && guide && guide.ClaimBonus(ore.transform.TransformPoint(_strikeLocal));   // 형태 완성 뒤에는 위치 대신 타이밍

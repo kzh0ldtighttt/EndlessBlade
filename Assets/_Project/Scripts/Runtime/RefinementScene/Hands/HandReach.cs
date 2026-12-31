@@ -39,6 +39,10 @@ public class HandReach : MonoBehaviour
     [SerializeField, Min(0.05f)] float reachSeconds = 0.35f;
     [Tooltip("도구·광석·검을 집고 놓을 때만 뻗기·쥐기·풀기·회수 시간에 곱하는 배율(1 = 그대로). 크랭크·조립 파츠·조수 볼에는 적용하지 않음")]
     [SerializeField, Range(0.3f, 1f)] float pickPace = 1f;
+    [Tooltip("장작·보석을 집을 때 뻗기·회수 시간에 곱하는 배율(pickPace 대신)")]
+    [SerializeField, Range(0.2f, 1f)] float swiftPace = 0.45f;
+    [Tooltip("장작·보석을 집을 때 손가락을 오므리는 시간(초). 손이 닿는 순간에 맞춰 미리 오므리기 시작함")]
+    [SerializeField, Min(0.02f)] float swiftClose = 0.08f;
     [Header("일반 타격 떨림(이 손만, 쥔 도구는 그대로)")]
     [SerializeField, Min(0f)] float joltDistance = 0.003f;
     [Tooltip("떨림 횟수(초당)")]
@@ -80,6 +84,7 @@ public class HandReach : MonoBehaviour
     Pose _from;
     float? _over;   // 이번 이동이 지나갈 높이(없으면 바로)
     float _blend = 1f, _bend, _bendFrom;   // 손목 꺾임 정도(0 = 편 손목)
+    bool _swift;   // 이번 이동은 바로 출발해 끝에서 느려짐(장작·보석 집기)
     float _pace = 1f;   // 지금 쥔 것의 시간 배율: 쥘 때 정하고 놓을 때도 같은 값
     float _jolt = -1f;   // 일반 타격 떨림 경과(초, 음수 = 없음)
     float _backUp;   // 손등 하늘 맞춤 정도(0~1)
@@ -92,15 +97,16 @@ public class HandReach : MonoBehaviour
     /// <summary>엄지·검지 사이 점(월드).</summary>
     public Vector3 PinchPoint => transform.TransformPoint(fingers.PinchLocal);
 
-    /// <summary>빈손으로 point까지 뻗어 엄지·검지로 집는다. 손가락은 fingerDir, 손등은 backDir 쪽. 이후 point의 위치와 회전을 따라가고 Release로 놓는다. pick = 들고 다닐 물건을 집음(집기 배율 적용).</summary>
-    public IEnumerator Pinch(Transform point, Vector3 fingerDir, Vector3 backDir, float radius = 0.006f, bool pick = false)
+    /// <summary>빈손으로 point까지 뻗어 엄지·검지로 집는다. 손가락은 fingerDir, 손등은 backDir 쪽. 이후 point의 위치와 회전을 따라가고 Release로 놓는다. pick = 들고 다닐 물건을 집음(집기 배율 적용). fine = 보석처럼 작은 물체: 엄지·검지 끝으로만 집음. swift = 빠른 집기(닿는 순간 끝남).</summary>
+    public IEnumerator Pinch(Transform point, Vector3 fingerDir, Vector3 backDir, float radius = 0.006f, bool pick = false, bool fine = false, bool swift = false)
     {
-        Pace(pick ? pickPace : 1f);
+        if (swift) Hasten(); else Pace(pick ? pickPace : 1f);
         _pinch = point;
         _anchor = null; _jaw = null; _hammer = null;
         _holdingOre = _approach = _straight = false;
         _pinchRotation = Quaternion.Inverse(point.rotation) * Quaternion.LookRotation(fingerDir, backDir) * Quaternion.Inverse(Quaternion.LookRotation(fingers.FingerLocal, fingers.BackLocal));
-        fingers.Ready();
+        fingers.Ready(fine);
+        if (swift) { yield return Reach(() => fingers.Pinch(point.position, PinchTurn * fingers.ThumbLocal, radius)); yield break; }
         yield return Blend(Mode.Held);
         fingers.Pinch(point.position, PinchTurn * fingers.ThumbLocal, radius);
         while (fingers.Moving) yield return null;
@@ -113,11 +119,24 @@ public class HandReach : MonoBehaviour
     public IEnumerator Offer()
     {
         Pace(pickPace);
+        SetOffer();
+        return Blend(Mode.Held);
+    }
+
+    /// <summary>Offer를 빠르게 시작만 한다(기다리지 않음).</summary>
+    public void OfferNow()
+    {
+        Hasten();
+        SetOffer();
+        Begin(Mode.Held);
+    }
+
+    void SetOffer()
+    {
         _offer = true;
         _anchor = null; _jaw = null; _hammer = null; _pinch = null;
         _holdingOre = _approach = _straight = false;
         fingers.Ready();
-        return Blend(Mode.Held);
     }
 
     Pose OfferPose => new Pose(viewer.TransformPoint(palmPosition),
@@ -166,26 +185,49 @@ public class HandReach : MonoBehaviour
     /// <summary>빈손으로 손잡이까지 뻗은 뒤 손가락을 오므려 쥔다. 이후 도구를 따라간다.</summary>
     public IEnumerator Grab() => Grab(anchor, handleAxis, handleRadius, pickPace);
 
-    /// <summary>손으로 재료의 grip 점(축 = 로컬 z, 반지름 radius)을 쥔다. held = 들고 다닐 쥔 점의 자세(몸 기준), 덩어리는 null(손이 OreRotation 그대로 감싸 쥠). pick = 재료를 집음(집기 배율 적용), 크랭크는 false. straight = 덩어리처럼 곧게 뻗음. over = 이 높이(월드 y)를 지나 위에서 내려가 쥠(둘레가 막힌 받침대).</summary>
-    public IEnumerator Grab(Transform grip, float radius, Pose? held, bool pick = true, bool straight = false, float? over = null)
+    /// <summary>손으로 재료의 grip 점(축 = 로컬 z, 반지름 radius)을 쥔다. held = 들고 다닐 쥔 점의 자세(몸 기준), 덩어리는 null(손이 OreRotation 그대로 감싸 쥠). pick = 재료를 집음(집기 배율 적용), 크랭크는 false. straight = 덩어리처럼 곧게 뻗음. over = 이 높이(월드 y)를 지나 위에서 내려가 쥠(둘레가 막힌 받침대). swift = 빠른 집기(닿는 순간 끝남).</summary>
+    public IEnumerator Grab(Transform grip, float radius, Pose? held, bool pick = true, bool straight = false, float? over = null, bool swift = false)
     {
         _over = over;
         _anchor = grip;
         _holdingOre = _approach = held == null;
         _straight = straight || held == null;
         if (held is Pose p) _toolGrip = Quaternion.Inverse(p.rotation) * GripRotation(p.rotation * Vector3.forward, Vector3.ProjectOnPlane(elbow - p.position, p.rotation * Vector3.forward));
-        return Grab(grip, Vector3.forward, radius, pick ? pickPace : 1f);
+        return Grab(grip, Vector3.forward, radius, pick ? pickPace : 1f, swift);
     }
 
     void Pace(float pace)
     {
+        _swift = false;
         _pace = pace;
         fingers.Haste = 1f / pace;
     }
 
-    IEnumerator Grab(Transform grip, Vector3 axis, float radius, float pace)
+    /// <summary>장작·보석 집기의 빠르기로.</summary>
+    void Hasten()
     {
-        Pace(pace);
+        _swift = true;
+        _pace = swiftPace;
+        fingers.Haste = fingers.CloseSeconds / swiftClose;
+    }
+
+    /// <summary>손을 뻗고, 닿는 순간 다 오므려지도록 도착 전에 close를 부른다. close는 손이 도착할 자세에서 계산한다.</summary>
+    IEnumerator Reach(System.Action close)
+    {
+        Begin(Mode.Held);
+        while ((1f - _blend) * reachSeconds * _pace > swiftClose) yield return null;
+        var now = new Pose(transform.position, transform.rotation);
+        var end = GripPose();
+        transform.SetPositionAndRotation(end.position, end.rotation);
+        close();
+        transform.SetPositionAndRotation(now.position, now.rotation);
+        while (_blend < 1f || fingers.Moving) yield return null;
+        _over = null;
+    }
+
+    IEnumerator Grab(Transform grip, Vector3 axis, float radius, float pace, bool swift = false)
+    {
+        if (swift) Hasten(); else Pace(pace);
         _anchor = grip;
         if (grip == anchor) _holdingOre = _approach = _straight = false;
         // 집게는 두 손잡이가 늘어선 방향(모델 로컬 x)을 손목 쪽으로 고정한다. 손잡이 점이 모델과 함께 돌아 쥔 뒤에는 손이 손잡이 위에서 돌지 않는다.
@@ -196,6 +238,7 @@ public class HandReach : MonoBehaviour
         _axis = axis;
         _radius = radius;
         fingers.Ready();
+        if (swift) { yield return Reach(CloseFingers); yield break; }
         yield return Blend(Mode.Held);
         if (_approach) _toolGrip = Quaternion.Inverse(_anchor.rotation) * transform.rotation;
         _approach = false;
@@ -244,7 +287,7 @@ public class HandReach : MonoBehaviour
     {
         _over = over;
         if (still) _still = new Pose(viewer.InverseTransformPoint(transform.position), Quaternion.Inverse(viewer.rotation) * transform.rotation);
-        Pace(_pace);
+        Pace(_swift ? pickPace : _pace);
         fingers.Loosen();
         while (fingers.Moving) yield return null;
         fingers.Relax();
@@ -254,7 +297,26 @@ public class HandReach : MonoBehaviour
         _offer = false;
     }
 
+    /// <summary>쥔 것을 놓고 손을 거두기 시작만 한다. 기다리지 않으므로 거두는 도중에 바로 다음 것을 집을 수 있다.</summary>
+    public void Withdraw()
+    {
+        Hasten();
+        _over = null;
+        fingers.Loosen();
+        fingers.Relax();
+        Begin(Mode.Idle);
+        _pinch = null;
+        _offer = _holdingOre = false;
+    }
+
     IEnumerator Blend(Mode mode)
+    {
+        Begin(mode);
+        while (_blend < 1f) yield return null;
+        _over = null;
+    }
+
+    void Begin(Mode mode)
     {
         _from = new Pose(transform.position, transform.rotation);
         _mode = mode;
@@ -262,8 +324,6 @@ public class HandReach : MonoBehaviour
         _bendFrom = _bend;
         _blend = 0f;
         _sway = 0f;   // 지금 자세(_from)에 이미 들어 있어 이어지고, 빈손으로 돌아온 뒤 0부터 다시 시작
-        while (_blend < 1f) yield return null;
-        _over = null;
     }
 
     void LateUpdate()
@@ -274,7 +334,7 @@ public class HandReach : MonoBehaviour
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / (reachSeconds * _pace));
-            float s = _blend * _blend * (3f - 2f * _blend);
+            float s = _swift ? _blend * (2f - _blend) : _blend * _blend * (3f - 2f * _blend);
             var position = Vector3.Lerp(_from.position, to.position, s);
             if (_over is float top)
             {

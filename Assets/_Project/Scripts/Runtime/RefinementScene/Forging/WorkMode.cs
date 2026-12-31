@@ -202,7 +202,7 @@ public class WorkMode : MonoBehaviour
     /// <summary>모루: 단조가 남았으면 망치를 들었을 때만, 손님 검은 손잡이가 뿔 반대쪽에 놓이는 면에서만. 연마대: 왼손 집게로 연마할 칼날을 물고 오른손에 맨손 재료가 없을 때만(망치는 진입 뒤 기대어 둠).</summary>
     bool Usable(WorkStation station)
     {
-        if ((logs.Holding || parts.Count > 0) && !IsLectern(station)) return false;
+        if (station.Occupied || ((logs.Holding || parts.Count > 0) && !IsLectern(station))) return false;
         if (station == anvil) return AnvilReady && !HiltOverHorn && !Unworkable;
         if (station == barrel) return motions.Tongs.Holding && forging.CanQuench && !motions.Barrel.Oil.Spent;   // 담금질할 차례의 칼날을 물었고 기름이 남았을 때만
         if (IsLectern(station)) return lectern.CanChange;   // 첫 타격 뒤엔 안내도 없음
@@ -268,7 +268,7 @@ public class WorkMode : MonoBehaviour
     public bool GrindSpot(out Pose spot)
     {
         spot = default;
-        return grind && reach.ToGrind && FixedSpot(grind, out spot);
+        return grind && !grind.Occupied && reach.ToGrind && FixedSpot(grind, out spot);
     }
 
     /// <summary>작업대의 정해진 설 자리(연마대·조립대): 쓸 수 있는 면 쪽에 서 있고 지금 자리에서 막힘 없이 가야 한다.</summary>

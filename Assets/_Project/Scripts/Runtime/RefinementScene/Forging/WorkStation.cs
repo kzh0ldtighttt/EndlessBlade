@@ -24,6 +24,8 @@ public class WorkStation : MonoBehaviour
     public float WorkFov => workFov;
     public Collider Touch => touch;
     public Transform Stand => transform;
+    /// <summary>조수가 쓰는 중이라 플레이어는 쓸 수 없음.</summary>
+    public bool Occupied { get; set; }
 
     /// <summary>feet 쪽 넓은 면의 상판 가운데 앞에 설 자리(좌우축 = 본체 긴 축, 면 거리 = 이 설 자리). 본체가 없으면 false.</summary>
     public bool TryFacing(Vector3 feet, out Pose pose)

@@ -13,6 +13,7 @@ public abstract class AssistantJob : MonoBehaviour
     [SerializeField, Min(0.5f)] float stuckSeconds = 5f;
 
     AssistantJob[] _jobs;
+    AssistantStamina _stamina;
     int _trip;
     float _stuck;
     Vector3 _last, _at;   // _at = 다루는 물건 쪽
@@ -30,17 +31,36 @@ public abstract class AssistantJob : MonoBehaviour
             return false;
         }
     }
+    /// <summary>체력이 떨어져 쉬는 중(어떤 일도 새로 시작하지 않음).</summary>
+    protected bool Resting => _stamina.Resting;
+    /// <summary>지금 메뉴에서 시킬 수 있음.</summary>
+    public bool Orderable => CanOrder && !Resting;
+    /// <summary>끝날 때까지 다른 행동이 데려가면 안 되는 일.</summary>
+    protected virtual bool Binding => false;
+    /// <summary>쉬는 중이거나 끼어들면 안 되는 일을 하는 중(구경을 새로 시작하지 않음).</summary>
+    public bool Bound
+    {
+        get
+        {
+            foreach (var j in _jobs) if (j.Binding) return true;
+            return Resting;
+        }
+    }
     /// <summary>시킬 수 있음: 할 것이 있고 이미 시키지 않았음.</summary>
     public abstract bool CanOrder { get; }
     /// <summary>하러 가는 중이거나 하는 중.</summary>
     public abstract bool Running { get; }
 
-    void Awake() => _jobs = GetComponents<AssistantJob>();
+    void Awake()
+    {
+        _jobs = GetComponents<AssistantJob>();
+        _stamina = GetComponent<AssistantStamina>();
+    }
 
     /// <summary>시킨다. 지금 시킬 수 없으면 false. 스스로 하던 같은 일이면 이어서 한다.</summary>
     public bool Order()
     {
-        if (!CanOrder) return false;
+        if (!Orderable) return false;
         Ordered = true;
         Hurry();
         OnOrdered();
@@ -63,7 +83,7 @@ public abstract class AssistantJob : MonoBehaviour
     void Hurry() { if (Running && !Taken) walker.SetPace(Pace); }
 
     /// <summary>지금 일을 시작해도 됨.</summary>
-    protected bool MayStart => Ordered ? walker.Wandering : walker.Idle && !AnyOrder;
+    protected bool MayStart => !Resting && (Ordered ? walker.Wandering : walker.Idle && !AnyOrder);
     /// <summary>스스로 하던 일인데 다른 지시가 들어옴.</summary>
     protected bool Yielding => !Ordered && AnyOrder;
     /// <summary>다른 행동이 조수를 데려감(이동은 그쪽이 맡음).</summary>
@@ -78,6 +98,9 @@ public abstract class AssistantJob : MonoBehaviour
         _last = walker.Feet;
         return true;
     }
+
+    /// <summary>walker.Hold를 직접 부른 뒤: 그 자리에 선 것도 이 일의 행동으로 본다(Taken이 아님).</summary>
+    protected void MarkTrip() => _trip = walker.Trip;
 
     const float ReachSlack = 1f;   // 물건과 걸을 수 있는 바닥 사이(설비 위의 것은 곁에 서서 집음)
 

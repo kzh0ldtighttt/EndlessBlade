@@ -35,12 +35,21 @@ public static class AssistantPartSprites
         Tool("Tongs", Object.FindAnyObjectByType<TongsJaw>().gameObject, Quaternion.LookRotation(Vector3.right, Vector3.back), true);
     }
 
+    /// <summary>조수 전용 집게·망치(조수 거치대, 0.8배·구리)를 같은 방식으로 찍는다.</summary>
+    [MenuItem("EndlessBlade/조수 전용 도구 그림 원본 뽑기")]
+    public static void RunOwnTools()
+    {
+        Directory.CreateDirectory(Out);
+        Tool("AssistantHammer", GameObject.Find("AssistantHammer"), Quaternion.Euler(90f, 0f, 0f), false);
+        Tool("AssistantTongs", GameObject.Find("AssistantTongs"), Quaternion.LookRotation(Vector3.right, Vector3.back), true);
+    }
+
     static void Tool(string name, GameObject source, Quaternion turn, bool alongZ)
     {
         var copy = Object.Instantiate(source);   // 손 모형·잔상처럼 꺼진 것과 메시가 아닌 것은 뺌
         foreach (var t in copy.GetComponentsInChildren<Transform>(true))
             if (t && t != copy.transform && !(t.gameObject.activeInHierarchy && t.GetComponentInChildren<MeshRenderer>())) Object.DestroyImmediate(t.gameObject);
-        var scale = copy.transform.localScale;
+        var scale = source.transform.lossyScale;
         copy.transform.localScale = Vector3.one;
         PreviewMath.LocalBounds(copy.transform, copy.transform, out var bounds);
         copy.transform.localScale = scale;

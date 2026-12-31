@@ -36,7 +36,11 @@ public class PlacementMode : MonoBehaviour
     void OnDestroy() => _ghost.Dispose();
 
     /// <summary>조준한 설비를 지금 옮길 수 있으면 그 설비(아니면 null).</summary>
-    public PlaceableProp Candidate(AimSelector aim) => Active || work.Working || work.Busy || forging.InFire ? null : layout.Find(aim.Nearest, aim.Ray, aim.NearestDistance);
+    public PlaceableProp Candidate(AimSelector aim)
+    {
+        var prop = Active || work.Working || work.Busy || forging.InFire ? null : layout.Find(aim.Nearest, aim.Ray, aim.NearestDistance);
+        return prop && !prop.InUse ? prop : null;
+    }
 
     public void Begin(PlaceableProp prop)
     {

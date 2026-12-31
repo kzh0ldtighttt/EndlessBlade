@@ -67,6 +67,13 @@ public sealed class FingerChain
         return curl;
     }
 
+    /// <summary>이 자세에서 손끝과 point(장갑 로컬) 사이의 거리.</summary>
+    public float TipGap(Quaternion turn, Vector3 curl, Vector3 point)
+    {
+        Pose(turn, curl);
+        return (Point(Joints) - point).magnitude;
+    }
+
     bool Touches(in HandleRods rods, Quaternion turn, Vector3 curl, int from)
     {
         Pose(turn, curl);

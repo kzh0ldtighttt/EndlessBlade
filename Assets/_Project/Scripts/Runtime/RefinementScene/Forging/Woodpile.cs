@@ -39,6 +39,9 @@ public class Woodpile : MonoBehaviour
         return true;
     }
 
+    /// <summary>집으러 가기 전에 pick을 맨 위 장작 자리로 옮긴다(재고는 그대로).</summary>
+    public void AimTop() => Aim(Count - 1);
+
     /// <summary>되돌릴 빈 자리로 pick을 옮긴다(내려놓기 시작할 때).</summary>
     public void AimFree() => Aim(Mathf.Min(Count, logs.Length - 1));
 

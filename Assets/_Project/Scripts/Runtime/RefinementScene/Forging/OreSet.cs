@@ -52,6 +52,8 @@ public class OreSet : MonoBehaviour
 
     /// <summary>지금 재료가 손님이 맡긴 검.</summary>
     public bool OnLoan => loan && Current == loan;
+    /// <summary>손님 검을 조수가 맡아 다루는 중(플레이어는 집거나 고를 수 없음).</summary>
+    public bool LoanTaken { get; set; }
     /// <summary>손님이 맡긴 검 칸.</summary>
     public OreView Loan => loan;
     public bool IsLoan(int i) => ores[i] == loan;
@@ -88,9 +90,10 @@ public class OreSet : MonoBehaviour
     /// <summary>ore로 바꿔 다룰 수 있음: 같은 광석이거나, 지금 광석과 ore가 모두 진열대나 바닥에 놓여 있음.</summary>
     public bool CanSelect(OreView ore)
     {
+        if (LoanTaken && ore == loan) return false;
         if (ore == Current) return true;
         int i = IndexOf(ore);
-        return !_sold[i] && (_sold[_current] || Parked(_current)) && Parked(i);
+        return !_sold[i] && (_sold[_current] || Parked(_current) || (LoanTaken && OnLoan)) && Parked(i);
     }
 
     bool Parked(int i) => IsLoose(i) || (_at[i] && (_at[i] == home || _at[i] == loanDesk));
@@ -136,12 +139,21 @@ public class OreSet : MonoBehaviour
     public bool CanRestock(int i) => _sold[i] && ores[i] != loan;
 
     /// <summary>지금 광석을 판매함(손님 검은 돌려줌): 숨기고 놓인 곳 기록을 비운다.</summary>
-    public void Sell()
+    public void Sell() => Remove(_current);
+
+    /// <summary>조수가 다루던 손님 검을 돌려줌.</summary>
+    public void ReturnLoan()
     {
-        _sold[_current] = true;
-        _at[_current] = null;
-        _loose[_current] = default;
-        Current.gameObject.SetActive(false);
+        LoanTaken = false;
+        Remove(IndexOf(loan));
+    }
+
+    void Remove(int i)
+    {
+        _sold[i] = true;
+        _at[i] = null;
+        _loose[i] = default;
+        ores[i].gameObject.SetActive(false);
     }
 
     /// <summary>i번 광석을 새로 들여옴(원석 복구는 OreView.Restore): 작업대 처음 자리에 다시 보인다.</summary>

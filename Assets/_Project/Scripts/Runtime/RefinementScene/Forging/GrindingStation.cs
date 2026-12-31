@@ -81,6 +81,14 @@ public class GrindingStation : MonoBehaviour
     [Tooltip("최고 속도로 기준 폭만큼 덜 갈린 곳에 닿는 동안 오르는 전체 연마율(초당, 0.02 = 0.5초에 1%)")]
     [SerializeField, Min(0f)] float ratePerSecond = 0.02f;
 
+    [Header("조수의 연마")]
+    [Tooltip("조수가 칼날을 길이 방향으로 한 번 오가는 시간(초)과 폭(칼날 길이 대비)")]
+    [SerializeField] Vector2 helpStroke = new Vector2(3f, 0.6f);
+    [Tooltip("조수가 돌리는 숫돌 속도(최고 속도 대비)")]
+    [SerializeField, Range(0.1f, 1f)] float helpSpin = 0.45f;
+
+    OreView _helped;      // 조수가 가는 칼날(없으면 null)
+    float _helpRate, _helpTime;
     CrankSpin _spin;
     Quaternion _wheelRest, _crankRest, _handleRotation;
     BladeFlip _flip;
@@ -159,7 +167,9 @@ public class GrindingStation : MonoBehaviour
     void Update()
     {
         float before = _spin.Speed;
-        _spin.Tick(Time.deltaTime, _shake, _holding);
+        bool helping = _helped && _helpRate > 0f;
+        if (helping) _shake = _spin.Ratio < helpSpin ? Time.deltaTime : 0f;
+        _spin.Tick(Time.deltaTime, _shake, _holding || helping);
         if (logCrank && Time.time < _logUntil && (_shake != 0f || before > 0f))
             Debug.Log($"[크랭크] 잡음 {_holding} 위아래 {_shakePixels:F0}px(화면 {_shake:F3}) 속도 {before:F3} → {_spin.Speed:F3}회전/초");
         _shake = 0f;
@@ -170,15 +180,57 @@ public class GrindingStation : MonoBehaviour
         if (active != _active) { if (active) Begin(); else End(); }
         _active = active;
         if (active) Work(Time.deltaTime);
+        else if (_helped) HelpWork(Time.deltaTime);
         else SetTouching(false);
         sound.Set(_touching, _spin.Ratio);
         if (crankSound) crankSound.Set(true, _spin.Ratio);
     }
 
+    /// <summary>조수가 blade를 숫돌에 올린다. 연마할 차례가 아니면 false.</summary>
+    public bool BeginHelp(OreView blade)
+    {
+        var session = forging.SessionOf(blade);
+        if (!session.TryBegin(ForgeTarget.Grind)) return false;
+        session.Finish();
+        Measure(blade);
+        MeasureWheel();
+        _helped = blade;
+        _helpTime = _helpRate = 0f;
+        return true;
+    }
+
+    /// <summary>조수가 전체 연마율을 초당 rate(0~1)씩 올린다. 0 = 손을 멈춤.</summary>
+    public void Help(float rate) => _helpRate = rate;
+
+    /// <summary>조수가 칼날을 숫돌에서 든다(연마율은 그대로).</summary>
+    public void EndHelp()
+    {
+        if (!_helped) return;
+        forging.SessionOf(_helped).Lift();
+        _helped = null;
+    }
+
+    void HelpWork(float dt)
+    {
+        bool on = _helpRate > 0f && _spin.Ratio > 0f;
+        if (on) _helpTime += dt;
+        float length = _tip - _root;
+        float u = 0.5f + helpStroke.y * 0.5f * Mathf.Sin(_helpTime / helpStroke.x * 2f * Mathf.PI);
+        var rot = Quaternion.LookRotation(contact.forward, Vector3.up);
+        _helped.transform.SetPositionAndRotation(contact.position + Vector3.up * (_half + (on ? 0f : hoverGap)) - rot * new Vector3(0f, _midY, _root + u * length), rot);
+        SetTouching(on);
+        if (!on || dt <= 0f) return;
+        for (int face = 0; face < 2; face++) _helped.Gloss.Grind(face, 0f, 1f, _helpRate * dt * 0.5f);
+        forging.SessionOf(_helped).SetGrind(_helped.Gloss.Progress);
+        if (!sparks || (_sparkTimer -= dt) > 0f) return;
+        _sparkTimer = sparkInterval;
+        sparks.Play(contact.position, _spin.Ratio);
+    }
+
     /// <summary>작업 시작: 칼날의 지금 자리에서 숫돌이 닿을 위치를 읽고(올려놓은 자세에서 튀지 않게) 오른손으로 크랭크 손잡이를 쥔다.</summary>
     void Begin()
     {
-        Measure();   // 연마 중엔 칼날 형태가 바뀌지 않으므로 한 번만
+        Measure(ore);   // 연마 중엔 칼날 형태가 바뀌지 않으므로 한 번만
         MeasureWheel();
         if (logCrank) { _logUntil = Time.time + 3f; Debug.Log($"[크랭크] 진입: 남은 속도 {_spin.Speed:F3}회전/초"); }
         _u = Mathf.InverseLerp(_root, _tip, Vector3.Dot(contact.position - ore.transform.position, contact.forward));
@@ -236,10 +288,10 @@ public class GrindingStation : MonoBehaviour
     }
 
     /// <summary>칼날(지금 보이는 형태)의 밑동·칼끝 z, 두께 가운데 y와 반두께(칼날 로컬).</summary>
-    void Measure()
+    void Measure(OreView blade)
     {
         float zMin = float.MaxValue, zMax = float.MinValue, yMin = float.MaxValue, yMax = float.MinValue;
-        foreach (var p in ore.ShapePoints)
+        foreach (var p in blade.ShapePoints)
         {
             zMin = Mathf.Min(zMin, p.z); zMax = Mathf.Max(zMax, p.z);
             yMin = Mathf.Min(yMin, p.y); yMax = Mathf.Max(yMax, p.y);

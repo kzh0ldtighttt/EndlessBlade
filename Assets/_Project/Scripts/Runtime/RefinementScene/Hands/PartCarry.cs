@@ -30,11 +30,15 @@ public class PartCarry : MonoBehaviour
     [Tooltip("손바닥에 쌓을 때 하나씩 번갈아 비트는 각도(도)")]
     [SerializeField, Range(0f, 45f)] float stackTurn = 8f;
     [SerializeField, Min(0.05f)] float moveSeconds = 0.33f;
+    [Tooltip("집은 보석을 드는 자리나 손바닥까지 옮기는 시간(초). 가드·핸들과 놓을 때는 moveSeconds")]
+    [SerializeField, Min(0.05f)] float gemSeconds = 0.2f;
+    [Tooltip("보석을 집을 때 소리 크기(놓는 소리와 같은 음원)")]
+    [SerializeField, Range(0f, 1f)] float gemVolume = 0.4f;
 
     readonly List<LoosePart> _held = new List<LoosePart>();
     Transform _grip;   // 오른손이 쥔 점(쥔 파츠의 자식)
     Pose _from;
-    float _blend;
+    float _blend, _liftSeconds;
     bool _lifted, _pinching;   // _pinching: 오른손이 보석을 손끝으로 집음
 
     /// <summary>바닥에 놓인 파츠.</summary>
@@ -54,36 +58,47 @@ public class PartCarry : MonoBehaviour
         }
     }
 
-    /// <summary>touch의 파츠(바닥이나 트레이)를 집는다. 다른 쪽이 먼저 가져갔으면 아무 일도 없다.</summary>
+    /// <summary>touch의 파츠(바닥이나 트레이)를 집는다. 재고는 손이 닿은 순간에 옮기고, 그때까지 다른 쪽이 먼저 가져갔으면 빈손으로 돌아온다. 보석은 기다림 없이 빠르게 집는다.</summary>
     public IEnumerator Take(Collider touch)
     {
         var part = Floor.Find(touch);
-        if (part != null) Floor.Claim(part);
-        else
+        bool fallen = part != null;
+        if (!fallen)
         {
             var pick = bench.PickOf(touch);
             if (pick == null || !bench.Shelf.Has(pick.part)) yield break;
             part = LoosePart.Copy(pick.part, pick.touch.transform);
-            bench.Shelf.Borrow(pick.part);
+            part.Body.gameObject.SetActive(false);   // 닿을 때까지는 트레이의 것이 보임
         }
+        bool gem = part.Part.slot == PartSlot.Ornament;
+        float seconds = gem ? gemSeconds : moveSeconds;
         if (_held.Count == 1 && !OnPalm)
         {
-            yield return left.Offer();
+            if (gem) left.OfferNow(); else yield return left.Offer();
             _lifted = false;
-            yield return Stack(_held[0], 0);
+            yield return Stack(_held[0], 0, seconds);
             OnPalm = true;
-            yield return right.Release();
+            if (!gem) yield return right.Release();
         }
         yield return Grab(part);
+        if (!(fallen ? Floor.Claim(part) : bench.Shelf.Borrow(part.Part)))
+        {
+            _grip.SetParent(null, true);
+            if (!fallen) part.Destroy();
+            yield return right.Release();
+            yield break;
+        }
+        part.Body.gameObject.SetActive(true);
+        if (gem) drops.Knock(DropKind.Part, part.Body.position, gemVolume);
         if (_held.Count == 0)
         {
             _held.Add(part);
-            yield return Lift();
+            yield return Lift(seconds);
             yield break;
         }
-        yield return Stack(part, _held.Count);
+        yield return Stack(part, _held.Count, seconds);
         _held.Add(part);
-        yield return right.Release();
+        if (gem) right.Withdraw(); else yield return right.Release();
     }
 
     /// <summary>자리가 있는 파츠를 위에서부터 트레이 제자리에 되돌려 놓는다. 자리가 없는 것은 계속 든다.</summary>
@@ -96,11 +111,11 @@ public class PartCarry : MonoBehaviour
             _lifted = false;
             _held.RemoveAt(i);
             var home = part.Over(bench.PickOf(part.Part).touch.transform);
-            yield return Move(part, () => home);
+            yield return Move(part, () => home, moveSeconds);
             if (!bench.Shelf.Return(part.Part))   // 옮기는 사이 조수가 채움
             {
                 _held.Insert(i, part);
-                if (!OnPalm) yield return Lift();
+                if (!OnPalm) yield return Lift(moveSeconds);
                 continue;
             }
             if (_grip) _grip.SetParent(null, true);   // 손이 아직 쥔 점을 따라가는 중
@@ -133,7 +148,7 @@ public class PartCarry : MonoBehaviour
         {
             _grip.localPosition = Vector3.up * (part.Size.y * 0.25f);   // 위쪽 절반을 집어 손끝이 바닥에 덜 묻힘
             _grip.rotation = Quaternion.Euler(0f, viewer.eulerAngles.y, 0f) * Quaternion.Euler(pinchPitch.x, -pinchInward, 0f);
-            return right.Pinch(_grip, _grip.forward, _grip.up, Mathf.Clamp(Mathf.Min(part.Size.x, part.Size.y) * 0.5f, pinchRadius.x, pinchRadius.y), pick: true);
+            return right.Pinch(_grip, _grip.forward, _grip.up, Mathf.Clamp(Mathf.Min(part.Size.x, part.Size.y) * 0.5f, pinchRadius.x, pinchRadius.y), pick: true, fine: true, swift: true);
         }
         _grip.localPosition = Vector3.zero;
         float radius = Mathf.Clamp(Mathf.Min(part.Size.x, part.Size.y) * 0.5f, gripRadius.x, gripRadius.y);
@@ -144,20 +159,21 @@ public class PartCarry : MonoBehaviour
         return grab;
     }
 
-    IEnumerator Lift()
+    IEnumerator Lift(float seconds)
     {
+        _liftSeconds = seconds;
         _from = new Pose(_held[0].Body.position, _held[0].Body.rotation);
         _blend = 0f;
         _lifted = true;
         while (_blend < 1f) yield return null;
     }
 
-    IEnumerator Move(LoosePart part, System.Func<Pose> to)
+    IEnumerator Move(LoosePart part, System.Func<Pose> to, float seconds)
     {
         var from = new Pose(part.Body.position, part.Body.rotation);
         for (float t = 0f; t < 1f;)
         {
-            t = Mathf.Min(1f, t + Time.deltaTime / moveSeconds);
+            t = Mathf.Min(1f, t + Time.deltaTime / seconds);
             float s = t * t * (3f - 2f * t);
             var end = to();
             part.Body.SetPositionAndRotation(Vector3.Lerp(from.position, end.position, s) + Vector3.up * (0.2f * s * (1f - s)), Quaternion.Slerp(from.rotation, end.rotation, s));
@@ -166,19 +182,19 @@ public class PartCarry : MonoBehaviour
     }
 
     /// <summary>손바닥 위 i번째로 옮긴다. 긴 쪽의 두 방향 가운데 지금 든 각도에서 덜 도는 쪽으로.</summary>
-    IEnumerator Stack(LoosePart part, int i)
+    IEnumerator Stack(LoosePart part, int i, float seconds)
     {
         float turn = i % 2 == 0 ? stackTurn : -stackTurn;
         if (_pinching)   // 손끝으로 든 보석은 돌리지 않고 그대로 얹음(손목이 꺾이지 않게)
         {
             part.Yaw = Mathf.DeltaAngle(left.PalmTop.rotation.eulerAngles.y, part.Body.eulerAngles.y);
-            return Move(part, () => Slot(i, part));
+            return Move(part, () => Slot(i, part), seconds);
         }
         part.Yaw = 90f + turn;
         float angle = Quaternion.Angle(part.Body.rotation, Slot(i, part).rotation);
         part.Yaw = turn - 90f;
         if (Quaternion.Angle(part.Body.rotation, Slot(i, part).rotation) > angle) part.Yaw = 90f + turn;
-        return Move(part, () => Slot(i, part));
+        return Move(part, () => Slot(i, part), seconds);
     }
 
     /// <summary>손바닥 위 i번째 파츠의 자세: 아래 것들 위에 얹고 긴 쪽을 옆으로.</summary>
@@ -209,7 +225,7 @@ public class PartCarry : MonoBehaviour
         var point = _pinching ? viewer.TransformPoint(pinchPosition) : viewer.TransformPoint(wristPosition) + right.WristToGrip(right.OreRotation);
         if (_blend < 1f)
         {
-            _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);
+            _blend = Mathf.Min(1f, _blend + Time.deltaTime / _liftSeconds);
             float s = _blend * _blend * (3f - 2f * _blend);
             point = Vector3.Lerp(_from.position, point, s);
             rotation = Quaternion.Slerp(_from.rotation, rotation, s);

@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>북쪽 벽 두 창구와 게시판. 접수 창구 = 주문 한 건 받기(받는 순간 도안·요구 수치를 뽑아 납품까지 유지, 이미 있으면 안내 없이 E 무시). 납품·판매 창구 = 든 칼날·검을 주문과 비교해 판매(거절이면 검·계약 그대로),
 /// 빈손이면 안내도 동작도 없음(광석 구매는 상점 ShopCounter). 조준·E는 DesktopControls가 넘기고, 판정은 ContractJudge, 돈은 Purse, 표시는 TradeHud·InteractionHud.
-/// 게시판 = 수리 의뢰(RepairDesk) 고르기. 제작 주문과 수리는 합쳐 한 번에 한 건이고, 맡은 검은 납품 창구에서 돌려주고 보수를 받는다(조건 미달이면 검·의뢰 그대로).
+/// 게시판 = 수리 의뢰(RepairDesk) 고르기. 플레이어의 제작 주문과 수리는 합쳐 한 번에 한 건이고(조수가 맡은 수리는 따로라 제작 주문은 함께 받을 수 있음), 맡은 검은 납품 창구에서 돌려주고 보수를 받는다(조건 미달이면 검·의뢰 그대로).
 /// 판매는 확정 순간 잠가(_selling) 검 인도와 보상 지급을 한 번만 한다.</summary>
 public class TradeCounter : MonoBehaviour
 {
@@ -37,6 +37,8 @@ public class TradeCounter : MonoBehaviour
     bool _selling;
 
     public Purse Purse => _purse;
+    /// <summary>납품한 검이 놓이는 자리.</summary>
+    public Vector3 DeliveryPoint => deliveryRest.position;
     /// <summary>받은 주문(없으면 null).</summary>
     public SwordOrder Order => _order;
     public bool Owns(WorkStation station) => station && (station == orderWindow || station == deliveryWindow || station == repair.Board);
@@ -99,8 +101,9 @@ public class TradeCounter : MonoBehaviour
 
     void AimBoard(bool use)
     {
-        hud.ShowPrompt(Free ? "prompt.repairs" : "");
-        if (use && Free) repair.OpenBoard();
+        bool can = Free && repair.Open;
+        hud.ShowPrompt(can ? "prompt.repairs" : "");
+        if (use && can) repair.OpenBoard();
     }
 
     void AimOrder(bool use)
@@ -160,12 +163,27 @@ public class TradeCounter : MonoBehaviour
     void Pay(int money, int fame)
     {
         tradeHud.HideOrder();
-        _purse.Earn(money, fame);
-        if (saleSource && saleClip) saleSource.PlayOneShot(saleClip, saleVolume);
-        if (saleBell) saleBell.Ring(true);
+        Earn(money, fame);
         ores.Sell();
         forging.SelectNext();
         _selling = false;
+    }
+
+    void Earn(int money, int fame)
+    {
+        _purse.Earn(money, fame);
+        if (saleSource && saleClip) saleSource.PlayOneShot(saleClip, saleVolume);
+        if (saleBell) saleBell.Ring(true);
+    }
+
+    /// <summary>조수가 맡은 검을 납품 창구에 돌려주고 보수를 받는다(정산 화면 없이 골드·소리만). 플레이어가 납품하는 중이면 false.</summary>
+    public bool DeliverHelp()
+    {
+        if (_selling) return false;
+        int pay = repair.HelperOrder.job.pay;
+        repair.CompleteHelp();
+        Earn(pay, 0);
+        return true;
     }
 
     SwordFacts Facts(OreView sword)

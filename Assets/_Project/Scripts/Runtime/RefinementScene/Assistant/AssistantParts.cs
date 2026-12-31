@@ -26,7 +26,7 @@ public class AssistantParts : MonoBehaviour
     [Tooltip("운반 그림이 없는 외형(JWG)에서 파츠를 둘 자리(그림의 왼쪽 위 기준 픽셀)")]
     [SerializeField] Vector2 plainHand = new Vector2(256f, 420f);
 
-    readonly List<Texture2D> _pictures = new List<Texture2D>();
+    readonly List<Texture> _pictures = new List<Texture>();
     MeshRenderer[] _plates;
     MaterialPropertyBlock _block;
     Vector2 _hand;
@@ -67,11 +67,11 @@ public class AssistantParts : MonoBehaviour
         Display();
     }
 
-    /// <summary>그림 하나를 든다(null = 빈손).</summary>
-    public void Show(Texture2D picture)
+    /// <summary>그림들을 든다(앞의 것이 맨 뒤, null은 건너뜀. 모두 null이면 빈손).</summary>
+    public void Show(params Texture[] pictures)
     {
         _pictures.Clear();
-        if (picture) _pictures.Add(picture);
+        foreach (var p in pictures) if (p) _pictures.Add(p);
         Count = _pictures.Count;
         Display();
     }
@@ -120,5 +120,5 @@ public class AssistantParts : MonoBehaviour
         return null;
     }
 
-    static int Area(Texture2D t) => t.width * t.height;
+    static int Area(Texture t) => t.width * t.height;
 }

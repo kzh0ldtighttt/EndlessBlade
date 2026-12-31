@@ -28,6 +28,8 @@ public sealed class ForgingSession
     public float Hits { get; private set; }
     /// <summary>0 = 원래 색, 1 = 새빨갛게 달아오름.</summary>
     public float Heat { get; private set; }
+    /// <summary>남은 작업 가능 온도: 다 달구면 1, 재가열해야 하는 하한(성형·담금질 준비 공통, NeedsReheat와 같은 값)에서 0.</summary>
+    public float WorkableHeat => Math.Max(0f, (Heat - _minHeat) / (1f - _minHeat));
     /// <summary>담금질로 오른 내구도 단계 = 마친 담금질 횟수(담금질을 마칠 때 한 번 +1, 최대 maxQuenches).</summary>
     public int Durability { get; private set; }
     /// <summary>이번 담금질 회차의 모루 추가 타격 수(0~temperHits, 보너스는 소수일 수 있음). 담금질하면 0으로.</summary>

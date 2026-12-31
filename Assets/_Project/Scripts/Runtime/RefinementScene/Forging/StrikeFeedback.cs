@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>망치가 소재에 닿은 프레임의 반응: 금속음·불꽃·소재 떨림. 보너스 타격은 더 맑은 소리와 많은 불꽃(손·집게 떨림 없음),
-/// 일반 타격은 더 주황빛 불꽃에 집게를 쥔 왼손만 짧고 약하게 떤다(집게는 소재에 문 채). 담금질 준비 타격은 진행도(clarity)만큼 일반음에서 맑은 소리로 섞여 간다.
+/// 일반 타격은 더 주황빛 불꽃에 집게를 쥔 왼손만 짧고 약하게 떤다(집게는 소재에 문 채). 담금질 준비 타격도 타이밍을 맞추면 보너스, 놓치면 일반 타격의 반응이다.
 /// 소리는 지금 치는 광석의 묶음에서 무작위로 고르되 바로 앞에 쓴 것은 피한다.</summary>
 public class StrikeFeedback : MonoBehaviour
 {
@@ -12,7 +12,7 @@ public class StrikeFeedback : MonoBehaviour
     {
         [Tooltip("일반 타격")]
         public AudioClip[] hits;
-        [Tooltip("성공음(보너스 타격·담금질 준비 타격)")]
+        [Tooltip("성공음(보너스 위치·담금질 준비 타이밍을 맞춘 타격)")]
         public AudioClip[] bonuses;
         [NonSerialized] public int lastHit = -1, lastBonus = -1;
     }
@@ -37,14 +37,12 @@ public class StrikeFeedback : MonoBehaviour
     public void SetDown() => Sound(setDown, ref _lastSetDown, setDownVolume);
 
     /// <param name="oreIndex">지금 치는 광석(OreSet 순서)</param>
-    /// <param name="clarity">0~1 = 담금질 준비 타격의 맑기(일반음과 맑은 소리를 그 비율로 섞음), 음수 = 기존 판정(bonus)대로</param>
-    public void Play(int oreIndex, Vector3 at, float strength, bool bonus, OreShake oreShake, float clarity = -1f)
+    public void Play(int oreIndex, Vector3 at, float strength, bool bonus, OreShake oreShake)
     {
         float volume = Mathf.Lerp(0.6f, 1f, strength);
-        float clear = clarity >= 0f ? clarity : bonus ? 1f : 0f;   // 성공음 비율
         var set = oreSounds[oreIndex];
-        if (clear < 1f) Sound(set.hits, ref set.lastHit, volume * (1f - clear));
-        if (clear > 0f) Sound(set.bonuses, ref set.lastBonus, volume * clear);
+        if (bonus) Sound(set.bonuses, ref set.lastBonus, volume);
+        else Sound(set.hits, ref set.lastHit, volume);
         sparks.Play(at, strength, bonus ? bonusSparks : 1f, bonus ? null : hitSparkColor);
         if (oreShake) oreShake.Kick(strength);
         if (!bonus && tongsHand) tongsHand.Jolt();

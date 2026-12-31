@@ -11,8 +11,10 @@ public class StrikeGuide : MonoBehaviour
     [SerializeField] OreSet ores;
     [Tooltip("표시 오브젝트(원석의 자식, 콜라이더 없음, 반투명 재질)")]
     [SerializeField] Transform marker;
-    [Tooltip("표시에서 이 거리(m) 안을 눌러야 보너스")]
-    [SerializeField, Min(0.01f)] float acceptRadius = 0.07f;
+    [Tooltip("표시에서 이 거리(m) 안을 눌러야 보너스(원석일 때)")]
+    [SerializeField, Min(0.01f)] float acceptRadius = 0.05f;
+    [Tooltip("재료가 최종 길이까지 펴지는 동안 서서히 커지는 배율: 보이는 원, 판정 거리")]
+    [SerializeField, Min(1f)] float markerGrowth = 1.3f, acceptGrowth = 1.5f;
     [Tooltip("표시가 새로 뜬 뒤 보너스를 받는 시간(초). 이때 표시가 완전히 사라진다")]
     [SerializeField, Min(0f)] float bonusSeconds = 1f;
     [Tooltip("표시가 완전히 보이는 시간(초). 그 뒤 bonusSeconds까지 서서히 사라짐")]
@@ -24,8 +26,8 @@ public class StrikeGuide : MonoBehaviour
     [SerializeField, Min(0f)] float pulseSpeed = 5f;
     [SerializeField, Range(0f, 0.6f)] float pulseAmount = 0.25f;
 
-    Vector3 _baseScale;
-    float _progress = -1f, _shownAt;
+    Vector3 _baseScale, _size;
+    float _progress = -1f, _shownAt, _accept;
     OreView _on;   // 표시를 붙인 광석
     Vector3 _local;   // 표시한 점(원석 로컬, 윗면)
     BonusWindow _bonus;
@@ -52,7 +54,10 @@ public class StrikeGuide : MonoBehaviour
         _on = ore;
         if (marker.parent != ore.transform) marker.SetParent(ore.transform, false);   // 광석을 바꾸면 표시도 옮겨 붙임
         _local = ore.transform.InverseTransformPoint(ore.SurfacePoint(ore.FrontLocal(progress)));
-        var pose = ore.PatchOver(_local, Mathf.Max(_baseScale.x, _baseScale.z) * 0.5f * (1f + pulseAmount), maxTilt, margin);   // 가장 커졌을 때 반지름 기준
+        float spread = Mathf.Clamp01(progress), size = Mathf.Lerp(1f, markerGrowth, spread);   // 1 = 최종 길이
+        _accept = acceptRadius * Mathf.Lerp(1f, acceptGrowth, spread);
+        _size = Vector3.Scale(_baseScale, new Vector3(size, 1f, size));
+        var pose = ore.PatchOver(_local, Mathf.Max(_size.x, _size.z) * 0.5f * (1f + pulseAmount), maxTilt, margin);   // 가장 커졌을 때 반지름 기준
         marker.localPosition = pose.position;
         marker.localRotation = pose.rotation;
         marker.gameObject.SetActive(true);
@@ -69,7 +74,7 @@ public class StrikeGuide : MonoBehaviour
 
     /// <summary>지금 누른 점이 표시 근처이고 제한 시간 안이면 true(표시마다 한 번).</summary>
     public bool ClaimBonus(Vector3 worldPoint) =>
-        _progress >= 0f && (worldPoint - ore.transform.TransformPoint(_local)).sqrMagnitude <= acceptRadius * acceptRadius
+        _progress >= 0f && (worldPoint - ore.transform.TransformPoint(_local)).sqrMagnitude <= _accept * _accept
         && _bonus.Claim(Time.time, bonusSeconds);
 
     void Update()
@@ -78,7 +83,7 @@ public class StrikeGuide : MonoBehaviour
         float age = Time.time - _shownAt;
         if (age >= bonusSeconds) { marker.gameObject.SetActive(false); return; }   // 시간이 지나면 사라짐(같은 진행도로는 다시 안 뜸)
         SetAlpha(age <= solidSeconds ? 1f : 1f - (age - solidSeconds) / Mathf.Max(0.01f, bonusSeconds - solidSeconds));
-        marker.localScale = _baseScale * (1f + pulseAmount * Mathf.Sin(Time.time * pulseSpeed));
+        marker.localScale = _size * (1f + pulseAmount * Mathf.Sin(Time.time * pulseSpeed));
     }
 
     void SetAlpha(float alpha)

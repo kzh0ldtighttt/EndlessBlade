@@ -150,7 +150,7 @@ public static class SettingsWindowSetup
         {
             Line(toggle.gameObject, 6f);
             Size(toggle.transform, -1f, RowHeight);
-            Size(toggle.transform.Find("Radio"), 22f, 22f);
+            Size(toggle.transform.Find("Radio"), 22f, 22f).preferredHeight = 22f;   // 비우면 그림 원본 높이(128)로 늘어남
             Wrap(toggle.transform.Find("Label").GetComponent<Text>());
         }
     }

@@ -766,6 +766,22 @@ public class ForgingSessionTests
     }
 
     [Test]
+    public void WorkableHeat_FullWhenHot_EmptyAtReheatLimit()
+    {
+        var s = new ForgingSession(2, 2, 2, 2, 10f, 0.25f, 1f, 3f, new System.Random(1));
+        s.ToolsReady();
+        s.TryBegin(ForgeTarget.Ore);
+        s.Finish();
+        s.Tick(1f, true);
+        Assert.AreEqual(1f, s.WorkableHeat, 1e-4f);
+        s.Tick(3.75f);
+        Assert.AreEqual(0.5f, s.WorkableHeat, 1e-4f, "1과 하한 0.25의 가운데");
+        s.Tick(3.76f);
+        Assert.AreEqual(0f, s.WorkableHeat);
+        Assert.IsTrue(s.NeedsReheat);
+    }
+
+    [Test]
     public void Fill_SetsAllCellsAndProgress()
     {
         var map = new GrindMap(new[] { 1f, 3f, 2f, 2f });

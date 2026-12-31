@@ -145,8 +145,8 @@ public class TradeHud : MonoBehaviour
         ResultOpen = _revealing = true;
         yield return Step(resultPay, s.basePay, "{0}");
         if (s.timeBonus > 0) yield return Step(resultTime, s.timeBonus, "+{0}");
-        yield return Step(resultGrind, s.grindBonus, "+{0}");
         yield return Step(resultQuench, s.quenchBonus, "+{0}");
+        yield return Step(resultGrind, s.grindBonus, "+{0}");
         if (s.gemPay > 0) yield return Step(resultGem, s.gemPay, "+{0}");
         yield return Step(resultTotal, s.Total, "= {0}");
         yield return Step(resultFame, s.fame, "+{0}");

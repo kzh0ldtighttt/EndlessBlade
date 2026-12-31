@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>왼쪽 위 도안(칼날 윤곽) 아이콘. 양피지를 조준하면 그 도안을, 아니면 작업 중인 재료의 도안을 보이고, 재료가 달궈진 만큼 칼끝 쪽으로 달군 색을 채운다.</summary>
+/// <summary>왼쪽 위 도안(칼날 윤곽) 아이콘. 양피지를 조준하면 그 도안을, 아니면 작업 중인 재료의 도안을 보이고, 남은 작업 가능 온도(다 달구면 가득, 재가열 하한에서 빔)만큼 칼끝 쪽으로 달군 색을 채운다.</summary>
 public class DesignIcon : MonoBehaviour
 {
     [SerializeField] RawImage icon;
@@ -24,7 +24,7 @@ public class DesignIcon : MonoBehaviour
         Draw();
     }
 
-    /// <summary>작업 중인 재료의 도안(null = 없음)과 달궈진 정도(0~1).</summary>
+    /// <summary>작업 중인 재료의 도안(null = 없음)과 남은 작업 가능 온도(0~1).</summary>
     public void ShowWorking(Texture design, float heat01)
     {
         heat01 = Mathf.Ceil(heat01 * 100f) / 100f;   // 끊어서 바꿔 캔버스를 매 프레임 다시 그리지 않음

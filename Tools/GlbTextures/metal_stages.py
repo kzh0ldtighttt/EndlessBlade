@@ -21,6 +21,7 @@ MODELS, OUT = "Assets/_Project/Art/Models/", os.path.join(ROOT, "SourceArt/Metal
 BLENDER = "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe"
 GOLD = np.array((1.0, 0.50, 0.065))   # 선형. 흰 조명·밝은 반사에서도 옅어지지 않게 실제 금(1.0, 0.71, 0.29)보다 짙게
 COPPER = np.array((0.95, 0.30, 0.13))   # 선형. 원래 색은 어두운 회갈색이라 철과 구분되지 않았음
+ORM_BASED = ("Refinement/AssemblyStation/AsmIron", "Refinement/AssemblyStation/AsmRest", "Refinement/DyeStation/DyeIron")   # 처음부터 금속으로 만든 모델: 마스크 = 자기 ORM의 metallic, 구리만
 TONE = (0, 5, 50, 95, 100), (0.14, 0.34, 0.50, 0.78, 0.90)   # 기준 쇠 밝기의 백분위 → 구리·금 밝기(사이는 sRGB 밝기로 이음)
 LUMA = (0.2126, 0.7152, 0.0722)
 
@@ -84,9 +85,20 @@ def stages(name, tmp, ref_q):
     return row
 
 
+def copper_from_orm(name, ref_q):
+    d, b = gt.read_glb(os.path.join(ROOT, MODELS, name + ".glb")); base = os.path.basename(name)
+    now = np.asarray(Image.open(io.BytesIO(gt.image_bytes(d, b, gt.base_color(d)))).convert("RGB")); lin = to_linear(now / 255.0)
+    metal = texture(d, b, d["materials"][0]["pbrMetallicRoughness"]["metallicRoughnessTexture"])[..., 2] / 255.0
+    k = ((metal / metal.max() - 0.3) / 0.4).clip(0, 1)[..., None]; assert now.shape[:2] == metal.shape and (k > 0.99).mean() > 0.1, base
+    tone = np.interp(to_srgb(lin @ LUMA), to_srgb(ref_q[list(TONE[0])]), TONE[1])[..., None]
+    new = np.where(k > 0, np.round(to_srgb((1 - k) * lin + k * tone * COPPER).clip(0, 1) * 255), now).astype(np.uint8)
+    Image.fromarray(new).save(os.path.join(OUT, base + "_0_Copper.png"), optimize=True)
+    print(f"{base} | 쇠 {(k > 0.5).mean():.0%} | 쇠 평균 sRGB 구리 {new[k[..., 0] > 0.99].mean(0).round().astype(int).tolist()}")
+
+
 if __name__ == "__main__":
     render = "--render" in sys.argv; tmp, *names = [a for a in sys.argv[1:] if a != "--render"]
-    if unknown := [n for n in names if not any(p.endswith("/" + n) for p in mp.PARTS)]: sys.exit(f"PARTS에 없음: {unknown}")
+    if unknown := [n for n in names if not any(p.endswith("/" + n) for p in (*mp.PARTS, *ORM_BASED))]: sys.exit(f"PARTS에 없음: {unknown}")
     os.makedirs(tmp, exist_ok=True); os.makedirs(os.path.join(OUT, "review"), exist_ok=True)
     index = os.path.join(OUT, "index.json"); rows = {}
     if names and os.path.exists(index):
@@ -94,6 +106,8 @@ if __name__ == "__main__":
     ref_q, _ = mp.reference(os.path.join(ROOT, MODELS))
     todo = [p for p in mp.PARTS if not names or os.path.basename(p) in names]
     for p in todo: rows[os.path.basename(p)] = stages(p, tmp, ref_q)
+    for p in ORM_BASED:
+        if not names or os.path.basename(p) in names: copper_from_orm(p, ref_q)
     with open(index, "w", encoding="utf-8") as f: json.dump(list(rows.values()), f, ensure_ascii=False, indent=1)
     if render:
         for p in todo:

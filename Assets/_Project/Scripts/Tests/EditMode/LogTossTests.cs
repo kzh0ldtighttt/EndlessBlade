@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>화구에 던진 장작: 미는 속도 그대로 떠나고, 솟지 않으며, 턱·옆벽·투입구를 지나간다.</summary>
 public class LogTossTests
 {
-    const float Length = 0.36f, Radius = 0.045f;
+    const float Length = 0.306f, Radius = 0.03825f;
     static readonly Rect Bed = new Rect(-0.42f, -0.28f, 0.82f, 0.7f);
     static readonly HearthShape Hearth = new HearthShape
     {

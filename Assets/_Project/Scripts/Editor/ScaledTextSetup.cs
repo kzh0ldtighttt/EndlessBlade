@@ -49,9 +49,9 @@ public static class ScaledTextSetup
         int n = 0;
         foreach (var text in root.GetComponentsInChildren<Text>(true))
         {
-            if (text.GetComponent<ScaledText>() || text.transform.parent.name == "PH_PauseButton") continue;   // 일시 정지 버튼의 II는 글자가 아니라 그림 대신
+            if (text.GetComponent<ScaledText>() || (text.transform.parent && text.transform.parent.name == "PH_PauseButton")) continue;   // 일시 정지 버튼의 II는 글자가 아니라 그림 대신
             var so = new SerializedObject(text.gameObject.AddComponent<ScaledText>());
-            so.FindProperty("grows").boolValue = text.horizontalOverflow == HorizontalWrapMode.Overflow || text.transform.parent.GetComponent<LayoutGroup>();
+            so.FindProperty("grows").boolValue = text.horizontalOverflow == HorizontalWrapMode.Overflow || (text.transform.parent && text.transform.parent.GetComponent<LayoutGroup>());
             so.ApplyModifiedPropertiesWithoutUndo();
             n++;
         }

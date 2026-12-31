@@ -14,7 +14,7 @@ public class ForgeLogs : MonoBehaviour
     [Tooltip("화구 안쪽 치수. 장작 받침 높이도 여기서 정함")]
     [SerializeField] HearthShape shape;
     [Tooltip("장작 길이·반지름(m)")]
-    [SerializeField, Min(0.01f)] float length = 0.36f, radius = 0.045f;
+    [SerializeField, Min(0.01f)] float length = 0.306f, radius = 0.03825f;
     [Tooltip("던질 때 무작위로 골라 보는 자리 수. 클수록 낮고 넓게 쌓임")]
     [SerializeField, Range(1, 20)] int tries = 8;
     [Tooltip("턱·벽에 걸리지 않고 날아들 자리를 찾아 보는 수")]

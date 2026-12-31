@@ -169,6 +169,7 @@ public static class SettingsWindowSetup
             toggles[i].name = "Mode_" + (ScreenMode)i;
             var text = toggles[i].transform.Find("Label").GetComponent<Text>();
             text.font = row.Find("Label").GetComponent<Text>().font;   // 언어 버튼은 언어마다 글꼴이 고정돼 있음
+            text.fontSize = 16;   // 일본어 세 이름이 한 줄에 들어가는 크기(폭 288 / 308)
             Key(text, "setting.screenMode." + i);
             list.GetArrayElementAtIndex(i).objectReferenceValue = toggles[i];
         }

@@ -2923,6 +2923,7 @@ GameObject:
   - component: {fileID: 5827956680367471171}
   - component: {fileID: 1805240751260568655}
   - component: {fileID: 5239468879201883800}
+  - component: {fileID: 4890539136439713916}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -3004,6 +3005,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::LocalizedText
   key: dye.guard
+--- !u!114 &4890539136439713916
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6317478113256435585}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 0
 --- !u!1 &6331356410999138079
 GameObject:
   m_ObjectHideFlags: 0
@@ -3181,6 +3195,7 @@ GameObject:
   - component: {fileID: 1299338445953630792}
   - component: {fileID: 5843576321312405294}
   - component: {fileID: 8216128314657394785}
+  - component: {fileID: 8836253421344094794}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -3262,6 +3277,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::LocalizedText
   key: dye.handle
+--- !u!114 &8836253421344094794
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6381617106144202337}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 0
 --- !u!1 &6779617521709610184
 GameObject:
   m_ObjectHideFlags: 0

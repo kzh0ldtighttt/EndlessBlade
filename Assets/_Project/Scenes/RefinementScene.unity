@@ -627,8 +627,6 @@ MonoBehaviour:
   assistantMenu: {fileID: 691163972}
   reach: {fileID: 12358290}
   sound: {fileID: 9375798}
-  hanging:
-  - {fileID: 0}
   degreesPerPixel: 0.1
 --- !u!114 &12358287
 MonoBehaviour:
@@ -8692,6 +8690,7 @@ GameObject:
   - component: {fileID: 474143395}
   - component: {fileID: 474143394}
   - component: {fileID: 474143397}
+  - component: {fileID: 474143398}
   m_Layer: 0
   m_Name: TestModeNotice
   m_TagString: Untagged
@@ -8788,6 +8787,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::LocalizedText
   key: 
+--- !u!114 &474143398
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 474143392}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 0
 --- !u!1 &496621681
 GameObject:
   m_ObjectHideFlags: 0
@@ -23655,13 +23667,13 @@ MonoBehaviour:
     - from: 0
       thickness: 1
     - from: 0.15
-      thickness: 1
+      thickness: 0.97
     - from: 0.4
       thickness: 0.92
     - from: 0.68
-      thickness: 0.6
+      thickness: 0.74
     - from: 0.88
-      thickness: 0.3
+      thickness: 0.36
     turn: {x: 0.5, y: 2}
     crumbleFrom: 0.97
     crumbled: 0.1
@@ -44483,6 +44495,7 @@ GameObject:
   - component: {fileID: 1609915129}
   - component: {fileID: 1609915128}
   - component: {fileID: 1609915127}
+  - component: {fileID: 1609915130}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -44566,6 +44579,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1609915125}
   m_CullTransparentMesh: 1
+--- !u!114 &1609915130
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1609915125}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1001 &1611973842
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -53109,6 +53135,7 @@ GameObject:
   - component: {fileID: 2116236886}
   - component: {fileID: 2116236885}
   - component: {fileID: 2116236884}
+  - component: {fileID: 2116236887}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -53192,6 +53219,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2116236882}
   m_CullTransparentMesh: 1
+--- !u!114 &2116236887
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2116236882}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &2118062334
 GameObject:
   m_ObjectHideFlags: 0

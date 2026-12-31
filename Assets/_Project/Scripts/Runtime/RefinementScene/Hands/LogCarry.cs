@@ -28,7 +28,7 @@ public class LogCarry : MonoBehaviour
     [Tooltip("장작이 더미·화구에 닿는 소리")]
     [SerializeField] DropImpact drops;
     [Tooltip("손가락으로 감싸는 반지름(m)")]
-    [SerializeField, Min(0.005f)] float gripRadius = 0.04f;
+    [SerializeField, Min(0.005f)] float gripRadius = 0.034f;
     [Tooltip("들고 다닐 때 손목의 카메라 기준 위치(m). HandCarry와 같은 값")]
     [SerializeField] Vector3 wristPosition = new Vector3(0.212f, -0.169f, 0.422f);
     [SerializeField, Min(0.05f)] float moveSeconds = 0.5f;

@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 5009715550521494980}
   - component: {fileID: 2970195951747134380}
   - component: {fileID: 5507279332526823099}
+  - component: {fileID: 4439300375590610097}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -93,6 +94,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::LocalizedText
   key: pause.toTitle
+--- !u!114 &4439300375590610097
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2660626733756203092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 0
 --- !u!1 &3221708132678877502
 GameObject:
   m_ObjectHideFlags: 0
@@ -301,6 +315,7 @@ GameObject:
   - component: {fileID: 6768152191289652981}
   - component: {fileID: 12705989498572348}
   - component: {fileID: 124895002283329483}
+  - component: {fileID: 5664729310912532920}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -382,6 +397,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::LocalizedText
   key: pause.resume
+--- !u!114 &5664729310912532920
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4418089979791290822}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 0
 --- !u!1 &6062520242386995042
 GameObject:
   m_ObjectHideFlags: 0
@@ -394,6 +422,7 @@ GameObject:
   - component: {fileID: 321127530177717426}
   - component: {fileID: 8071789783522056800}
   - component: {fileID: 2188064080342783293}
+  - component: {fileID: 1104142028166083932}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -475,6 +504,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::LocalizedText
   key: pause.settings
+--- !u!114 &1104142028166083932
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6062520242386995042}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 0
 --- !u!1 &6884924420239878842
 GameObject:
   m_ObjectHideFlags: 0
@@ -1288,6 +1330,7 @@ MonoBehaviour:
   menu: {fileID: 7263207832613818751}
   settings: {fileID: 4847574215483409642}
   settingsButton: {fileID: 4025514882346940879}
+  backButton: {fileID: 6061382291511968594}
   source: {fileID: 5671647693843061936}
   click: {fileID: 8300000, guid: f191aa590f0154c429d5f1f68ca19cf7, type: 3}
   clickVolume: 0.8
@@ -1373,11 +1416,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8720219766307749289, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 648
+      value: 700
       objectReference: {fileID: 0}
     - target: {fileID: 8720219766307749289, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 368
+      value: 474
       objectReference: {fileID: 0}
     - target: {fileID: 8720219766307749289, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1445,6 +1488,17 @@ GameObject:
 --- !u!114 &4869989568539312219 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 2314430905061844193, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
+  m_PrefabInstance: {fileID: 7172878579527673018}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+--- !u!114 &6061382291511968594 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4005235007779727336, guid: 16332e3ba3cfec541a28364cc6fe92f5, type: 3}
   m_PrefabInstance: {fileID: 7172878579527673018}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}

@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>무작위로 던져 쌓은 장작: 화구 안에 머물고, 뜨지 않고, 아래 것이 빠지면 내려앉는다.</summary>
 public class LogHeapTests
 {
-    const float Floor = 0.7f, Length = 0.36f, Radius = 0.045f;
+    const float Floor = 0.7f, Length = 0.306f, Radius = 0.03825f;
     static readonly Rect Bed = new Rect(-0.42f, -0.28f, 0.82f, 0.7f);
 
     static LogHeap Pile(int seed, int count)

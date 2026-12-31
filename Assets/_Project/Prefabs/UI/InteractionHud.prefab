@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 5906341520212440630}
   - component: {fileID: 2892531028978573994}
   - component: {fileID: 2979286714444269792}
+  - component: {fileID: 4871010116001256448}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -95,6 +96,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &4871010116001256448
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 115614265060400612}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &376040255397946314
 GameObject:
   m_ObjectHideFlags: 0
@@ -107,6 +121,7 @@ GameObject:
   - component: {fileID: 3155380412607544516}
   - component: {fileID: 6458353046818396184}
   - component: {fileID: 3409945511608931026}
+  - component: {fileID: 2677815127224570587}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -190,6 +205,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &2677815127224570587
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 376040255397946314}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &415717735697099500
 GameObject:
   m_ObjectHideFlags: 0
@@ -412,6 +440,7 @@ GameObject:
   - component: {fileID: 3983647811303713651}
   - component: {fileID: 194369555774851708}
   - component: {fileID: 3941023881031696192}
+  - component: {fileID: 1585917986667499691}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -495,6 +524,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &1585917986667499691
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 570166683270013683}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &654369976799888865
 GameObject:
   m_ObjectHideFlags: 0
@@ -827,6 +869,7 @@ GameObject:
   - component: {fileID: 1618460901126772213}
   - component: {fileID: 1795363856105086558}
   - component: {fileID: 1865573195396257758}
+  - component: {fileID: 3129207193466683181}
   m_Layer: 0
   m_Name: Prompt
   m_TagString: Untagged
@@ -923,6 +966,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EndlessBlade.Runtime::LocalizedText
   key: 
+--- !u!114 &3129207193466683181
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 891408623377494097}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 0
 --- !u!1 &969172237518929639
 GameObject:
   m_ObjectHideFlags: 0
@@ -1580,6 +1636,7 @@ GameObject:
   - component: {fileID: 6261532347375459923}
   - component: {fileID: 8317750952105782787}
   - component: {fileID: 1406736266298372875}
+  - component: {fileID: 1612081480749542352}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -1663,6 +1720,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &1612081480749542352
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1629034739341997540}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &1674984857393558373
 GameObject:
   m_ObjectHideFlags: 0
@@ -2027,6 +2097,7 @@ GameObject:
   - component: {fileID: 5379066935072039294}
   - component: {fileID: 4625860561268737668}
   - component: {fileID: 1652877077992074752}
+  - component: {fileID: 3579299946049381318}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -2110,6 +2181,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &3579299946049381318
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2440177660935850130}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &2489988932125821636
 GameObject:
   m_ObjectHideFlags: 0
@@ -2122,6 +2206,7 @@ GameObject:
   - component: {fileID: 5028054229609925496}
   - component: {fileID: 1660697252648475697}
   - component: {fileID: 4884775164876693803}
+  - component: {fileID: 6916351811011356792}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -2205,6 +2290,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &6916351811011356792
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2489988932125821636}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &2592589824602895077
 GameObject:
   m_ObjectHideFlags: 0
@@ -2602,6 +2700,7 @@ GameObject:
   - component: {fileID: 1286350903547009380}
   - component: {fileID: 3639513060348222963}
   - component: {fileID: 3216249222407123561}
+  - component: {fileID: 6609855739265146666}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -2685,6 +2784,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &6609855739265146666
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3031769792562213880}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &3097451815002586435
 GameObject:
   m_ObjectHideFlags: 0
@@ -2964,6 +3076,7 @@ GameObject:
   - component: {fileID: 1712465654918778333}
   - component: {fileID: 3894655960999299456}
   - component: {fileID: 4449584065570699297}
+  - component: {fileID: 1861906524086355262}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -3047,6 +3160,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &1861906524086355262
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3536365264606038958}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &3852931772434709894
 GameObject:
   m_ObjectHideFlags: 0
@@ -3632,6 +3758,7 @@ GameObject:
   - component: {fileID: 1196943439330412236}
   - component: {fileID: 1415149743737865361}
   - component: {fileID: 4663898065744998441}
+  - component: {fileID: 3010756582373288135}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -3715,6 +3842,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &3010756582373288135
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4422797592469450486}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &4569929710177864636
 GameObject:
   m_ObjectHideFlags: 0
@@ -3727,6 +3867,7 @@ GameObject:
   - component: {fileID: 1391630059349726167}
   - component: {fileID: 2655856958821749841}
   - component: {fileID: 4545047509515041279}
+  - component: {fileID: 7806550700119695514}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -3810,6 +3951,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &7806550700119695514
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4569929710177864636}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &4709899943958528830
 GameObject:
   m_ObjectHideFlags: 0
@@ -4622,6 +4776,7 @@ GameObject:
   - component: {fileID: 8629592561270212294}
   - component: {fileID: 547984698460005758}
   - component: {fileID: 7668833848459705148}
+  - component: {fileID: 4645028713347778796}
   m_Layer: 0
   m_Name: Percent
   m_TagString: Untagged
@@ -4705,6 +4860,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &4645028713347778796
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5680119401223309906}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &5800134354705210016
 GameObject:
   m_ObjectHideFlags: 0
@@ -5245,6 +5413,7 @@ GameObject:
   - component: {fileID: 6680644879298170403}
   - component: {fileID: 2224475498094256972}
   - component: {fileID: 7815608675213999509}
+  - component: {fileID: 4024886531402247651}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -5328,6 +5497,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &4024886531402247651
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6716901289498888434}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &7037128321832162912
 GameObject:
   m_ObjectHideFlags: 0
@@ -5940,6 +6122,7 @@ GameObject:
   - component: {fileID: 596260738669519641}
   - component: {fileID: 132433073830007021}
   - component: {fileID: 7522696781868657315}
+  - component: {fileID: 7260686346128474122}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -6023,6 +6206,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &7260686346128474122
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7786881097775878840}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &7795741401662176011
 GameObject:
   m_ObjectHideFlags: 0
@@ -6119,6 +6315,7 @@ GameObject:
   - component: {fileID: 1705351261582580267}
   - component: {fileID: 8060201194992885144}
   - component: {fileID: 6970121503750159808}
+  - component: {fileID: 2135214284123114384}
   m_Layer: 0
   m_Name: CornerPrompt
   m_TagString: Untagged
@@ -6227,6 +6424,19 @@ CanvasGroup:
   m_Interactable: 0
   m_BlocksRaycasts: 0
   m_IgnoreParentGroups: 1
+--- !u!114 &2135214284123114384
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7833887721985890610}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 0
 --- !u!1 &7893200413042660900
 GameObject:
   m_ObjectHideFlags: 0
@@ -6535,6 +6745,7 @@ GameObject:
   - component: {fileID: 8331971665765318831}
   - component: {fileID: 6701652093865591621}
   - component: {fileID: 8369490238653483924}
+  - component: {fileID: 8221183952550930374}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -6618,6 +6829,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &8221183952550930374
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8142686120056561561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &8248691215076250753
 GameObject:
   m_ObjectHideFlags: 0
@@ -7076,6 +7300,7 @@ GameObject:
   - component: {fileID: 5619460167597581961}
   - component: {fileID: 4200969720157635844}
   - component: {fileID: 5031049457367903950}
+  - component: {fileID: 6825841364110432931}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -7159,6 +7384,19 @@ MonoBehaviour:
   m_EffectColor: {r: 0, g: 0, b: 0, a: 0.85}
   m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
+--- !u!114 &6825841364110432931
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8691709956046508113}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7780ca7996d3774c9916beb3d83faf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EndlessBlade.Runtime::ScaledText
+  grows: 1
 --- !u!1 &8788541687927162218
 GameObject:
   m_ObjectHideFlags: 0

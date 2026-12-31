@@ -101,7 +101,7 @@ public sealed class LooseParts
 
     public bool Overlap(in Footprint body)
     {
-        foreach (var p in _parts) if (Footprint.OnFloor(p.Body.position.y) && body.Overlaps(Footprint.Of(p.Touch))) return true;
+        foreach (var p in _parts) if (Footprint.OnFloor(p.Touch.bounds.min.y) && body.Overlaps(Footprint.Of(p.Touch))) return true;
         return false;
     }
 }

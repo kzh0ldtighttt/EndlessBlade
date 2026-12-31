@@ -106,7 +106,7 @@ public class OreSet : MonoBehaviour
     /// <summary>바닥에 놓인 광석이 body와 겹침(설비를 그 위에 놓지 못하게).</summary>
     public bool FloorBlocked(in Footprint body)
     {
-        for (int i = 0; i < ores.Length; i++) if (IsLoose(i) && Footprint.OnFloor(ores[i].transform.position.y) && body.Overlaps(Footprint.At(_loose[i], new Pose(ores[i].transform.position, ores[i].transform.rotation)))) return true;
+        for (int i = 0; i < ores.Length; i++) if (IsLoose(i) && Footprint.OnFloor(ores[i].Touch.bounds.min.y) && body.Overlaps(Footprint.At(_loose[i], new Pose(ores[i].transform.position, ores[i].transform.rotation)))) return true;
         return false;
     }
 

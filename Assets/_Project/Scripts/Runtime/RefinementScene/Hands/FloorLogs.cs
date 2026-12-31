@@ -49,7 +49,7 @@ public class FloorLogs
 
     public bool Overlap(in Footprint body)
     {
-        foreach (var l in _logs) if (Footprint.OnFloor(l.transform.position.y) && body.Overlaps(Footprint.Of(l))) return true;
+        foreach (var l in _logs) if (Footprint.OnFloor(l.bounds.min.y) && body.Overlaps(Footprint.Of(l))) return true;
         return false;
     }
 }

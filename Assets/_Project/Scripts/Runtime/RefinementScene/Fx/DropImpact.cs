@@ -16,8 +16,6 @@ public class DropImpact : MonoBehaviour
         public AudioSource sound;
         [Tooltip("튀는 높이 기준(m)")]
         [Min(0f)] public float hop = 0.015f;
-        [Tooltip("긴 축 양 끝이 들썩이는 각도 기준(도)")]
-        [Range(0f, 15f)] public float tilt = 4f;
         [Tooltip("닿은 뒤 가라앉기까지(초)")]
         [Min(0.05f)] public float seconds = 0.28f;
     }
@@ -48,8 +46,7 @@ public class DropImpact : MonoBehaviour
         {
             yield return null;
             k = Mathf.Min(1f, k + Time.deltaTime / feel.seconds);
-            var pose = LandingSettle.At(rest, landing.bounds, feel.hop, feel.tilt, k);
-            item.SetPositionAndRotation(pose.position, pose.rotation);
+            item.position = rest.position + Vector3.up * LandingSettle.Lift(feel.hop, k);
         }
     }
 

@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>조수의 난이도 1 수리(시킬 때만): 조수 거치대에서 전용 집게·망치를 들고 → 접수 창구에서 의뢰를 받아 손님 검을 들고 → 연마대에서 요구 연마율까지 갈고 → 도구를 걸고 → 납품 창구에 돌려준다.
 /// 도구는 플레이어 것과 별개다. 연마대는 가는 동안부터 비울 때까지 차지하고(WorkStation.Occupied), 플레이어가 쓰는 중이면 기다린다.
-/// 체력이 떨어지면 도구와 검을 조수 거치대에 두고 쉰 뒤 이어서 한다. '자유롭게'로 거두면 도구를 걸고 검을 접수 창구에 돌려준다(보수 없음).
+/// 체력이 떨어져도 맡은 의뢰는 납품까지 마치고, 그 뒤 조수 거치대 앞에서 쉰다. '자유롭게'로 거두면 도구를 걸고 검을 접수 창구에 돌려준다(보수 없음). 이미 다 간 검은 거두어도 납품한다.
 /// 다음에 할 일은 늘 지금 상태(도구·검이 어디 있는지, 연마율)에서 다시 고르므로, 길이 막히거나 끊겨도 검과 진행도는 그대로 남는다.</summary>
 [DefaultExecutionOrder(10)]   // 도착한 프레임에 바로 자세를 잡도록 AssistantWalker 다음에
 public class AssistantRepair : AssistantJob
@@ -20,15 +20,13 @@ public class AssistantRepair : AssistantJob
     [SerializeField] PlaceableProp grinderProp;
     [SerializeField] WorkMode work;
     [Tooltip("조수가 올리는 연마율(초당 %). 플레이어는 최고 속도로 초당 2%")]
-    [SerializeField, Min(0.01f)] float grindPercentPerSecond = 0.25f;
+    [SerializeField, Min(0.01f)] float grindPercentPerSecond = 0.325f;
     [Header("조수 거치대")]
     [SerializeField] PlaceableProp rack;
     [Tooltip("거치대 앞 설 자리(앞에서부터 갈 수 있는 곳)")]
     [SerializeField] Transform[] rackSpots;
     [Tooltip("거치대에 걸린 조수의 집게·망치(드는 동안 숨김)")]
     [SerializeField] GameObject tongs, hammer;
-    [Tooltip("쉬는 동안 검을 눕혀 두는 자리")]
-    [SerializeField] Transform swordRest;
     [Header("손에 든 모습")]
     [SerializeField] AssistantParts hands;
     [Tooltip("조수의 집게·망치 그림(조수 그림과 같은 배율)")]
@@ -44,8 +42,8 @@ public class AssistantRepair : AssistantJob
     const float Moved = 0.05f;                     // 설 자리가 이만큼 옮겨졌으면 다시 찾아감
 
     enum State { Wait, Travel, Handle, Grind, Rest, Pause }
-    enum Place { Rack, Desk, Wheel, Delivery }
-    enum Sword { None, Desk, Hand, Wheel, Rack }
+    enum Place { Rack, Desk, Wheel, Delivery, Break }   // Break = 쉬러 거치대 앞으로
+    enum Sword { None, Desk, Hand, Wheel }
 
     State _state;
     Place _goal;
@@ -81,7 +79,7 @@ public class AssistantRepair : AssistantJob
         {
             _leaving = true;
             if (_state == State.Grind) LiftFromWheel();
-            if (_state != State.Rest && !Taken) { Advance(); return; }
+            if (!Taken) { Advance(); return; }
         }
         if (Taken)   // 볼 꼬집기 등: 끝나고 풀려나면 이어서 함
         {
@@ -94,6 +92,7 @@ public class AssistantRepair : AssistantJob
         {
             case State.Travel:
                 if ((_spot.position - _spotAt).sqrMagnitude > Moved * Moved) Advance();
+                else if (_goal == Place.Break && (walker.Holding || Stuck())) Rest();
                 else if (Stuck()) Pause();
                 else if (walker.Holding) { _state = State.Handle; Handle(false); }
                 return;
@@ -117,30 +116,31 @@ public class AssistantRepair : AssistantJob
     /// <summary>지금 상태에서 다음에 갈 곳을 골라 떠난다. 갈 곳이 없으면 끝낸다.</summary>
     void Advance()
     {
-        if (stamina.Resting && !_tools && _sword != Sword.Hand) { Rest(); return; }
         if (!Choose()) { Finish(); return; }
+        if (_goal == Place.Break) stamina.BeginRest();
         bool wheel = _goal == Place.Wheel;
         if (wheel && WheelBusy) { Pause(); return; }
         Occupy(wheel);
         if (Head()) return;
-        if (_tools || desk.HelperOrder != null) Pause();
+        if (_goal == Place.Break) Rest();   // 거치대까지 못 가면 그 자리에서 쉼
+        else if (_tools || desk.HelperOrder != null) Pause();
         else Finish();   // 아직 아무것도 들지 않았으면 그만둠
     }
 
+    /// <summary>맡은 의뢰가 있으면 체력과 상관없이 그 의뢰부터 마친다. 다 간 검은 거두었어도 늘 납품한다.</summary>
     bool Choose()
     {
         bool order = desk.HelperOrder != null;
-        if (stamina.Resting) _goal = Place.Rack;
+        if (order && _sword == Sword.Desk) _goal = _leaving && _tools ? Place.Rack : Place.Desk;
+        else if (order && Ground) _goal = _tools ? Place.Rack : Place.Delivery;
         else if (_leaving)
         {
-            if (_tools || _sword == Sword.Rack) _goal = Place.Rack;
+            if (_tools) _goal = Place.Rack;
             else if (order) _goal = Place.Desk;
+            else if (stamina.Spent) _goal = Place.Break;
             else return false;
         }
         else if (!order) _goal = _tools ? Place.Desk : Place.Rack;
-        else if (_sword == Sword.Desk) _goal = Place.Desk;
-        else if (_sword == Sword.Rack) _goal = Place.Rack;
-        else if (Ground) _goal = _tools ? Place.Rack : Place.Delivery;
         else _goal = _tools ? Place.Wheel : Place.Rack;
         return true;
     }
@@ -150,6 +150,7 @@ public class AssistantRepair : AssistantJob
         switch (_goal)
         {
             case Place.Rack:
+            case Place.Break:
                 foreach (var s in rackSpots) if (Head(s, rack.transform.position)) return true;
                 return false;
             case Place.Desk: return Head(orderSpot, desk.RestPoint);
@@ -173,14 +174,12 @@ public class AssistantRepair : AssistantJob
         switch (_goal)
         {
             case Place.Rack:
-                bool put = _leaving || stamina.Resting || (desk.HelperOrder != null && Ground);
+                bool put = _leaving || (desk.HelperOrder != null && Ground);
                 if (_tools == put)
                 {
                     _tools = !put;
                     if (put) { sound.StowTongs(); sound.StowHammer(); } else sound.PickTool();
                 }
-                if (stamina.Resting && _sword == Sword.Hand) PutSword(Sword.Rack);
-                else if (!stamina.Resting && _sword == Sword.Rack) PutSword(Sword.Hand);
                 break;
             case Place.Desk:
                 if (_leaving) { _sword = Sword.None; if (desk.HelperOrder != null) desk.CompleteHelp(); }
@@ -215,8 +214,8 @@ public class AssistantRepair : AssistantJob
         grinder.Help(on ? grindPercentPerSecond / 100f : 0f);
         if (!on) return;
         walker.Work(HandleStep.BenchGrab, grinder.AxlePoint);
-        bool spent = stamina.Spend(Time.deltaTime);
-        if (!spent && !Ground) return;
+        stamina.Spend(Time.deltaTime);
+        if (!Ground) return;
         LiftFromWheel();
         Advance();
     }
@@ -235,7 +234,6 @@ public class AssistantRepair : AssistantJob
     {
         _sword = at;
         var body = ores.Loan.transform;
-        if (at == Sword.Rack) body.SetPositionAndRotation(swordRest.position, swordRest.rotation);
         body.gameObject.SetActive(at != Sword.Hand);
         drops.Knock(DropKind.Blade, at == Sword.Hand ? walker.Feet + Vector3.up : body.position, swordVolume);
     }
@@ -271,7 +269,6 @@ public class AssistantRepair : AssistantJob
     void Pause()
     {
         Occupy(false);
-        if (stamina.Resting) stamina.Settle();   // 거치대까지 못 가면 그 자리에서 쉼
         walker.Hold(null);
         MarkTrip();
         _wait = retrySeconds;

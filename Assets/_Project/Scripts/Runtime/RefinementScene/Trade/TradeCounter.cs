@@ -176,10 +176,10 @@ public class TradeCounter : MonoBehaviour
         if (saleBell) saleBell.Ring(true);
     }
 
-    /// <summary>조수가 맡은 검을 납품 창구에 돌려주고 보수를 받는다(정산 화면 없이 골드·소리만). 플레이어가 납품하는 중이면 false.</summary>
+    /// <summary>조수가 맡은 검을 납품 창구에 돌려주고 보수를 받는다(정산 화면 없이 골드·소리만). 맡은 의뢰가 없거나 플레이어가 납품하는 중이면 false.</summary>
     public bool DeliverHelp()
     {
-        if (_selling) return false;
+        if (_selling || repair.HelperOrder == null) return false;
         int pay = repair.HelperOrder.job.pay;
         repair.CompleteHelp();
         Earn(pay, 0);

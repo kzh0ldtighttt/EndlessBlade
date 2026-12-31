@@ -15,19 +15,29 @@ public readonly struct Footprint
         _y = new Vector2(Mathf.Sin(r), Mathf.Cos(r));
     }
 
-    /// <summary>로컬 영역 local(x, z)을 pose(수평 회전만)에 놓은 자리.</summary>
+    /// <summary>로컬 영역 local(x, z)을 pose(수평 각도만 봄)에 놓은 자리. 기울어진 물건은 Shadow로 구한 영역을 준다.</summary>
     public static Footprint At(Rect local, Pose pose)
     {
-        var c = pose.position + pose.rotation * new Vector3(local.center.x, 0f, local.center.y);
-        return new Footprint(new Vector2(c.x, c.z), local.size * 0.5f, pose.rotation.eulerAngles.y);
+        float yaw = pose.rotation.eulerAngles.y;
+        var c = pose.position + Quaternion.Euler(0f, yaw, 0f) * new Vector3(local.center.x, 0f, local.center.y);
+        return new Footprint(new Vector2(c.x, c.z), local.size * 0.5f, yaw);
     }
 
-    /// <summary>바닥에 누운 판정 상자의 자리.</summary>
+    /// <summary>rotation만큼 돌아간 상자 box(물건 기준)를 위에서 내려다본 영역(물건 원점 기준, 수평 각도만큼 돌린 축).</summary>
+    public static Rect Shadow(Bounds box, Quaternion rotation)
+    {
+        var tilt = Quaternion.Inverse(Quaternion.Euler(0f, rotation.eulerAngles.y, 0f)) * rotation;
+        Vector3 c = tilt * box.center, x = tilt * Vector3.right * box.extents.x, y = tilt * Vector3.up * box.extents.y, z = tilt * Vector3.forward * box.extents.z;
+        float w = Mathf.Abs(x.x) + Mathf.Abs(y.x) + Mathf.Abs(z.x), d = Mathf.Abs(x.z) + Mathf.Abs(y.z) + Mathf.Abs(z.z);
+        return new Rect(c.x - w, c.z - d, 2f * w, 2f * d);
+    }
+
+    /// <summary>바닥에 놓인 판정 상자의 자리(기울어져 있어도 됨).</summary>
     public static Footprint Of(BoxCollider box)
     {
         var t = box.transform;
         Vector3 c = Vector3.Scale(box.center, t.lossyScale), s = Vector3.Scale(box.size, t.lossyScale);
-        return At(new Rect(c.x - s.x * 0.5f, c.z - s.z * 0.5f, s.x, s.z), new Pose(t.position, t.rotation));
+        return At(Shadow(new Bounds(c, s), t.rotation), new Pose(t.position, t.rotation));
     }
 
     /// <summary>높이 y에 놓인 물건이 설비 위가 아니라 바닥에 있음.</summary>

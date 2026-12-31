@@ -1,11 +1,11 @@
 """여러 GLB를 같은 조명·배율로 나란히 렌더(블렌더 백그라운드): 정면·측면·사선·밑면 한 장. 광석처럼 여러 종이 서로 구분되는지, 교체 전후가 어떻게 다른지 볼 때.
 
 실행(출력은 절대 경로):
-  "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe" -b --factory-startup --python Tools/ModelInspect/lineup_views.py -- <out.png> <a.glb> [b.glb ...] [--views front,side,q45,bottom] [--gray] [--no-normal] [--cell 420]
+  "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe" -b --factory-startup --python Tools/ModelInspect/lineup_views.py -- <out.png> <a.glb> [b.glb ...] [--views front,side,q45,bottom] [--gray | --silhouette] [--no-normal] [--cell 420]
 
 열 = 모델(적은 순서), 행 = 시점(--views 순서). 크기는 맞추지 않고 원본 배율 그대로라 크기 차이도 보인다.
   시점: front = 긴 축(glTF z) 끝에서, side = 긴 옆면, q45 = 플레이 때처럼 위 사선, top, bottom = 밑면
-  --gray: 재질 대신 회색(실루엣·요철만 비교), --no-normal: 노멀 맵을 끔(게임에서 노멀 맵을 쓰지 않는 원석용)
+  --silhouette: 조명 없는 단색(윤곽만 비교), --gray: 재질 대신 회색(실루엣·요철만 비교), --no-normal: 노멀 맵을 끔(게임에서 노멀 맵을 쓰지 않는 원석용)
 수치(접점 수·열린 엣지)는 inspect_glb.py.
 """
 import sys, math
@@ -19,8 +19,9 @@ def opt(name, default):
     return v
 views = opt("--views", "front,side,q45,bottom").split(",")
 cell = int(opt("--cell", "420"))
-gray, flat = "--gray" in argv, "--no-normal" in argv
-out, *files = [a for a in argv if a not in ("--gray", "--no-normal")]
+shape = "--silhouette" in argv
+gray, flat = shape or "--gray" in argv, "--no-normal" in argv
+out, *files = [a for a in argv if a not in ("--gray", "--silhouette", "--no-normal")]
 
 # 모델을 돌리는 행렬(카메라 = -y에서 정면, 블렌더 y = 긴 축)
 turn = lambda yaw, tilt: Matrix.Rotation(math.radians(tilt), 4, "X") @ Matrix.Rotation(math.radians(yaw), 4, "Z")
@@ -33,6 +34,9 @@ sc.view_settings.view_transform = "Standard"
 mat = bpy.data.materials.new("gray"); mat.use_nodes = True
 bsdf = mat.node_tree.nodes["Principled BSDF"]
 bsdf.inputs["Base Color"].default_value = (0.45, 0.45, 0.45, 1); bsdf.inputs["Roughness"].default_value = 0.6
+if shape:
+    e = mat.node_tree.nodes.new("ShaderNodeEmission"); e.inputs[0].default_value = (0.02, 0.02, 0.03, 1)
+    mat.node_tree.links.new(e.outputs[0], mat.node_tree.nodes["Material Output"].inputs[0])
 
 models, step = [], 0.0
 for f in files:

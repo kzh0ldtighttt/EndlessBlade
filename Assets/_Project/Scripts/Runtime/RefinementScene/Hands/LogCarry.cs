@@ -1,14 +1,19 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>빈 오른손으로 장작 더미에서 한 개를 들고 다니다 화로에 넣거나 더미에 되돌리거나 바닥에 떨어뜨린다(바닥의 장작은 FloorLogs). 조수가 나르는 장작(Lend → ThrowIn·TakeBack·LayDown)도 같은 재고와 던지는 길을 쓴다. 손목의 자리·각도는 맨손 광석(HandCarry)과 같고, 받침대에는 열린 위쪽으로만 드나들며, 손가락만 장작 굵기에 맞춰 감싼다. 더미의 수는 Woodpile이 세고, 손에 드는 장작은 이 오브젝트 하나를 켜고 꺼서 쓴다.</summary>
+/// <summary>장작을 들고 다니다 화로에 넣거나 더미에 되돌리거나 바닥에 떨어뜨린다(바닥의 장작은 FloorLogs). 하나는 오른손에 쥐고, 두 번째를 집으면 모두 위로 편 왼손바닥에 쌓으며(PalmLogs) 5개까지 든다. 넣고 되돌리고 놓는 것은 맨 위부터 하나씩이고 나머지는 손에 남는다.
+/// 조수가 나르는 장작(Lend → ThrowIn·TakeBack·LayDown)도 같은 재고와 던지는 길을 쓴다. 손목의 자리·각도는 맨손 광석(HandCarry)과 같고, 받침대에는 열린 위쪽으로만 드나들며, 손가락만 장작 굵기에 맞춰 감싼다. 더미의 수는 Woodpile이 센다.</summary>
 [DefaultExecutionOrder(100)]
 public class LogCarry : MonoBehaviour
 {
+    [Tooltip("오른손(집고 놓음)")]
     [SerializeField] HandReach hand;
+    [Tooltip("왼손(두 개부터 손바닥에 쌓음)")]
+    [SerializeField] HandReach left;
     [Tooltip("1인칭 카메라")]
     [SerializeField] Transform viewer;
-    [Tooltip("손에 드는 장작(평소 꺼 둠)")]
+    [Tooltip("손에 드는 장작의 본(평소 꺼 둠, 복사해서 씀)")]
     [SerializeField] Transform log;
     [Tooltip("장작을 쥐는 점(장작 자식, +z = 장작 길이 방향)")]
     [SerializeField] Transform grip;
@@ -37,24 +42,35 @@ public class LogCarry : MonoBehaviour
     /// <summary>던져 놓았거나 상점 창구에 나와 있는 장작.</summary>
     public FloorLogs Floor { get; } = new FloorLogs();
     /// <summary>더미 밖에 있는 장작 수(플레이어와 조수가 든 것 포함).</summary>
-    public int Out => Floor.Count + (Holding ? 1 : 0) + _lent;
+    public int Out => Floor.Count + _held.Count + _lent;
     int _lent;           // 조수가 들었거나 던져 날아가는 장작
+    readonly PalmLogs _held = new PalmLogs();
+    readonly List<Transform> _spares = new List<Transform>();   // 손에 드는 장작 모델(꺼진 것을 돌려 씀)
+    Transform _moving;   // 오른손이 옮기는 중이라 손바닥을 따라가지 않는 장작
+    bool _loading;       // 마지막으로 든 장작을 더미에서 집음(더미에서 이어 집는 중)
     Transform _thrown;   // 조수가 던지는 장작 모델
     Pose _from;
     Vector3 _gripAt;   // 장작 위의 쥐는 점(로컬). 방향은 집을 때마다 손에 맞춰 정함
     float _blend;
     bool _lifted, _racked;   // _racked = 받침대에서 꺼내는 중
 
-    public bool Holding { get; private set; }
+    public bool Holding => _held.Count > 0;
+    public bool Full => _held.Count >= PalmLogs.Max;
+    /// <summary>왼손바닥에 쌓아 듦(아니면 오른손에 하나).</summary>
+    public bool OnPalm { get; private set; }
+    /// <summary>더미를 조준하면 되돌리지 않고 더 집을 차례: 더미에서 집는 중이고 손과 더미에 여유가 있음. 다른 데서 가져온 장작이나 한 번 되돌린 뒤에는 되돌리기.</summary>
+    public bool WantsMore => _loading && !Full && Stocked;
     /// <summary>더미에서 손이 닿아야 하는 점(월드).</summary>
     public Vector3 PilePoint => stock.ReachPoint;
     /// <summary>더미에 집을 장작이 있음.</summary>
     public bool Stocked => stock.Count > 0;
+    /// <summary>더미에 빈 자리가 있음.</summary>
+    public bool PileRoom => stock.Count < stock.Max;
     /// <summary>화구 입구에서 손이 닿아야 하는 점(월드).</summary>
     public Vector3 MouthPoint => mouth.position;
 
-    /// <summary>손에 든 장작.</summary>
-    public Transform Held => log;
+    /// <summary>손에 든 장작 가운데 다음에 놓을 것.</summary>
+    public Transform Held => _held.Top;
     /// <summary>판정 상자의 바닥 장작(없으면 null).</summary>
     public Transform Find(Collider touch) => Floor.Find(touch);
     /// <summary>바닥의 장작이 body와 겹침.</summary>
@@ -63,81 +79,159 @@ public class LogCarry : MonoBehaviour
     void Awake()
     {
         _gripAt = grip.localPosition;
+        grip.SetParent(transform, true);   // 본을 복사할 때 딸려 가지 않게
         log.gameObject.SetActive(false);
     }
 
-    /// <summary>더미의 맨 위 장작을, fallen이 있으면 바닥의 그 장작을 집어 든다. 손이 닿을 때까지 장작은 놓인 자세 그대로이고(손이 장작에 맞춤), 들리는 동안 드는 자세로 돈다.</summary>
+    /// <summary>더미의 맨 위 장작을, fallen이 있으면 바닥의 그 장작을 하나 더 든다. 손이 닿을 때까지 장작은 놓인 자세 그대로이고(손이 장작에 맞춤), 들리는 동안 드는 자세로 돈다. 다른 쪽이 먼저 가져갔으면 아무 일도 없다.</summary>
     public IEnumerator Take(Transform fallen = null)
     {
-        if (!fallen && !stock.Take()) yield break;
-        Holding = true;
-        var at = fallen ? fallen : pile;
-        log.SetPositionAndRotation(at.position, at.rotation);
-        grip.SetParent(log, false);
-        grip.localPosition = _gripAt;
-        _racked = !fallen;
-        var grab = hand.Grab(grip, gripRadius, new Pose(wristPosition, Quaternion.identity), straight: true, over: _racked ? stock.ClearHeight : (float?)null);   // 부르는 순간 쥐는 각도(InHand)가 정해져 아래 HeldRotation이 씀
-        grip.rotation = Along(log.forward);
-        if (fallen) Floor.Remove(fallen);
-        log.gameObject.SetActive(true);
+        _racked = ReferenceEquals(fallen, null);
+        if (Full || !(_racked ? Stocked : Floor.Has(fallen))) yield break;
+        if (Holding && !OnPalm)   // 두 번째: 오른손의 것을 왼손바닥으로 옮기고 시작
+        {
+            yield return left.Offer();
+            _lifted = false;
+            yield return ToPalm(_held.Top, 0, null);
+            OnPalm = true;
+            Detach();
+            yield return hand.Release();
+            if (!(_racked ? Stocked : Floor.Has(fallen))) yield break;   // 그 사이 조수가 집어 감
+        }
+        if (_racked) stock.Take();
+        float? over = _racked ? stock.ClearHeight : (float?)null;
+        var at = _racked ? pile : fallen;
+        var item = _moving = Spare();
+        item.SetPositionAndRotation(at.position, at.rotation);
+        _held.Add(item);
+        _loading = _racked;
+        var grab = Grasp(item, over);
+        if (!_racked) Floor.Remove(fallen);
+        item.gameObject.SetActive(true);
         yield return grab;
-        drops.Knock(DropKind.Log, log.position, pickVolume);
-        _from = new Pose(grip.position, log.rotation);
+        drops.Knock(DropKind.Log, item.position, pickVolume);
+        if (OnPalm)
+        {
+            yield return ToPalm(item, _held.Count - 1, over);
+            _moving = null;
+            drops.Knock(DropKind.Log, item.position, pickVolume);   // 먼저 든 장작에 얹힘
+            Detach();
+            yield return hand.Release();
+            yield break;
+        }
+        _moving = null;
+        _from = new Pose(grip.position, item.rotation);
         _blend = 0f;
         _lifted = true;
         while (_blend < 1f) yield return null;
     }
 
-    /// <summary>더미에 되돌려 놓는다. 더미의 장작은 놓인 각도 그대로 남는다.</summary>
+    Transform Spare()
+    {
+        foreach (var s in _spares) if (!s.gameObject.activeSelf) return s;
+        var made = Instantiate(log, log.parent);
+        _spares.Add(made);
+        return made;
+    }
+
+    /// <summary>오른손을 뻗어 item을 쥔다(over = 이 높이를 지나 위에서).</summary>
+    IEnumerator Grasp(Transform item, float? over)
+    {
+        grip.SetParent(item, false);
+        grip.localPosition = _gripAt;
+        var grab = hand.Grab(grip, gripRadius, new Pose(wristPosition, Quaternion.identity), straight: true, over: over);   // 부르는 순간 쥐는 각도(InHand)가 정해져 아래 HeldRotation이 씀
+        grip.rotation = Along(item.forward);
+        return grab;
+    }
+
+    /// <summary>쥐는 점을 장작에서 떼어 그 자리에 둔다(손이 장작을 따라가지 않게).</summary>
+    void Detach() => grip.SetParent(transform, true);
+
+    /// <summary>오른손의 item을 손바닥 위 i번째 자리로 옮긴다. over가 있으면 그 높이로 빠져나온 뒤 돈다.</summary>
+    IEnumerator ToPalm(Transform item, int i, float? over)
+    {
+        var from = new Pose(item.position, item.rotation);
+        var body = left.PalmTop.rotation;
+        _held.Turn(i, Quaternion.Inverse(body) * Along(body * Vector3.right) * Quaternion.Inverse(grip.localRotation));
+        for (float k = 0f; k < 1f;)
+        {
+            k = Mathf.Min(1f, k + Time.deltaTime / moveSeconds);
+            float s = k * k * (3f - 2f * k);
+            var to = _held.Slot(i, left.PalmTop, thrower.LogRadius);
+            var point = over is float top ? PoseTween.Over(from.position, to.position, new Vector3(from.position.x, top, from.position.z), s) : Vector3.Lerp(from.position, to.position, s) + Vector3.up * (0.2f * s * (1f - s));
+            item.SetPositionAndRotation(point, Quaternion.Slerp(from.rotation, to.rotation, over == null ? s : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(turnAfter, 1f, s))));
+            if (k < 1f) yield return null;
+        }
+    }
+
+    /// <summary>놓을 장작을 오른손에 쥔다. 손바닥에 쌓아 들었으면 맨 위 것을 집는다.</summary>
+    IEnumerator Lead()
+    {
+        if (OnPalm) yield return Grasp(_held.Top, null);
+        _moving = _held.Top;
+        _lifted = false;
+    }
+
+    /// <summary>더미에 하나 되돌려 놓는다. 더미의 장작은 놓인 각도 그대로 남는다.</summary>
     public IEnumerator Return()
     {
-        _lifted = false;
+        yield return Lead();
+        var item = _moving;
         stock.AimFree();
         var at = Natural(new Pose(pile.position, pile.rotation));
-        yield return Lower(at);
-        log.gameObject.SetActive(false);
+        yield return Lower(item, at);
+        Detach();
+        item.gameObject.SetActive(false);
+        _held.RemoveTop();
+        _loading = false;
         stock.Put(at.rotation);
         drops.Knock(DropKind.Log, at.position);
         yield return hand.Release(over: stock.ClearHeight);
-        End();
+        yield return End();
     }
 
     /// <summary>든 장작을 받침대 위에서 놓을 방향으로 돌린 뒤 빈 자리 at으로 내린다(꺼낼 때와 거꾸로).</summary>
-    IEnumerator Lower(Pose at)
+    IEnumerator Lower(Transform item, Pose at)
     {
-        var from = new Pose(log.position, log.rotation);
+        var from = new Pose(item.position, item.rotation);
         var above = new Vector3(at.position.x, stock.ClearHeight, at.position.z);
         for (float k = 0f; k < 1f;)
         {
             k = Mathf.Min(1f, k + Time.deltaTime / moveSeconds);
             float s = k * k * (3f - 2f * k);
-            log.SetPositionAndRotation(PoseTween.Over(from.position, at.position, above, s), Quaternion.Slerp(from.rotation, at.rotation, Mathf.SmoothStep(0f, 1f, s / (1f - turnAfter))));
+            item.SetPositionAndRotation(PoseTween.Over(from.position, at.position, above, s), Quaternion.Slerp(from.rotation, at.rotation, Mathf.SmoothStep(0f, 1f, s / (1f - turnAfter))));
             if (k < 1f) yield return null;
         }
     }
 
-    /// <summary>손을 펴서 장작을 놓는다. 부르는 순간 바닥용 장작 fallen으로 바뀌고, 돌려주는 것은 손이 빈손으로 돌아오는 움직임이다.</summary>
+    /// <summary>손을 펴서(손바닥에 쌓았으면 맨 위) 장작 하나를 놓는다. 부르는 순간 바닥용 장작 fallen으로 바뀌고, 돌려주는 것은 손이 빈손으로 돌아오는 움직임이다(아직 든 것이 있으면 null).</summary>
     public IEnumerator Drop(out Transform fallen)
     {
         _lifted = false;
-        fallen = Floor.Add(log);
-        End();
-        return hand.Release(still: true);
+        Detach();
+        fallen = Floor.Add(_held.Top);
+        _held.Top.gameObject.SetActive(false);
+        _held.RemoveTop();
+        if (Holding) return null;
+        var from = OnPalm ? left : hand;
+        OnPalm = false;
+        return from.Release(still: true);
     }
 
-    /// <summary>화구 입구로 밀어 내다 손을 펴며 놓는다. 장작은 밀던 속도 그대로 날아가고, 떨어지는 순간 landed를 부른다(연료 더하기).</summary>
+    /// <summary>하나를 화구 입구로 밀어 내다 손을 펴며 놓는다. 장작은 밀던 속도 그대로 날아가고, 떨어지는 순간 landed를 부른다(연료 더하기).</summary>
     public IEnumerator Feed(System.Action landed)
     {
-        _lifted = false;
+        yield return Lead();
+        var item = _moving;
         var at = Natural(new Pose(mouth.position, mouth.rotation));
         var toss = thrower.Aim(at, 0f, out var spot);
-        yield return thrower.Push(log, toss);
-        grip.SetParent(transform, true);   // 손은 입구에 남고 장작만 날아감
+        yield return thrower.Push(item, toss);
+        Detach();   // 손은 입구에 남고 장작만 날아감
         var release = StartCoroutine(hand.Release());
         StartCoroutine(FollowThrough(thrower.Velocity(toss)));
-        yield return thrower.Fly(log, toss, spot, landed);
+        yield return thrower.Fly(item, toss, spot, () => { _held.RemoveTop(); landed(); });
         yield return release;
-        End();
+        yield return End();
     }
 
     /// <summary>손을 편 뒤 밀던 쪽으로 조금 더 나가며 멈춘다.</summary>
@@ -216,21 +310,33 @@ public class LogCarry : MonoBehaviour
     /// <summary>상점에서 산 장작 하나를 at에 내놓는다.</summary>
     public Transform Deliver(Pose at) => Floor.Add(log, at);
 
+    /// <summary>조수가 상점에서 산 장작 하나를 바로 손에 든다.</summary>
+    public bool LendNew()
+    {
+        _lent++;
+        return true;
+    }
+
     /// <summary>손이 광석을 든 각도(OreRotation) 그대로일 때 쥐는 점의 회전(월드).</summary>
     Quaternion HeldRotation => hand.OreRotation * Quaternion.Inverse(hand.InHand);
 
-    void End()
+    /// <summary>오른손을 비웠음: 손바닥에도 남은 것이 없으면 왼손을 거둔다.</summary>
+    IEnumerator End()
     {
-        log.gameObject.SetActive(false);
-        Holding = false;
+        _moving = null;
+        if (Holding || !OnPalm) yield break;
+        OnPalm = false;
+        yield return left.Release();
     }
 
     void LateUpdate()
     {
+        if (OnPalm) _held.Follow(left.PalmTop, thrower.LogRadius, _moving);
         if (!_lifted) return;
+        var item = _held.Top;
         var rotation = HeldRotation * Quaternion.Inverse(grip.localRotation);
         var point = viewer.TransformPoint(wristPosition) + hand.WristToGrip(hand.OreRotation);
-        var toGrip = Quaternion.Inverse(log.rotation) * (grip.position - log.position);
+        var toGrip = Quaternion.Inverse(item.rotation) * (grip.position - item.position);
         if (_blend < 1f)
         {
             _blend = Mathf.Min(1f, _blend + Time.deltaTime / moveSeconds);
@@ -246,6 +352,6 @@ public class LogCarry : MonoBehaviour
                 rotation = Quaternion.Slerp(_from.rotation, rotation, s);
             }
         }
-        log.SetPositionAndRotation(point - rotation * toGrip, rotation);
+        item.SetPositionAndRotation(point - rotation * toGrip, rotation);
     }
 }

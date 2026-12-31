@@ -37,8 +37,10 @@ public class ForgingController : MonoBehaviour
     [SerializeField, Min(1)] int maxShapeHits = 20;
     [Tooltip("보너스 타격 한 번이 일반 타격 몇 번만큼 나아가는지(소수 가능)")]
     [SerializeField, Min(1f)] float bonusHits = 2.5f;
-    [Tooltip("담금질 회차마다 재가열 뒤 모루에서 더 칠 타수(보너스 없음). 채우면 담금질 준비 완료")]
-    [SerializeField, Min(1)] int temperHits = 10;
+    [Tooltip("담금질 회차마다 재가열 뒤 모루에서 더 칠 타수(일반 타격만 했을 때). 채우면 담금질 준비 완료. 손님 검은 의뢰에 적힌 타수를 씀")]
+    [SerializeField, Min(1)] int temperHits = 15;
+    [Tooltip("담금질 준비 타격의 타이밍 보너스(맞추면 bonusHits만큼 나아감)")]
+    [SerializeField] HammerTiming timing = new HammerTiming();
     [Tooltip("담금질 최대 횟수(1회부터 연마 가능)")]
     [SerializeField, Min(1)] int maxQuenches = 3;
 
@@ -78,6 +80,12 @@ public class ForgingController : MonoBehaviour
     public bool SetGrind(float progress) => _session.SetGrind(progress);
     /// <summary>지금 광석의 가공 상태(테스트 단축키용).</summary>
     public ForgingSession Session => _session;
+    /// <summary>담금질 준비 타격의 타이밍(막대가 읽음).</summary>
+    public HammerTiming Timing => timing;
+    /// <summary>작업 중인 재료의 진행도(0~1). 작업 중이 아니면 음수.</summary>
+    public float WorkProgress => Station == anvilStand || _session.Step == ForgeStep.Quenching ? _session.WorkProgress : -1f;
+    /// <summary>집게에 물렸거나 작업 중인 모루에 놓인 재료의 달궈진 정도(0~1). 그런 재료가 없으면 0.</summary>
+    public float WorkHeat => motions.Tongs.Holding || (Station == anvilStand && _session.OreOnAnvil) ? _session.Heat : 0f;
     /// <summary>실제 타격으로 1차 형태 가공을 마친 순간(테스트 단축키로는 안 남).</summary>
     public event System.Action Shaped;
     /// <summary>담금질 준비의 마지막 타격이 닿은 순간(회차마다 한 번, 식어서 다시 달굴 때는 안 남).</summary>
@@ -135,6 +143,7 @@ public class ForgingController : MonoBehaviour
     {
         if (other == ore) return true;
         if (!ores.Select(other)) return false;
+        timing.Stop();
         if (_toolsTaken) _session.ToolsReady();
         return true;
     }
@@ -162,6 +171,7 @@ public class ForgingController : MonoBehaviour
             s.Tick(Time.deltaTime, i == ores.Index && inFire, ores[i].IsFinished, fuel.State.HeatRate);
             ores[i].SetSurface(s.Heat, s.TemperLevel);
         }
+        timing.Tick(Station == anvilStand && _session.CanTemper, Time.deltaTime);
         if (guide)
         {
             if (Station && _session.Next == ForgeTarget.Ore && _session.OreOnAnvil && !_session.IsShaped)   // 담금질 회차 추가 타격엔 보너스 위치 없음
@@ -194,7 +204,7 @@ public class ForgingController : MonoBehaviour
         if (!ore.DesignReady) return;   // 고른 도안의 준비 전에는 시작하지 않음(보너스 위치·타수도 그대로)
         bool onOre = ore.TryHit(ray, out _strikeLocal);
         if (!onOre) _strikeLocal = ore.transform.InverseTransformPoint(ore.TopCenter);
-        _bonus = onOre && guide && !_session.IsShaped && guide.ClaimBonus(ore.transform.TransformPoint(_strikeLocal));
+        _bonus = _session.IsShaped ? timing.Strike() : onOre && guide && guide.ClaimBonus(ore.transform.TransformPoint(_strikeLocal));   // 형태 완성 뒤에는 위치 대신 타이밍
         if (_session.TryBegin(ForgeTarget.Ore)) StartCoroutine(Run(ForgeTarget.Ore));
     }
 
@@ -310,7 +320,7 @@ public class ForgingController : MonoBehaviour
         float hits = _bonus ? bonusHits : 1f;
         if (!_session.RegisterHit(hits)) return;
         int goal = _session.TemperGoal;
-        float clarity = tempering ? (goal > 1 ? (_session.TemperHits - 1f) / (goal - 1f) : 1f) : -1f;   // 준비 타격: 1타 일반음 → 10타 가장 맑은 음
+        float clarity = tempering ? _bonus ? 1f : (goal > 1 ? (_session.TemperHits - 1f) / (goal - 1f) : 1f) : -1f;   // 준비 타격: 첫 타 일반음 → 마지막 타 가장 맑은 음, 타이밍을 맞추면 바로 맑은 음
         feedback.Play(ores.Index, _strikePoint, strength, _bonus, ore.Shake, clarity);
         if (!tempering) ore.MorphTo(_session.Form, _session.Hits / _session.TargetHits, hits);   // 표면 혼합 = 보너스 포함 누적 타수 / 목표, 담금질 회차 타격은 길이·형태 그대로
         if (!tempering && _session.IsShaped) Shaped?.Invoke();

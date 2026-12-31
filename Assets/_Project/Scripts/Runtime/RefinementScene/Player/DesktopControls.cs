@@ -30,8 +30,6 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] ArmReach reach;
     [Tooltip("할 수 없는 입력이 들어온 순간의 동작 불가음")]
     [SerializeField] UiSound sound;
-    [Tooltip("판정 콜라이더가 없어 보이는 범위로 조준하는 금속 소품(매달린 사슬)")]
-    [SerializeField] MetalStages[] hanging = new MetalStages[0];
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
     [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
 
@@ -171,10 +169,9 @@ public class DesktopControls : MonoBehaviour
         if (work.ClearFailed) sound.Cannot();   // 작업면의 물건을 치울 자리가 없거나 모루 앞에 설 수 없음
     }
 
-    /// <summary>화면 중앙의 금속 소품(없거나 다른 것에 가렸으면 null). R을 누른 순간에만 부른다.</summary>
+    /// <summary>화면 중앙의 업그레이드 대상(MetalStages가 붙은 설비·도구. 없거나 다른 것에 가렸으면 null). R을 누른 순간에만 부른다.</summary>
     MetalStages AimedMetal()
     {
-        foreach (var m in hanging) if (m.Hit(aim.Ray, aim.NearestDistance)) return m;
         var prop = placement ? placement.Candidate(aim) : null;   // 판정 상자가 덮지 않는 본체까지 봄
         var at = prop ? prop.transform : aim.Nearest ? aim.Nearest.transform : null;
         return at ? at.GetComponentInParent<MetalStages>() : null;

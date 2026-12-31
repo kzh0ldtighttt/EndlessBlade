@@ -90,10 +90,10 @@ public class ForgingSessionTests
         for (int i = 0; i < 10; i++)
         {
             Assert.IsFalse(s.QuenchReady);
-            Assert.IsTrue(s.TryBegin(ForgeTarget.Ore)); s.RegisterHit(2); s.Finish();
+            Assert.IsTrue(s.TryBegin(ForgeTarget.Ore)); s.RegisterHit(); s.Finish();
         }
         Assert.IsTrue(s.QuenchReady);
-        Assert.AreEqual(10, s.TemperHits, "보너스 없이 1타씩");
+        Assert.AreEqual(10, s.TemperHits);
         Assert.IsFalse(s.TryBegin(ForgeTarget.Ore), "11번째 타격은 시작 안 됨");
         Assert.AreEqual(ForgeTarget.Quench, s.Next, "10회면 담금질 준비 완료");
     }
@@ -473,7 +473,8 @@ public class ForgingSessionTests
         bonus.Tick(3f, true);
         Assert.IsTrue(bonus.TryBegin(ForgeTarget.Anvil)); bonus.Finish();
         Hit(bonus, 2.5f);
-        Assert.AreEqual(1, bonus.TemperHits, "담금질 준비는 1타씩");
+        Assert.AreEqual(2.5f, bonus.TemperHits, "담금질 준비도 보너스만큼");
+        Assert.AreEqual(0.25f, bonus.WorkProgress, 1e-6f);
     }
 
     [Test]

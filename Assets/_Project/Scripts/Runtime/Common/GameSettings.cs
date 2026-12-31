@@ -5,7 +5,7 @@ using UnityEngine;
 /// 일시 정지 중에도 다음 프레임부터 보이고, 원본 머티리얼 에셋은 바뀌지 않는다. 저장한 값이 없으면 머티리얼 값에서 가장 가까운 선택지로 시작한다.</summary>
 public static class GameSettings
 {
-    static readonly string[] Properties = { null, "_CellSize", "_Levels", "_Dither", "_Mix", null };   // Setting 순서
+    static readonly string[] Properties = { null, "_CellSize", "_Levels", "_Dither", "_Mix", null, "_Brightness", null };   // Setting 순서
     static readonly int[] _index = new int[Properties.Length];
     static Material _retro;
 
@@ -13,6 +13,10 @@ public static class GameSettings
     public static float Sfx { get { Load(); return SettingOptions.Value(Setting.Sfx, _index[(int)Setting.Sfx]); } }
     public static event Action SfxChanged;
     public static event Action LanguageChanged;
+
+    /// <summary>글자 크기 배율(보통 = 1). ScaledText가 원래 크기에 곱한다.</summary>
+    public static float TextScale { get { Load(); return SettingOptions.Value(Setting.TextSize, _index[(int)Setting.TextSize]); } }
+    public static event Action TextSizeChanged;
 
     public static Material RetroMaterial { get { Load(); return _retro; } }
 
@@ -26,6 +30,7 @@ public static class GameSettings
         PlayerPrefs.SetFloat(Key(s), SettingOptions.Value(s, index));
         Apply(s);
         if (s == Setting.Sfx) SfxChanged?.Invoke();
+        if (s == Setting.TextSize) TextSizeChanged?.Invoke();
         if (s != Setting.Language) return;
         PlayerPrefs.Save();   // 일시 정지를 풀지 않고 꺼도 남게
         LanguageChanged?.Invoke();
@@ -46,7 +51,7 @@ public static class GameSettings
     }
 
     static float Default(Setting s) =>
-        s == Setting.Sfx ? 1f : s == Setting.Language ? SettingOptions.DefaultLanguage(Application.systemLanguage) : _retro.GetFloat(Properties[(int)s]);
+        s == Setting.Sfx || s == Setting.TextSize ? 1f : s == Setting.Language ? SettingOptions.DefaultLanguage(Application.systemLanguage) : _retro.GetFloat(Properties[(int)s]);
 
     static void Apply(Setting s)
     {

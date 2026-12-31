@@ -158,6 +158,7 @@ public sealed class AssistantJwgSwitch : MonoBehaviour
         _message.alignment = TextAnchor.MiddleCenter;
         _message.color = Color.white;
         _message.raycastTarget = false;
+        label.AddComponent<ScaledText>();   // 글자 크기를 정한 뒤에 붙임(붙는 순간의 크기가 원래 크기)
     }
 
     static void Stretch(RectTransform rect)

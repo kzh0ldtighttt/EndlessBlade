@@ -22,4 +22,27 @@ public class SettingOptionsTests
         Assert.AreEqual("35%", SettingOptions.Label(Setting.Sfx, 35));
         Assert.AreEqual("0.5", SettingOptions.Label(Setting.Mix, 1));
     }
+
+    [Test]
+    public void SavedKeys_KeepTheirNamesAndOrder()   // 이름 = 저장 키, 순서 = 프리팹에 저장된 번호
+    {
+        CollectionAssert.AreEqual(new[] { "Sfx", "CellSize", "Levels", "Dither", "Mix", "Language", "Brightness", "TextSize" }, System.Enum.GetNames(typeof(Setting)));
+    }
+
+    [TestCase(Setting.Brightness, "100%")]
+    [TestCase(Setting.TextSize, "setting.textSize.1")]
+    public void NewSettings_StartUnchanged(Setting s, string label)
+    {
+        int i = SettingOptions.Nearest(s, 1f);
+        Assert.AreEqual(1f, SettingOptions.Value(s, i));   // 정확히 1이어야 셰이더와 글자가 지금 그대로
+        Assert.AreEqual(label, SettingOptions.Label(s, i));
+    }
+
+    [Test]
+    public void TextSize_NormalKeepsEverySize()
+    {
+        for (int size = 1; size <= 60; size++) Assert.AreEqual(size, SettingOptions.ScaledSize(size, SettingOptions.Value(Setting.TextSize, 1)));
+        Assert.AreEqual(24, SettingOptions.ScaledSize(20, SettingOptions.Value(Setting.TextSize, 2)));
+        Assert.AreEqual(17, SettingOptions.ScaledSize(20, SettingOptions.Value(Setting.TextSize, 0)));
+    }
 }

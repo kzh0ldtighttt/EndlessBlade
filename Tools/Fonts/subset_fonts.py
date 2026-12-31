@@ -11,7 +11,7 @@ ROOT = "Assets/_Project/Resources/Localization/"
 rows = [line.split("\t") for line in open(ROOT + "texts.txt", encoding="utf-8").read().splitlines() if line]
 for code, name, source in (("ja", "日本語", sys.argv[1]), ("zh-Hans", "简体中文", sys.argv[2])):
     column = rows[0].index(code)
-    text = "".join(row[column] for row in rows[1:]) + name + "".join(map(chr, range(0x20, 0x7F))) + "↑…（）："
+    text = "".join(row[column] for row in rows[1:]) + name + "".join(map(chr, range(0x20, 0x7F))) + "↑…（）：×"
     options = subset.Options()
     options.layout_features = []
     options.hinting = False

@@ -14,6 +14,7 @@ public class LogThrow : MonoBehaviour
     [SerializeField] Vector2 pushSeconds = new Vector2(0.3f, 0.6f);
 
     public float LogLength => hearth.LogLength;
+    public float LogRadius => hearth.LogRadius;
 
     /// <summary>gate(월드)에서 떠날 길을 정한다. straight = 떠난 방향 그대로 가야 하는 거리(m).</summary>
     public LogToss Aim(Pose gate, float straight, out LogHeap.Lying spot) => hearth.Aim(gate, gravity, straight, out spot);

@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>두 손에 든 것(맨손 재료·집게·망치·장작·파츠)을 한꺼번에 놓는다. 집게가 재료를 물고 있으면 그 재료만 놓고 나머지는 그대로 들어, 도구는 다음 번에 놓는다. 부르는 순간 손에서 풀리고, 날아가 정착하는 동안은 Active일 뿐이라 이동·시점은 이어진다.
+/// <summary>두 손에 든 것(맨손 재료·집게·망치·장작·파츠)을 한꺼번에 놓는다. 집게가 재료를 물고 있으면 그 재료만 놓고 나머지는 그대로 들어, 도구는 다음 번에 놓는다. 쌓아 든 장작은 맨 위부터 하나씩 놓는다. 부르는 순간 손에서 풀리고, 날아가 정착하는 동안은 Active일 뿐이라 이동·시점은 이어진다.
 /// 물건은 바닥에 자리 잡은 뒤에야 다시 집을 수 있게 기록한다. 길과 자리는 SetDownSpot, 소리와 반동은 DropImpact.</summary>
 public class HandDrop : MonoBehaviour
 {
@@ -30,6 +30,13 @@ public class HandDrop : MonoBehaviour
             StartCoroutine(RunLoad(ores.Current, load, landed));
             return true;
         }
+        if (logs.OnPalm)
+        {
+            setDown.Begin();
+            if (!setDown.Toss(logs.Held, 0f, out var one)) return false;
+            StartCoroutine(RunLog(one));
+            return true;
+        }
         var ore = hand.Holding ? ores.Current : null;
         SetDownSpot.Landing item = default, tongs = default, hammer = default, log = default;
         var spots = new SetDownSpot.Landing[parts.Count];
@@ -52,6 +59,18 @@ public class HandDrop : MonoBehaviour
         ores.SetDown(at.Size);
         Physics.SyncTransforms();
         landed(ore);
+        Active = false;
+    }
+
+    /// <summary>손바닥에 쌓은 장작 가운데 맨 위 하나만 놓는다.</summary>
+    IEnumerator RunLog(SetDownSpot.Landing at)
+    {
+        Active = true;
+        var back = logs.Drop(out var fallen);
+        var release = back == null ? null : StartCoroutine(back);   // 마지막 하나였으면 왼손을 거둠
+        yield return drops.Drop(fallen, at, DropKind.Log);
+        yield return release;
+        Physics.SyncTransforms();
         Active = false;
     }
 

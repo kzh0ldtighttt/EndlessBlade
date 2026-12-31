@@ -4,7 +4,7 @@ public enum ForgeTarget { None, Tongs, Ore, Anvil, Quench, Grind, Complete }
 public enum ForgeStep { SelectTongs, PickOre, ToForge, ToAnvil, Strike, ToQuench, Quenching, ToGrind, Grinding, Ground, Done }
 
 /// <summary>재련 가공의 진행 상태(씬과 무관한 순수 로직): 단계 순서, 목표·누적 타격, 열량(불에 닿은 동안 가열·선형 냉각), 재가열 분기.
-/// 1차 모루 단조(길이 가공 타수 + 형태 다듬기 타수, 마지막 타격에서 칼날 완성) → 2차 담금질 회차(화로에서 끝까지 재가열 → 모루 추가 타격 temperHits회 = 담금질 준비 완료
+/// 1차 모루 단조(길이 가공 타수 + 형태 다듬기 타수, 마지막 타격에서 칼날 완성) → 2차 담금질 회차(화로에서 끝까지 재가열 → 모루 추가 타격 temperHits타(타이밍 보너스는 더 크게 셈) = 담금질 준비 완료
 /// → 기름 담금질, 내구도 +1, 최대 maxQuenches회. 준비 완료 뒤 식으면 재가열만 하면 됨)
 /// → 3차 연마대에서 집게로 문 채 숫돌에 대 연마율(0~1, 연마 지도가 계산)을 올림(100%면 연마 완료, 중간에 떠났다 이어 갈 수 있음) → 진열대에 놓아 완료.
 /// 연마를 마치기 전에 진열대에 놓으면 그냥 놓일 뿐이라 다시 집어 이어 간다.
@@ -30,13 +30,26 @@ public sealed class ForgingSession
     public float Heat { get; private set; }
     /// <summary>담금질로 오른 내구도 단계 = 마친 담금질 횟수(담금질을 마칠 때 한 번 +1, 최대 maxQuenches).</summary>
     public int Durability { get; private set; }
-    /// <summary>이번 담금질 회차의 모루 추가 타격 수(0~temperHits). 담금질하면 0으로.</summary>
-    public int TemperHits { get; private set; }
+    /// <summary>이번 담금질 회차의 모루 추가 타격 수(0~temperHits, 보너스는 소수일 수 있음). 담금질하면 0으로.</summary>
+    public float TemperHits { get; private set; }
     /// <summary>회차마다 채울 추가 타격 수(0 = 달구면 바로 담금질)와 담금질 최대 횟수.</summary>
     public int TemperGoal => _temperHits;
     public int MaxQuenches => _maxQuenches;
     /// <summary>추가 타격을 다 채워 담금질할 수 있음(식으면 재가열만 하면 됨).</summary>
     public bool QuenchReady => TemperHits >= _temperHits;
+    /// <summary>지금 모루에서 담금질 준비 타격을 할 수 있음(망치가 움직이는 동안 포함).</summary>
+    public bool CanTemper => IsShaped && OreOnAnvil && Step == ForgeStep.Strike && !QuenchReady && !NeedsReheat;
+    /// <summary>지금 하는 작업의 진행도(0~1): 모루에서는 성형이나 담금질 준비 타격(막 마쳤으면 1), 기름 속에서는 냉각. 하는 작업이 없으면 음수.</summary>
+    public float WorkProgress
+    {
+        get
+        {
+            if (Step == ForgeStep.Quenching) return QuenchProgressThisDip;
+            if (!OreOnAnvil) return -1f;
+            if (StageDone) return 1f;
+            return Step != ForgeStep.Strike ? -1f : !IsShaped ? Hits / TargetHits : _temperHits > 0 ? TemperHits / _temperHits : 1f;
+        }
+    }
     /// <summary>형태 완성 뒤 담금질 회차 진행 중(재가열을 마치고 모루 추가 타격 ~ 담금질 전).</summary>
     public bool Tempering => IsShaped && (Step == ForgeStep.ToAnvil || Step == ForgeStep.Strike || Step == ForgeStep.ToQuench);
     /// <summary>아직 한 번도 달구거나 두드리지 않은 원석(처음 자리로 되돌려 놓을 수 있음).</summary>
@@ -107,7 +120,7 @@ public sealed class ForgingSession
                 case ForgeStep.SelectTongs: return ForgeTarget.Tongs;
                 case ForgeStep.PickOre: return ForgeTarget.Ore;
                 case ForgeStep.ToAnvil: return ForgeTarget.Anvil;
-                case ForgeStep.Strike: return IsShaped && QuenchReady ? ForgeTarget.None : ForgeTarget.Ore;   // 준비 타격은 회차당 temperHits까지
+                case ForgeStep.Strike: return IsShaped && QuenchReady ? ForgeTarget.None : ForgeTarget.Ore;   // 준비 타격은 회차당 temperHits타까지
                 case ForgeStep.ToQuench: return ForgeTarget.Quench;
                 case ForgeStep.ToGrind: return Durability >= _grindFrom ? ForgeTarget.Grind : ForgeTarget.None;
                 case ForgeStep.Grinding: return OnGrinder ? ForgeTarget.None : ForgeTarget.Grind;   // 떠났다가 다시 연마대로
@@ -153,14 +166,14 @@ public sealed class ForgingSession
     }
 
     /// <summary>망치가 원석에 닿은 순간. 타격 동작 하나에 한 번만 집계되고(count = 줄일 남은 타격 수, 목표를 넘지 않음), 목표에 닿으면 칼날 완성 → 재가열로.
-    /// 형태 완성 뒤(담금질 회차)는 count와 상관없이 1타씩 세고, temperHits에 닿으면 담금질 준비 완료 → 기름통으로.</summary>
+    /// 형태 완성 뒤(담금질 회차)는 준비 타수에 더하고, temperHits에 닿으면 담금질 준비 완료 → 기름통으로.</summary>
     public bool RegisterHit(float count = 1f)
     {
         if (_pending != ForgeTarget.Ore || Step != ForgeStep.Strike) return false;
         _pending = ForgeTarget.None;
         if (IsShaped)
         {
-            TemperHits = Math.Min(_temperHits, TemperHits + 1);
+            TemperHits = Math.Min(_temperHits, TemperHits + count);
             if (QuenchReady) { Step = ForgeStep.ToQuench; StageDone = true; }
             return true;
         }

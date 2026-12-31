@@ -82,6 +82,7 @@ public class ForgeLogs : MonoBehaviour
     public Pose ToWorld(Pose hearth) => new Pose(Hearth.TransformPoint(hearth.position), Hearth.rotation * hearth.rotation);
     public Vector3 ToWorld(Vector3 velocity) => Hearth.rotation * velocity;
     public float LogLength => length;
+    public float LogRadius => radius;
 
     /// <summary>방금 연료로 더한 장작이 Aim이 준 spot에 at 자세(화구 기준점)로 떨어져 있음: 그 자세 그대로 타기 시작한다.</summary>
     public void Receive(LogHeap.Lying spot, Pose at)

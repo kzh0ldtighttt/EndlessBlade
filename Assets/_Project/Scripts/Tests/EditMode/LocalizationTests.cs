@@ -38,7 +38,7 @@ public class LocalizationTests
         var font = Resources.Load<Font>("Localization/" + table.Codes[language]);
         Assert.IsTrue(font, table.Codes[language]);
         var used = string.Concat(table.Keys.Select(k => { table.TryGet(k, language, out var t); return t; }))
-                   + SettingOptions.Label(Setting.Language, language) + "0123456789%+=/*↑.";
+                   + SettingOptions.Label(Setting.Language, language) + "0123456789%+=/*↑.×";
         Assert.IsEmpty(new string(used.Distinct().Where(c => c != '\n' && !font.HasCharacter(c)).ToArray()));
     }
 
@@ -57,23 +57,10 @@ public class LocalizationTests
         foreach (var prefab in new[] { "PauseOverlay", "InteractionHud" })
             foreach (var label in Load(prefab).GetComponentsInChildren<LocalizedText>(true))
             {
+                if (label.GetComponentInParent<SettingsPanel>(true)) continue;   // 칸 크기를 LayoutGroup이 정함: SettingsTexts_Fit
                 var key = new SerializedObject(label).FindProperty("key").stringValue;
                 if (key.Length > 0) Measure(label.GetComponent<Text>(), get(key), font, bad);
             }
-
-        var panel = Load("PauseOverlay").GetComponentInChildren<SettingsPanel>(true);
-        var rows = new SerializedObject(panel).FindProperty("rows");
-        for (int r = 0; r < rows.arraySize; r++)
-        {
-            var row = rows.GetArrayElementAtIndex(r);
-            var setting = (Setting)row.FindPropertyRelative("setting").intValue;
-            for (int i = 0; i < SettingOptions.Count(setting); i++)
-            {
-                var value = SettingOptions.Label(setting, i);
-                Measure((Text)row.FindPropertyRelative("value").objectReferenceValue, setting == Setting.Dither ? get(value) : value, font, bad);
-            }
-        }
-        foreach (var toggle in panel.GetComponentsInChildren<Toggle>(true)) { var t = toggle.GetComponentInChildren<Text>(true); Measure(t, t.text, t.font, bad); }
 
         var hud = new SerializedObject(Load("InteractionHud").GetComponentInChildren<InteractionHud>(true));
         var prompt = (Text)hud.FindProperty("prompt").objectReferenceValue;
@@ -104,6 +91,59 @@ public class LocalizationTests
             Measure(field("needs"), string.Join("\n", string.Format(get("repair.hits"), 10), string.Format(get("repair.quenches"), 3), string.Format(get("repair.grind"), 100)), font, bad);
         }
         Assert.IsEmpty(bad.ToString());
+    }
+
+    /// <summary>환경설정 창: 글자 크기 3단계마다 배치를 다시 계산한 뒤 값·버튼은 한 줄, 항목 이름은 (크게에서만) 줄을 바꿔 칸에 들어가는지. 보통 크기에서는 스크롤 없이 다 들어와야 한다.</summary>
+    [Test]
+    public void SettingsTexts_Fit([Values(0, 1, 2, 3)] int language, [Values(0, 1, 2)] int size)
+    {
+        var table = Table();
+        System.Func<string, string> get = key => { Assert.IsTrue(table.TryGet(key, language, out var t), key); return t; };
+        var font = Resources.Load<Font>("Localization/" + table.Codes[language]);
+        float scale = SettingOptions.Value(Setting.TextSize, size);
+        var bad = new System.Text.StringBuilder();
+        var overlay = Object.Instantiate(Load("PauseOverlay"));
+        try
+        {
+            overlay.GetComponent<CanvasScaler>().enabled = false;   // 배율 1에서 잼(Measure와 같게)
+            var panel = overlay.GetComponentInChildren<SettingsPanel>(true);
+            panel.gameObject.SetActive(true);
+            var scroll = panel.GetComponentInChildren<ScrollRect>(true);
+            foreach (var text in scroll.GetComponentsInChildren<Text>(true))
+            {
+                text.fontSize = SettingOptions.ScaledSize(text.fontSize, scale);
+                var label = text.GetComponent<LocalizedText>();
+                if (!label) continue;   // 언어 이름은 글꼴·글자가 고정
+                if (font) text.font = font;
+                var key = new SerializedObject(label).FindProperty("key").stringValue;
+                if (key.Length > 0) text.text = get(key);
+            }
+            LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
+
+            foreach (var toggle in scroll.GetComponentsInChildren<Toggle>(true)) { var t = toggle.GetComponentInChildren<Text>(true); Measure(t, t.text, t.font, bad); }
+            foreach (Transform row in scroll.content) { var t = row.Find("Label").GetComponent<Text>(); Measure(t, t.text, t.font, bad, wrap: size == 2); }
+            var rows = new SerializedObject(panel).FindProperty("rows");
+            for (int r = 0; r < rows.arraySize; r++)
+            {
+                var row = rows.GetArrayElementAtIndex(r);
+                var setting = (Setting)row.FindPropertyRelative("setting").intValue;
+                var box = (Text)row.FindPropertyRelative("value").objectReferenceValue;
+                for (int i = 0; i < SettingOptions.Count(setting); i++)
+                {
+                    var value = SettingOptions.Label(setting, i);
+                    box.text = SettingOptions.LabelIsKey(setting) ? get(value) : value;
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
+                    Measure(box, box.text, box.font, bad);
+                }
+            }
+            var resolution = (Text)new SerializedObject(panel.GetComponent<ScreenRows>()).FindProperty("resolutionValue").objectReferenceValue;
+            resolution.text = ScreenRules.Label(new Vector2Int(3840, 2160));
+            LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
+            Measure(resolution, resolution.text, resolution.font, bad);
+            Assert.IsEmpty(bad.ToString());
+            if (size == 1) Assert.LessOrEqual(scroll.content.rect.height, ((RectTransform)scroll.transform).rect.height);
+        }
+        finally { Object.DestroyImmediate(overlay); }
     }
 
     static GameObject Load(string prefab) => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/UI/" + prefab + ".prefab");

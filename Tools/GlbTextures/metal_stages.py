@@ -2,7 +2,7 @@
 
   python Tools/GlbTextures/metal_stages.py <임시 폴더> [이름 ...] [--render]    (이름 생략 = metal_pass.PARTS 전부)
 
-구리 = 금속화 전 GLB(git ORIGIN)의 baseColor 그대로. 금 = 현재 baseColor에서 쇠 마스크만 금색 계조로 바꾼 것(마스크 밖은 같은 픽셀).
+구리·금 = 현재 baseColor에서 쇠 마스크만 그 색의 계조로 바꾼 것(마스크 밖은 철과 같은 픽셀). 금속화 전 GLB(git ORIGIN)는 마스크를 만드는 데만 쓴다.
 마스크는 metal_pass.PARTS를 ORIGIN GLB에 적용하고, 현재 ORM의 metallic과 맞는지 검사한다.
 결과: SourceArt/MetalPass/stages/<모델>_<재질 인덱스>_{Copper,Gold}.png, index.json. --render는 stages/review/<모델>.png(구리 / 철 / 금)도 만든다.
 """
@@ -19,8 +19,9 @@ ORIGIN = "71a122f"
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
 MODELS, OUT = "Assets/_Project/Art/Models/", os.path.join(ROOT, "SourceArt/MetalPass/stages")
 BLENDER = "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe"
-GOLD = np.array((1.0, 0.73, 0.27))   # 선형
-TONE = (0, 5, 50, 95, 100), (0.22, 0.46, 0.62, 0.92, 1.0)   # 기준 쇠 밝기의 백분위 → 금 밝기(사이는 sRGB 밝기로 이음)
+GOLD = np.array((1.0, 0.50, 0.065))   # 선형. 흰 조명·밝은 반사에서도 옅어지지 않게 실제 금(1.0, 0.71, 0.29)보다 짙게
+COPPER = np.array((0.95, 0.30, 0.13))   # 선형. 원래 색은 어두운 회갈색이라 철과 구분되지 않았음
+TONE = (0, 5, 50, 95, 100), (0.14, 0.34, 0.50, 0.78, 0.90)   # 기준 쇠 밝기의 백분위 → 구리·금 밝기(사이는 sRGB 밝기로 이음)
 LUMA = (0.2126, 0.7152, 0.0722)
 
 
@@ -62,13 +63,15 @@ def stages(name, tmp, ref_q):
     core = iron & (k > 0.99)   # 경계의 섞인 색은 빼고 안쪽 밝기를 번지게 함
     tone = np.interp(to_srgb(mp.spread(np.where(core, lum, lum[core].mean()), core)), to_srgb(ref_q[list(TONE[0])]), TONE[1])
     lin = to_linear(np.asarray(old) / 255.0)
-    mixed = to_srgb((1 - k[..., None]) * lin + k[..., None] * tone[..., None] * GOLD)
-    gold = np.where(k[..., None] > 0, np.round(mixed.clip(0, 1) * 255), new).astype(np.uint8)
+    def paint(color):
+        mixed = to_srgb((1 - k[..., None]) * lin + k[..., None] * tone[..., None] * color)
+        return np.where(k[..., None] > 0, np.round(mixed.clip(0, 1) * 255), new).astype(np.uint8)
+    painted = {"Copper": paint(COPPER), "Gold": paint(GOLD)}
 
     files = {s: f"{base}_0_{s}.png" for s in ("Copper", "Gold")}
-    old.save(os.path.join(OUT, files["Copper"]), optimize=True); Image.fromarray(gold).save(os.path.join(OUT, files["Gold"]), optimize=True)
+    for s in files: Image.fromarray(painted[s]).save(os.path.join(OUT, files[s]), optimize=True)
     read = lambda s: np.asarray(Image.open(os.path.join(OUT, files[s])))
-    assert (read("Copper") == np.asarray(old)).all() and (read("Gold")[k == 0] == new[k == 0]).all(), base
+    for s in files: assert (read(s) == painted[s]).all() and (read(s)[k == 0] == new[k == 0]).all(), base
     for s in files:   # 렌더용: 현재 GLB에 색만 바꿔 끼움
         d, b = gt.read_glb(os.path.join(ROOT, MODELS, name + ".glb"))
         im = d["images"][gt.base_color(d)]; im["mimeType"] = "image/png"
@@ -77,7 +80,7 @@ def stages(name, tmp, ref_q):
     row = {"model": base, "materialIndex": 0, "materialName": d1["materials"][0]["name"], "copper": files["Copper"], "gold": files["Gold"],
            "metalMeanMetallic": round(float(orm[..., 2][iron].mean()), 3), "metalMeanRoughness": round(float(orm[..., 1][iron].mean()), 3), "metalAreaRatio": round(float(iron.sum() / cov.sum()), 3)}
     px = lambda a: (a[iron].mean(0)).round().astype(int).tolist()
-    print(f"{base} | 쇠 {row['metalAreaRatio']:.0%} M {row['metalMeanMetallic']} R {row['metalMeanRoughness']} | 쇠 평균 sRGB 구리 {px(np.asarray(old))} 철 {px(new)} 금 {px(gold)} | 비쇠 구리-철 최대차 {np.abs(np.asarray(old).astype(int) - new)[(k == 0) & cov].max(initial=0)} | 검사 OK")
+    print(f"{base} | 쇠 {row['metalAreaRatio']:.0%} M {row['metalMeanMetallic']} R {row['metalMeanRoughness']} | 쇠 평균 sRGB 구리 {px(painted['Copper'])} 철 {px(new)} 금 {px(painted['Gold'])} | 검사 OK")
     return row
 
 

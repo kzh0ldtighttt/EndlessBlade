@@ -11,6 +11,17 @@ setting.dither.1	중간	中	中	Medium
 setting.dither.2	최대	最大	最大	Max
 setting.mix	색감	色合い	色调	Palette Strength
 setting.language	언어	言語	语言	Language
+setting.resolution	해상도	解像度	分辨率	Resolution
+setting.screenMode	화면 모드	画面モード	显示模式	Display Mode
+setting.screenMode.0	전체화면	フルスクリーン	全屏	Fullscreen
+setting.screenMode.1	창모드	ウィンドウ	窗口模式	Windowed
+setting.screenMode.2	테두리 없는 창모드	ボーダーレス	无边框窗口	Borderless
+setting.brightness	화면 밝기	画面の明るさ	画面亮度	Brightness
+setting.textSize	텍스트 크기	文字の大きさ	文字大小	Text Size
+setting.textSize.0	작게	小	小	Small
+setting.textSize.1	보통	標準	标准	Normal
+setting.textSize.2	크게	大	大	Large
+pause.back	뒤로 가기	戻る	返回	Back
 key.wheel	휠	ホイール	滚轮	Wheel
 key.wheelClick	휠 클릭	ホイールクリック	鼠标中键	Wheel Click
 key.wheelUp	휠 위	ホイール上	滚轮向上	Wheel Up

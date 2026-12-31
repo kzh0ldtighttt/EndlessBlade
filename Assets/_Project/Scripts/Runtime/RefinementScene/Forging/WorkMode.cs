@@ -112,7 +112,7 @@ public class WorkMode : MonoBehaviour
             if (motions.Tongs.InHand) h |= motions.Tongs.Holding ? HandState.Tongs | HandState.TongsMaterial : HandState.Tongs;
             if (motions.Hammer.InHand) h |= HandState.Hammer;
             if (hand.Holding) h |= HandState.HandMaterial;
-            if (logs.Holding) h |= HandState.Log;
+            if (logs.Holding) h |= logs.OnPalm ? HandState.LogStack : HandState.Log;
             if (parts.Count > 0) h |= parts.OnPalm ? HandState.PartStack : HandState.Part;
             return h;
         }
@@ -173,10 +173,10 @@ public class WorkMode : MonoBehaviour
         if (aimed == AimKind.Material && !ores.CanSelect(target)) return AimAction.None;   // 지금 재료를 모루·연마대에 둔 채로는 다른 광석을 집지 않음
         if (aimed == AimKind.Station && station == barrel && Hands == HandState.Empty)   // 빈손: 쓴 기름만 갈 수 있음
             return motions.Barrel.Oil.Used && Reaches(AimAction.ChangeOil, station) ? AimAction.ChangeOil : AimAction.None;
-        var action = AimRules.Decide(aimed, Hands, target == ore ? OreHot : forging.IsHotOre(target), aimed == AimKind.Material && target.HandOnly);
+        var action = AimRules.Decide(aimed, Hands, target == ore ? OreHot : forging.IsHotOre(target), aimed == AimKind.Material && target.HandOnly, logs.WantsMore);
         if (aimed == AimKind.Part && (action == AimAction.None || parts.Full)) return parts.Count > 0 && !OnFloorPart(part) ? StoreOrNone : AimAction.None;   // 더 못 집으면 트레이에는 되돌려 놓기만
         if (action == AimAction.AddFuel && !fuel.CanAdd) return AimAction.None;   // 가득
-        if (action == AimAction.PickLog && !log && !logs.Stocked) return AimAction.None;   // 빈 더미
+        if (action == AimAction.PickLog && (log ? logs.Full : !logs.Stocked)) return AimAction.None;   // 손이 가득 참, 빈 더미
         if (action == AimAction.Use && !Usable(station)) return AimAction.None;   // 도구·칼날이 갖춰지지 않으면 안내도 없음
         return Reaches(action, station, target, log, part) ? action : AimAction.None;
     }

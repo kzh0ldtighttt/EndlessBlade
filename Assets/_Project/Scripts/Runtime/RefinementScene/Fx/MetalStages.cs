@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-/// <summary>금속 소품 하나(이 오브젝트와 자식)의 재질 단계: 구리(처음) → 철 → 금 → 구리. 묶인 부품이 함께 바뀌고 다른 소품은 그대로다.
+/// <summary>업그레이드 대상 하나(이 오브젝트와 자식)의 재질 단계: 구리(처음) → 철 → 금 → 구리. 부품은 본체와 함께 바뀐다. 이 컴포넌트가 곧 대상 판정이라 성능·용량 수치가 있는 핵심 설비(모루, 화로, 연마대, 상점, 망치)에만 붙인다.
 /// 철은 모델에 든 재질 그대로, 구리·금은 색 텍스처만 렌더러마다 덮어써 공용 재질·광택·노멀은 세 단계가 같다. 텍스처 = SourceArt/MetalPass/README.md.</summary>
 public class MetalStages : MonoBehaviour
 {
@@ -27,13 +27,6 @@ public class MetalStages : MonoBehaviour
     {
         _stage = _stage == Stage.Gold ? Stage.Copper : _stage + 1;
         Show();
-    }
-
-    /// <summary>ray가 distance 안에서 보이는 범위에 닿음(콜라이더가 없는 소품용).</summary>
-    public bool Hit(Ray ray, float distance)
-    {
-        foreach (var p in parts) if (p.renderer.bounds.IntersectRay(ray, out float d) && d < distance) return true;
-        return false;
     }
 
     void Show()

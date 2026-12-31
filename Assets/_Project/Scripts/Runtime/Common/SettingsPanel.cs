@@ -75,6 +75,6 @@ public class SettingsPanel : MonoBehaviour
         int index = GameSettings.Index(row.setting);
         var label = SettingOptions.Label(row.setting, index);
         row.slider.SetValueWithoutNotify(index);
-        row.value.text = row.setting == Setting.Dither ? Loc.Get(label) : label;
+        row.value.text = SettingOptions.LabelIsKey(row.setting) ? Loc.Get(label) : label;
     }
 }

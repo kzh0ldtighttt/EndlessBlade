@@ -9,6 +9,8 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] GameObject menu;
     [SerializeField] GameObject settings;
     [SerializeField] Button settingsButton;
+    [Tooltip("환경설정 창의 뒤로 가기(메뉴로 돌아감)")]
+    [SerializeField] Button backButton;
     [SerializeField] AudioSource source;
     [SerializeField] AudioClip click;
     [SerializeField, Range(0f, 1f)] float clickVolume = 0.8f;
@@ -17,6 +19,7 @@ public class PauseMenu : MonoBehaviour
     {
         source.ignoreListenerPause = true;
         settingsButton.onClick.AddListener(() => Show(true));
+        backButton.onClick.AddListener(() => Show(false));
         foreach (var b in GetComponentsInChildren<Button>(true)) b.onClick.AddListener(Click);
         foreach (var t in GetComponentsInChildren<Toggle>(true)) t.onValueChanged.AddListener(on => { if (on) Click(); });   // 꺼지는 쪽은 소리 없음
     }

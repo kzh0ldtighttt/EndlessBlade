@@ -35,12 +35,24 @@ public class ShopCounter : MonoBehaviour
 
     readonly List<ShopView.Entry> _entries = new List<ShopView.Entry>();
 
+    ShopItem _handLog;   // 조수가 사서 바로 손에 드는 장작(가격·한도는 상품과 같음)
+
+    /// <summary>조수: 장작 하나를 살 골드와 보유 여유가 있음.</summary>
+    public bool CanBuyLog => _handLog.CanBuy(trade.Purse);
+    /// <summary>조수의 손이 매대에 닿음: 하나를 사서 바로 듦. 값은 한 번만 치른다.</summary>
+    public bool BuyLog() => _handLog.Buy(trade.Purse);
+    /// <summary>사 두고 아직 매대에 있는 장작 하나(없으면 null).</summary>
+    public Transform WaitingLog => delivery.TopLog;
+    public Vector3 LogPoint => delivery.LogPoint;
+
     public bool IsOpen => view.IsOpen;
     public bool Owns(WorkStation station) => station && station == window;
 
     void Start()
     {
-        Add(new ShopItem(ShopKind.Firewood, logPrice, woodpile.Max, () => woodpile.Count + logs.Out, delivery.Log), logModel, null, Lying);
+        Func<int> owned = () => woodpile.Count + logs.Out;
+        _handLog = new ShopItem(ShopKind.Firewood, logPrice, woodpile.Max, owned, logs.LendNew);
+        Add(new ShopItem(ShopKind.Firewood, logPrice, woodpile.Max, owned, delivery.Log), logModel, null, Lying);
         for (int i = 0; i < orePrices.Length; i++)
         {
             int n = i;

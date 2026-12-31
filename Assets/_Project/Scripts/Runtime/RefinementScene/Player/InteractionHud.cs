@@ -15,10 +15,8 @@ public class InteractionHud : MonoBehaviour
     [SerializeField] CanvasGroup panels;
     [Tooltip("숫돌 폭 편집 중 넓힐 때 편집 안내 위(확장 비용)")]
     [SerializeField] IconLabel widthCost;
-    [Tooltip("양피지 조준 중 왼쪽 위 도안 아이콘")]
-    [SerializeField] RawImage design;
-    [Tooltip("도안 아이콘에서 칼날 그림의 길이(기준 해상도 단위). 여백이 다른 그림도 이 길이로 맞추고 높이는 비율대로")]
-    [SerializeField, Min(1f)] float designLength = 180f;
+    [Tooltip("왼쪽 위 도안 아이콘(양피지 조준 중)")]
+    [SerializeField] DesignIcon design;
 
     /// <summary>손에 무엇이든 들고 있음: 자유 이동 중 우측 하단에 내려놓기 안내.</summary>
     public bool Carrying { get; set; }
@@ -34,7 +32,6 @@ public class InteractionHud : MonoBehaviour
     void Awake()
     {
         widthCost.Hide();
-        design.gameObject.SetActive(false);
     }
 
     void OnEnable() => GameSettings.LanguageChanged += Rewrite;
@@ -127,25 +124,8 @@ public class InteractionHud : MonoBehaviour
 
     int _widthCost;
 
-    Texture2D _fitted;   // 크기를 맞춰 둔 아이콘(다시 조준할 때 픽셀을 또 읽지 않게)
-
     /// <summary>양피지 조준 중 도안 아이콘(null = 숨김).</summary>
-    public void ShowDesign(Texture icon)
-    {
-        if (design.texture == icon) return;
-        design.texture = icon;
-        design.gameObject.SetActive(icon);
-        if (icon is Texture2D t && t != _fitted) FitDesign(t);
-    }
-
-    /// <summary>여백을 뺀 칼날 그림만 designLength 길이로 보인다(왼쪽 위 고정, 원본 비율).</summary>
-    void FitDesign(Texture2D icon)
-    {
-        _fitted = icon;
-        var area = SilhouetteRect.Of(icon.GetPixels32(), icon.width, icon.height);
-        design.uvRect = area;
-        design.rectTransform.sizeDelta = new Vector2(designLength, designLength * (area.height * icon.height) / (area.width * icon.width));
-    }
+    public void ShowDesign(Texture icon) => design.ShowAimed(icon);
 
     /// <summary>조준점을 화면 점(픽셀, 화면 안으로 자름)에 둔다. null = 화면 중앙.</summary>
     public void MoveCrosshair(Vector2? screen)

@@ -9,7 +9,7 @@ public class ShopDelivery : MonoBehaviour
     [Serializable]
     public class Bay
     {
-        [Tooltip("첫 기둥의 매대 위 자리(물건의 긴 쪽 = 앞뒤 z, 다음 기둥 = 오른쪽 x)")]
+        [Tooltip("첫 기둥의 매대 위 자리(물건의 긴 쪽 = 이 자리의 앞뒤 z, 다음 기둥 = 오른쪽 x)")]
         public Transform first;
         [Min(1)] public int columns = 1;
         [Tooltip("기둥 사이(m)")]
@@ -55,6 +55,20 @@ public class ShopDelivery : MonoBehaviour
             b.heights = new float[b.columns];
         }
     }
+
+    /// <summary>매대에 있는 장작 가운데 위에 얹힌 것 하나(없으면 null).</summary>
+    public Transform TopLog
+    {
+        get
+        {
+            foreach (var stack in logBay.stacks)
+                for (int i = stack.Count - 1; i >= 0; i--) if (stack[i].there()) return stack[i].item;
+            return null;
+        }
+    }
+
+    /// <summary>장작이 놓이는 자리(조수가 살 때 손을 뻗는 곳).</summary>
+    public Vector3 LogPoint => logBay.first.position;
 
     /// <summary>장작 하나를 내놓는다. 자리가 없으면 false.</summary>
     public bool Log()

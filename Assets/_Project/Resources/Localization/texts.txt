@@ -27,7 +27,6 @@ prompt.pickOre	[{0}] {1} 집기	[{0}] {1}を手に取る	[{0}] 拿起{1}	[{0}] P
 prompt.pickOreByTongs	[{0}] {1} 집기	[{0}] {1}を持つ	[{0}] 拿起{1}	[{0}] Pick Up {1}
 prompt.pickTongs	[{0}] 집게 집기	[{0}] やっとこを手に取る	[{0}] 拿起火钳	[{0}] Pick Up Tongs
 prompt.pickHammer	[{0}] 망치 집기	[{0}] ハンマーを手に取る	[{0}] 拿起锤子	[{0}] Pick Up Hammer
-prompt.display	[{0}] 진열대에 놓기	[{0}] 陳列台に置く	[{0}] 放到陈列台	[{0}] Place on Display
 prompt.design	[{0}] 도안 바꾸기	[{0}] 図面を変える	[{0}] 更换图纸	[{0}] Change Design
 prompt.interact	[{0}] 상호 작용	[{0}] インタラクト	[{0}] 互动	[{0}] Interact
 prompt.widthEdit	[{0}] 숫돌 폭 편집	[{0}] 砥石の幅を編集する	[{0}] 编辑砂轮宽度	[{0}] Adjust Grindstone Width

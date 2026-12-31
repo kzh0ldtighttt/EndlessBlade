@@ -80,9 +80,6 @@ public class HammerRig : MonoBehaviour, IHandTool
 
     public IEnumerator Carry() => Blend(Mode.Carry);
 
-    /// <summary>작업대 원래 자리로 내려놓는다.</summary>
-    public IEnumerator PutDown() => Blend(Mode.Rest);
-
     public Vector3 RestPosition => _rest.position;
 
     /// <summary>진열대를 옮김: 돌아갈 원래 자리도 함께.</summary>

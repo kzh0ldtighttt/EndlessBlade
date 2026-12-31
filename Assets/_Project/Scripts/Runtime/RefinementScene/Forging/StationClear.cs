@@ -38,8 +38,7 @@ public class StationClear : MonoBehaviour
     /// <summary>station 위에서 치울 물건과 옮길 자리를 정한다. 옮길 자리가 없는 물건이 있으면 false.</summary>
     /// <param name="keep">치우지 않을 가공 재료</param>
     /// <param name="stand">작업자가 옮겨 설 자리(없으면 지금 자리)</param>
-    /// <param name="only">있으면 이 자리와 겹치는 물건만 치움</param>
-    public bool Plan(WorkStation station, OreView keep, Pose? stand, Footprint? only)
+    public bool Plan(WorkStation station, OreView keep, Pose? stand)
     {
         _items.Clear();
         _spots.Clear();
@@ -47,7 +46,6 @@ public class StationClear : MonoBehaviour
         foreach (var item in loose.All())
         {
             if ((keep && item.Body == keep.transform) || loose.StationUnder(item.Touch) != station) continue;
-            if (only is Footprint f && !f.Overlaps(Footprint.At(SetDownSpot.SizeOf(item.Body), new Pose(item.Body.position, item.Body.rotation)))) continue;
             _items.Add(item);
         }
         if (_items.Count == 0) return true;

@@ -203,14 +203,6 @@ public class TongsRig : MonoBehaviour, IHandTool
         if (jaw) jaw.Open();
     }
 
-    /// <summary>작업대 원래 자리로 내려놓는다.</summary>
-    public IEnumerator PutDown()
-    {
-        _ore = null;
-        if (jaw) { jaw.SetHeld(false); jaw.Close(); }
-        return Blend(Mode.Rest);
-    }
-
     /// <summary>원래 자리와 별개인 임시 자리(pose = 집게 루트)에 세워 둔다. 다시 들 때는 Carry.</summary>
     public IEnumerator Park(Pose pose)
     {

@@ -3,11 +3,15 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>손에서 던진 물건이 바닥에 닿을 때까지 날아가는 길(순수 로직). 던지는 순간 끝까지 계산해 두고 시간에 맞춰 꺼내 쓴다.
-/// 중력으로 떨어지다 옆면에 부딪히면 조금 튕겨 그대로 떨어지고, 받칠 수 있는 윗면(top)에 닿으면 그 높이에서 끝난다. 받칠 수 없는 윗면에 얹히거나 처음부터 겹쳐 있으면 던진 사람 쪽으로 미끄러져 내려온다.</summary>
+/// 중력으로 떨어지다 옆면에 부딪히면 조금 튕겨 그대로 떨어지고, 받칠 수 있는 윗면(top)에 닿으면 그 높이에서 끝난다. 받칠 수 없는 윗면에 얹히거나 처음부터 겹쳐 있으면 던진 사람 쪽으로 미끄러져 내려온다.
+/// 어느 길도 놓은 높이 위로 솟지 않는다.</summary>
 public sealed class TossFlight
 {
     public const float Step = 1f / 90f;
     const float MaxSeconds = 2.5f, Bounce = 0.25f, SlideSpeed = 1.5f;
+    const float Dip = 0.25f;          // 놓는 순간의 가장 느린 아래쪽 속도(m/s): 위를 보고 던져도 손에서부터 내려감
+    const float Unhurried = 1.8f;     // Down의 시간을 재는 세로 속도(m/s): 낙차가 작아도 순간 이동처럼 빠르지 않게
+    const float EarlyTurn = 0.7f;     // Down에서 눕기를 마치는 때(비율): 긴 물건의 끝이 윗면에 먼저 박히지 않게
 
     readonly List<Vector3> _path = new List<Vector3>();   // Step마다 물건 가운데
     readonly Quaternion _from, _to;
@@ -27,6 +31,17 @@ public sealed class TossFlight
     /// <summary>세로 속도 up으로 던진 것이 height만큼 떨어지는 시간(초).</summary>
     public static float FallSeconds(float height, float up, float gravity) => (up + Mathf.Sqrt(Mathf.Max(0f, up * up + 2f * gravity * height))) / gravity;
 
+    /// <summary>위로 솟지 않게 고친 던지는 속도. height 아래 평지에 닿는 거리는 velocity로 던진 것과 같다.</summary>
+    public static Vector3 Level(Vector3 velocity, float height, float gravity)
+    {
+        if (velocity.y <= -Dip) return velocity;
+        float reach = FallSeconds(height, velocity.y, gravity) / Mathf.Max(Step, FallSeconds(height, -Dip, gravity));
+        return new Vector3(velocity.x * reach, -Dip, velocity.z * reach);
+    }
+
+    /// <summary>아래를 보고 놓을수록(30도부터 완전히) 앞으로 나가는 힘이 빨리 죽어 거의 수직으로 떨어진다. 닿는 거리는 같다.</summary>
+    static float Near(Vector3 velocity) => Mathf.InverseLerp(0f, 0.5f, -velocity.normalized.y);
+
     /// <param name="center">물건 가운데(월드)</param>
     /// <param name="to">바닥에 누운 회전</param>
     /// <param name="restY">바닥에 누웠을 때 가운데 높이</param>
@@ -36,7 +51,10 @@ public sealed class TossFlight
     /// <returns>바닥이나 상판에 닿지 못하면 null</returns>
     public static TossFlight Throw(Vector3 center, Quaternion from, Quaternion to, Vector3 velocity, float gravity, float restY, Vector3 home, Func<Vector3, Quaternion, bool> blocked, Func<Vector3, Vector3, float> top = null)
     {
-        var flight = new TossFlight(from, to, Mathf.Max(Step, FallSeconds(center.y - restY, velocity.y, gravity)));
+        float near = Near(velocity);
+        velocity = Level(velocity, center.y - restY, gravity);
+        float fall = Mathf.Max(Step, FallSeconds(center.y - restY, velocity.y, gravity));
+        var flight = new TossFlight(from, to, fall);
         flight._path.Add(center);
         var p = center;
         var v = velocity;
@@ -44,7 +62,8 @@ public sealed class TossFlight
         {
             var rotation = flight.Rotation(i * Step);
             v.y -= gravity * Step;
-            var next = p + v * Step;
+            float push = Mathf.Lerp(1f, Mathf.Max(0f, 2f - 2f * (i - 0.5f) * Step / fall), near);
+            var next = p + new Vector3(v.x * push, v.y, v.z * push) * Step;
             float onTop = top == null ? float.NaN : top(p, next);
             if (!float.IsNaN(onTop))
             {
@@ -55,6 +74,7 @@ public sealed class TossFlight
             }
             if (blocked(next, rotation))
             {
+                near = 0f;   // 부딪힌 뒤엔 튕기거나 미끄러지는 속도 그대로
                 var down = new Vector3(p.x, next.y, p.z);
                 if (!blocked(down, rotation))
                 {
@@ -77,17 +97,16 @@ public sealed class TossFlight
         return null;
     }
 
-    /// <summary>from에서 lift만큼 떠올랐다가 to에 떨어지는 길(작업대에서 집어 옆 바닥으로 떨구기).</summary>
-    public static TossFlight Arc(Vector3 from, Quaternion fromRotation, Vector3 to, Quaternion toRotation, float lift, float gravity)
+    /// <summary>from에서 짧게 앞으로 나아가며 떨어져 to에 거의 수직으로 닿는 길(윗면에 내려놓기, 작업대에서 집어 옆 바닥으로 떨구기). to는 from보다 높지 않아야 한다.</summary>
+    public static TossFlight Down(Vector3 from, Quaternion fromRotation, Vector3 to, Quaternion toRotation, float gravity)
     {
-        float up = Mathf.Sqrt(2f * gravity * lift), seconds = FallSeconds(from.y - to.y, up, gravity);
-        int n = Mathf.Max(1, Mathf.RoundToInt(seconds / Step));
-        var flight = new TossFlight(fromRotation, toRotation, n * Step);
+        int n = Mathf.Max(1, Mathf.RoundToInt(FallSeconds(from.y - to.y, Unhurried, gravity) / Step));
+        var flight = new TossFlight(fromRotation, toRotation, n * Step * EarlyTurn);
         for (int i = 0; i < n; i++)
         {
-            float t = seconds * i / n;
-            var p = Vector3.Lerp(from, to, (float)i / n);
-            p.y = from.y + (up - 0.5f * gravity * t) * t;
+            float k = (float)i / n;
+            var p = Vector3.Lerp(from, to, k * (2f - k));
+            p.y = Mathf.Lerp(from.y, to.y, k * k);
             flight._path.Add(p);
         }
         flight._path.Add(to);

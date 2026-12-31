@@ -65,8 +65,6 @@ public class ForgingMotions : MonoBehaviour
     public IEnumerator TakeTongs() => Take(leftHand, () => tongs.Carry());
     public IEnumerator TakeHammer() => Take(rightHand, () => hammer.Carry());
 
-    public IEnumerator PutHammerDown() => PutDown(rightHand, () => hammer.PutDown());
-
     /// <summary>든 망치를 pose(망치 루트)에 기대어 세워 두고 오른손을 뗀다(연마대 임시 거치, 작업대 원래 자리는 그대로).</summary>
     public IEnumerator ParkHammer(Pose pose) => PutDown(rightHand, () => hammer.Park(pose));
 
@@ -86,9 +84,6 @@ public class ForgingMotions : MonoBehaviour
     /// <summary>세워 둔 집게·망치(연마대에 기대 둔 망치 포함)를 다시 든다. withTongs·withHammer = 이 작업대에 세워 둔 것만.</summary>
     public IEnumerator UnparkTools(bool withTongs, bool withHammer) =>
         Both(withTongs && tongs.Parked ? TakeTongs() : Nothing(), withHammer ? UnparkHammer() : Nothing());
-
-    /// <summary>들고 있는 집게·망치를 한꺼번에 각자 작업대 원래 자리에 내려놓고 손을 뗀다.</summary>
-    public IEnumerator PutToolsDown() => Both(tongs.InHand ? PutDown(leftHand, () => tongs.PutDown()) : Nothing(), hammer.InHand ? PutHammerDown() : Nothing());
 
     /// <summary>집게에 문 재료만 놓는다. 부르는 순간 풀리고, 돌려주는 것은 빈 집게가 운반 자세로 돌아오는 움직임이다.</summary>
     public IEnumerator DropLoad()

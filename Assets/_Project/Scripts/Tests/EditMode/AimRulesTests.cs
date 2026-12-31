@@ -4,9 +4,6 @@ public class AimRulesTests
 {
     [TestCase(AimKind.Station, HandState.Empty, true, AimAction.Use)]
     [TestCase(AimKind.Station, HandState.Tongs | HandState.TongsMaterial | HandState.Hammer, true, AimAction.Use)]
-    [TestCase(AimKind.Display, HandState.Empty, false, AimAction.None)]   // 진열대는 빈손이면 무반응
-    [TestCase(AimKind.Display, HandState.HandMaterial, false, AimAction.PutDown)]
-    [TestCase(AimKind.Display, HandState.Hammer, false, AimAction.PutDown)]
     [TestCase(AimKind.Material, HandState.Empty, false, AimAction.PickByHand)]
     [TestCase(AimKind.Material, HandState.Empty, true, AimAction.None)]   // 뜨거운 재료는 빈손이면 무반응
     [TestCase(AimKind.Material, HandState.Tongs, true, AimAction.PickWithTongs)]
@@ -36,7 +33,6 @@ public class AimRulesTests
     [TestCase(AimKind.Forge, HandState.Log | HandState.Tongs, false, AimAction.AddFuel)]
     [TestCase(AimKind.Hammer, HandState.Log, false, AimAction.None)]   // 오른손이 장작을 듦
     [TestCase(AimKind.Material, HandState.Log, false, AimAction.None)]
-    [TestCase(AimKind.Display, HandState.Log, false, AimAction.None)]   // 장작은 진열대에 놓지 않음
     [TestCase(AimKind.Part, HandState.Empty, false, AimAction.PickPart)]
     [TestCase(AimKind.Part, HandState.Tongs, false, AimAction.PickPart)]   // 첫 파츠는 집게를 들어도 오른손으로
     [TestCase(AimKind.Part, HandState.Tongs | HandState.Part, false, AimAction.None)]   // 두 번째는 왼손이 빌 때까지 못 집음
@@ -48,7 +44,6 @@ public class AimRulesTests
     [TestCase(AimKind.Tongs, HandState.PartStack, false, AimAction.None)]   // 왼손이 파츠를 쌓아 듦
     [TestCase(AimKind.Tongs, HandState.Part, false, AimAction.PickTongs)]
     [TestCase(AimKind.Hammer, HandState.Part, false, AimAction.None)]
-    [TestCase(AimKind.Display, HandState.PartStack, false, AimAction.None)]
     [TestCase(AimKind.Assistant, HandState.Part, false, AimAction.None)]
     public void Decide(AimKind aimed, HandState hands, bool hot, AimAction expected) => Assert.AreEqual(expected, AimRules.Decide(aimed, hands, hot));
 

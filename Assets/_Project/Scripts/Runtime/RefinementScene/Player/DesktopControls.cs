@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 염색대·보조·상점 화면은 마우스로 고름, 설비 조준 휠 클릭 = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능), Q = 두 손에 든 것을 모두 보는 쪽 바닥에 던져 놓기(정착할 때까지 이동·시점만 됨). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
+/// <summary>재련 씬 PC 입력: WASD 이동, 마우스 시점, E 상호작용, 휠 감상, 연마대 조작(작업 모드), 작업·화로 가열 중 우클릭 드래그 둘러보기, 조립대에서는 우클릭 없이 시점 회전 + 화면 중앙 조준, 숫돌 조준 R = 숫돌 폭 편집(휠 = 폭, E = 확정), 그 밖의 금속 소품 조준 R = 재질 단계(MetalStages), 염색대·보조·상점 화면은 마우스로 고름, 설비 조준 휠 클릭 = 배치(휠 = 회전, E = 확정, Q = 취소, 걸으며 조준 가능), Q = 두 손에 든 것을 모두 보는 쪽 바닥에 던져 놓기(정착할 때까지 이동·시점만 됨). 지금 모드(감상 > 작업 > 자유)는 각 컴포넌트 상태에서 읽어
 /// 일시 정지를 풀면 직전 모드로 그대로 이어진다.</summary>
 [DefaultExecutionOrder(-50)]
 public class DesktopControls : MonoBehaviour
@@ -30,6 +30,8 @@ public class DesktopControls : MonoBehaviour
     [SerializeField] ArmReach reach;
     [Tooltip("할 수 없는 입력이 들어온 순간의 동작 불가음")]
     [SerializeField] UiSound sound;
+    [Tooltip("판정 콜라이더가 없어 보이는 범위로 조준하는 금속 소품(매달린 사슬)")]
+    [SerializeField] MetalStages[] hanging = new MetalStages[0];
     [Tooltip("마우스 1픽셀에 도는 각도(도)")]
     [SerializeField, Min(0.01f)] float degreesPerPixel = 0.1f;
 
@@ -142,6 +144,11 @@ public class DesktopControls : MonoBehaviour
         }
         var aimed = aim.Find(out var station, out var aimedOre);
         hud.ShowDesign(lectern && aimed == AimKind.Station && station == lectern.Station && lectern.Faces(aim.Ray) ? lectern.ShownIcon : null);   // 양피지 조준 중에만(바꿀 수 없어도)
+        if (keyboard[PlayKeys.Metal].wasPressedThisFrame && !(widthEdit && aimed == AimKind.Station && station == widthEdit.Station && widthEdit.Aimed()) && AimedMetal() is MetalStages metal)   // 숫돌의 R은 폭 편집
+        {
+            metal.Next();
+            sound.Metal();
+        }
         if (aimed == AimKind.Bell)   // 종만 울림(문구 없음), 뒤의 창구 거래는 하지 않음
         {
             hud.ShowPrompt("");
@@ -155,13 +162,22 @@ public class DesktopControls : MonoBehaviour
         var movable = placement ? placement.Candidate(aim) : null;
         if (movable && mouse.middleButton.wasPressedThisFrame) { placement.Begin(movable); hud.ShowPlacing(); return; }
         var action = work.Decide(aimed, station, aimedOre, aim.FallenLog, aim.Part);
-        hud.ShowAim(action, action == AimAction.StorePart ? work.Assembly.Station : action == AimAction.Use || action == AimAction.PutDown ? station : null,
+        hud.ShowAim(action, action == AimAction.StorePart ? work.Assembly.Station : action == AimAction.Use ? station : null,
             aimedOre && (action == AimAction.PickByHand || action == AimAction.PickWithTongs) ? aimedOre.OreName : null, canEdit, movable);
         if (use && action == AimAction.None && (work.AnvilBlocks(aimed, station) || work.OilBlocks(aimed, station))) sound.Cannot();
         if (!use || action == AimAction.None) return;
         if (action == AimAction.Use) work.Enter(station);
         else work.Handle(action, station, aimedOre, aim.FallenLog, aim.Part);
         if (work.ClearFailed) sound.Cannot();   // 작업면의 물건을 치울 자리가 없거나 모루 앞에 설 수 없음
+    }
+
+    /// <summary>화면 중앙의 금속 소품(없거나 다른 것에 가렸으면 null). R을 누른 순간에만 부른다.</summary>
+    MetalStages AimedMetal()
+    {
+        foreach (var m in hanging) if (m.Hit(aim.Ray, aim.NearestDistance)) return m;
+        var prop = placement ? placement.Candidate(aim) : null;   // 판정 상자가 덮지 않는 본체까지 봄
+        var at = prop ? prop.transform : aim.Nearest ? aim.Nearest.transform : null;
+        return at ? at.GetComponentInParent<MetalStages>() : null;
     }
 
     Vector2 MoveInput(Keyboard keyboard) => new Vector2(Axis(keyboard.dKey, keyboard.aKey), _muteWS ? 0f : Axis(keyboard.wKey, keyboard.sKey));

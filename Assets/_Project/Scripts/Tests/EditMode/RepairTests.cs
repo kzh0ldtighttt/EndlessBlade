@@ -109,7 +109,7 @@ public class RepairTests
     }
 
     [Test]
-    public void DisplaySlots_HoldLoanAndOwnSwords_WithoutOverlap_AndFreeOnPickOrReturn()
+    public void LoanAndOwnSwords_SwitchOnlyWhenSetDown()
     {
         var root = new GameObject("OreSetTest");
         try
@@ -124,8 +124,6 @@ public class RepairTests
             WorkStation bench = Child<WorkStation>("bench", 0f), storage = Child<WorkStation>("storage", 0f), desk = Child<WorkStation>("desk", 0f);
             var ores = new OreView[4];
             for (int i = 0; i < 4; i++) ores[i] = Child<OreView>("ore" + i, 0f);
-            var slots = new Transform[3];
-            for (int i = 0; i < 3; i++) slots[i] = Child<Transform>("slot" + i, i + 1f);
             var set = root.AddComponent<OreSet>();
             var so = new UnityEditor.SerializedObject(set);
             void Fill(string name, Object[] items)
@@ -135,7 +133,6 @@ public class RepairTests
                 for (int i = 0; i < items.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
             }
             Fill("ores", ores);
-            Fill("displaySlots", slots);
             so.FindProperty("home").objectReferenceValue = bench;
             so.FindProperty("storage").objectReferenceValue = storage;
             so.FindProperty("loan").objectReferenceValue = ores[3];
@@ -146,32 +143,22 @@ public class RepairTests
             ((bool[])typeof(OreSet).GetField("_sold", flags).GetValue(set))[3] = false;   // 손님 검을 맡음
             set.Restock(3);
 
-            var used = new System.Collections.Generic.HashSet<Vector3>();
+            var size = new Rect(-0.1f, -0.1f, 0.2f, 0.2f);
             foreach (int i in new[] { 3, 0, 1 })
             {
                 Assert.IsTrue(set.Current == ores[i] || set.Select(ores[i]));
                 set.Lift();
-                Assert.IsTrue(set.FreeSlot(out var pose));
-                Assert.IsTrue(used.Add(pose.position), "겹치지 않는 자리");
-                Assert.AreEqual(slots[i == 3 ? 2 : i].position, pose.position, "손님 검은 끝자리, 제작 검은 앞자리부터");
-                set.Place(bench, pose);
+                set.SetDown(size);
             }
-            Assert.IsTrue(set.Select(ores[2]));
-            Assert.IsFalse(set.FreeSlot(out _), "가득 참");
             Assert.IsTrue(set.Select(ores[3]), "다른 검을 다룬 뒤에도 손님 검을 다시 고름");
             Assert.IsTrue(set.OnLoan);
-            set.Lift();
-            Assert.IsTrue(set.FreeSlot(out var freed), "집으면 비워짐");
-            set.Place(bench, freed);
-            Assert.IsFalse(set.FreeSlot(out _));
             set.Sell();
-            Assert.IsTrue(set.FreeSlot(out _), "돌려주면 비워짐");
             for (int i = 0; i < 4; i++) Assert.IsFalse(set.CanRestock(i), "손님 검은 구매할 빈 광석 자리가 아님");
 
             Assert.IsTrue(set.Select(ores[0]));
             set.Lift();
             Assert.IsFalse(set.CanSelect(ores[1]), "든 채로는 다른 광석을 못 고름");
-            set.SetDown(new Rect(-0.1f, -0.1f, 0.2f, 0.2f));
+            set.SetDown(size);
             Assert.IsTrue(set.OnFloor(ores[0]));
             Assert.IsTrue(set.FloorBlocked(new Footprint(Vector2.zero, Vector2.one, 0f)), "바닥 재료 위에 설비를 못 놓음");
             Assert.IsTrue(set.Select(ores[1]), "바닥에 놓으면 다른 광석을 고름");

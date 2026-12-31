@@ -125,7 +125,7 @@ public class AssistantWalker : MonoBehaviour
         _work = step;
         _workAt = point;
         if (IsJwg || !carry) FaceToward(point);
-        Draw(false);
+        if (Time.deltaTime > 0f) Draw(false);   // 멈춘 동안은 자세만 기억하고 그림은 재개한 뒤에
     }
 
     void NewTrip()
@@ -235,12 +235,14 @@ public class AssistantWalker : MonoBehaviour
         face.ClearOverride();
         face.Show(-1);
         face.enabled = false;
+        Draw(_moved);   // 일시 정지 중에 바꿔도 바로 보이게
         return true;
     }
 
     void Update()
     {
         float dt = Time.deltaTime;
+        if (dt == 0f) return;   // 일시 정지·감상: 그림·방향·걸음을 그대로 두고 재개하면 이어감
         if (Attending)
         {
             FaceToward(viewer.position);

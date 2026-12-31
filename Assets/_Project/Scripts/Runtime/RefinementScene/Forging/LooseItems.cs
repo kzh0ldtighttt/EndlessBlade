@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>던져 놓은 물건(재료·집게·망치·장작·파츠)을 한데 모아 본다. 기록은 각자(OreSet, 도구 리그, LogCarry, PartCarry)가 갖고, 여기서는 바닥인지 어느 설비 윗면인지만 자리로 가린다.
-/// 설비 위에 던져 놓은 것은 진열(E)과 달리 임시로 놓인 것이라 완료 판정이 없고, 작업을 시작할 때 치워진다(StationClear).</summary>
+/// 설비 위에 놓은 것은 임시라 그 설비에서 작업을 시작할 때 치워진다(StationClear).</summary>
 public class LooseItems : MonoBehaviour
 {
     public readonly struct Item

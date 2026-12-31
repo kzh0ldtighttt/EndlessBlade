@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>손에 든 물건을 보는 쪽으로 가볍게 던졌을 때 날아가는 길(TossFlight)과 누울 자리를 물건마다 정한다. 닿은 자리가 다른 물건과 겹치거나 걸어가서 집을 수 없으면 가장 가까운 빈 자리로 휜다.
-/// 받칠 수 있는 설비 윗면(RestTop)을 보고 놓으면 보는 자리에 바로 두고, 그렇지 않아도 길이 윗면에 닿으면 그 위에 두고, 거기 자리가 없거나 가장자리라 받쳐지지 않으면 곁의 바닥으로 떨어뜨린다.
+/// 받칠 수 있는 설비 윗면(RestTop)을 보고 놓으면 보는 자리에 바로 두고(놓은 높이보다 높은 윗면은 빼고), 그렇지 않아도 길이 윗면에 닿으면 그 위에 두고, 거기 자리가 없거나 가장자리라 받쳐지지 않으면 곁의 바닥으로 떨어뜨린다.
 /// 벽·설비를 지나지 않고, 놓인 물건·같이 던진 물건과 겹치지 않으며, 다시 집을 수 있는 자리만 준다. 입력이 들어왔을 때만 부른다.</summary>
 public class SetDownSpot : MonoBehaviour
 {
@@ -27,7 +27,7 @@ public class SetDownSpot : MonoBehaviour
     [SerializeField] Collider[] notSolid;
     [Tooltip("1인칭 카메라(던지는 방향)")]
     [SerializeField] Transform view;
-    [Tooltip("보는 방향으로 던지는 속도(m/s). 클수록 멀리")]
+    [Tooltip("보는 방향으로 던지는 속도(m/s). 클수록 멀리. 위를 봐도 솟지 않고 같은 거리에 떨어짐")]
     [SerializeField, Min(0f)] float speed = 2.6f;
     [Tooltip("던진 물건에 걸리는 중력(m/s²). 클수록 빨리 떨어짐")]
     [SerializeField, Min(1f)] float gravity = 16f;
@@ -45,7 +45,6 @@ public class SetDownSpot : MonoBehaviour
     const float TopEdge = 0.25f;    // 상판보다 높이 지나가는 물건은 이만큼 밖에서부터 그 설비와 겹침으로 보지 않음
     static readonly float[] Rings = { 0f, 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 1f, 1.3f };
     const float AimEdge = 0.35f;    // 윗면 범위를 이만큼 벗어나 봐도 그 설비를 보고 있으면 그 위에 둠
-    const float Lift = 0.1f;        // 던진 물건이 떠오르는 높이
     static readonly float[] TopRings = { 0f, 0.08f, 0.16f, 0.25f, 0.35f, 0.5f, 0.65f, 0.8f, 1f, 1.2f };
     static readonly float[] BesideRings = { 0.4f, 0.55f, 0.7f, 0.85f, 1f, 1.2f, 1.4f, 1.7f, 2f, 2.4f };
 
@@ -71,10 +70,11 @@ public class SetDownSpot : MonoBehaviour
         landing = new Landing { bounds = bounds };
         var feet = player.transform.position;
         float heading = Heading(item);
-        var aimed = AimedTop(Quaternion.Euler(0f, fan, 0f) * view.forward, out var at0);
-        if (aimed && Settle(ore, bounds, heading, at0, Onto(item, bounds, aimed, out var onto), out landing.pose, TopRings, aimed)) { landing.flight = onto(); return true; }
         var lying = Lay(ore, bounds, feet, heading);
         float half = (lying.position + lying.rotation * bounds.center).y - feet.y;   // 놓인 면에서 가운데까지
+        var aimed = AimedTop(Quaternion.Euler(0f, fan, 0f) * view.forward, out var at0);
+        bool below = aimed && aimed.Height + half <= (item.position + item.rotation * bounds.center).y;   // 솟지 않고 닿는 윗면
+        if (below && Settle(ore, bounds, heading, at0, Onto(item, bounds, aimed, out var onto), out landing.pose, TopRings, aimed)) { landing.flight = onto(); return true; }
         Func<Vector3, Quaternion, bool> blocked = (center, rotation) => Obstructed(center, rotation, bounds.extents);
         RestTop hit = null;
         Func<Vector3, Vector3, float> onTop = (from, to) =>
@@ -167,7 +167,7 @@ public class SetDownSpot : MonoBehaviour
         return (_, pose) =>
         {
             var to = pose.position + pose.rotation * bounds.center;
-            path = TossFlight.Arc(from, item.rotation, to, pose.rotation, Mathf.Max(0f, to.y - from.y) + Lift, gravity);
+            path = TossFlight.Down(from, item.rotation, to, pose.rotation, gravity);
             bool left = false;   // 손에 든 채 이미 겹쳐 있던 것에서 빠져나온 뒤부터 봄
             return !path.Hits((center, rotation) =>
             {
@@ -188,7 +188,7 @@ public class SetDownSpot : MonoBehaviour
         Func<Vector3, Quaternion, bool> blocked = (at, rotation) => Obstructed(at, rotation, bounds.extents, from);
         if (!Settle(ore, bounds, Heading(item), new Vector3(center.x, player.transform.position.y, center.z), (_, pose) =>
         {
-            flight = TossFlight.Arc(center, item.rotation, pose.position + pose.rotation * bounds.center, pose.rotation, Lift, gravity);
+            flight = TossFlight.Down(center, item.rotation, pose.position + pose.rotation * bounds.center, pose.rotation, gravity);
             return !flight.Hits(blocked);
         }, out landing.pose, BesideRings)) return false;
         landing.flight = flight;
@@ -203,9 +203,6 @@ public class SetDownSpot : MonoBehaviour
         height = bounds.size.y;
         return Lay(ore, bounds, at, yaw);
     }
-
-    /// <summary>item이 누웠을 때 차지하는 크기(물건 로컬 x, z).</summary>
-    public static Rect SizeOf(Transform item) => new Landing { bounds = Measure(item, out _) }.Size;
 
     /// <summary>at 둘레에서 item을 눕혀 둘 빈 자리(조수가 도로 내려놓을 때).</summary>
     public bool RestNear(Transform item, Vector3 at, out Pose pose)

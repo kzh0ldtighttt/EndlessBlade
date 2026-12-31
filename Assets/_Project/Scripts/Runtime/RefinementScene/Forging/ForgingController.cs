@@ -96,12 +96,8 @@ public class ForgingController : MonoBehaviour
     static bool Unforged(ForgingSession s) => !s.IsShaped || (s.Tempering && !s.QuenchReady);
     /// <summary>담금질 회차 중(재가열 뒤 모루 추가 타격 ~ 담금질 전).</summary>
     public bool Tempering => _session.Tempering;
-    /// <summary>아직 달구거나 두드리지 않은 원석(처음 자리로 되돌릴 수 있음).</summary>
-    public bool Pristine => _session.Pristine;
     /// <summary>지금 광석을 아직 한 번도 치지 않음(도안을 바꿀 수 있음).</summary>
     public bool Unstruck => _session.Hits == 0;
-    /// <summary>연마까지 마쳐 진열대에 놓으면 완료됨.</summary>
-    public bool CanComplete => _session.CanComplete;
     public bool CanAssemble => _session.CanAssemble;
 
     readonly System.Random _rng = new System.Random();
@@ -277,12 +273,10 @@ public class ForgingController : MonoBehaviour
         if (_session.TryBegin(ForgeTarget.Anvil)) yield return Run(ForgeTarget.Anvil);
     }
 
-    /// <summary>재료를 진열대에 내려놓는다(place = 손·집게 동작). 담금질(연마)까지 마친 칼날이면 완료가 된다.</summary>
-    public IEnumerator PutOnBench(IEnumerator place)
+    /// <summary>재료가 진열대에 놓였음. 연마까지 마친 칼날이면 완료가 된다.</summary>
+    public void CompleteOnBench()
     {
-        bool complete = _session.TryBegin(ForgeTarget.Complete);
-        yield return place;
-        if (!complete) yield break;
+        if (!_session.TryBegin(ForgeTarget.Complete)) return;
         _session.Finish();
         if (_session.IsDone) Completed?.Invoke();
     }

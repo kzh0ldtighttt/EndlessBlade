@@ -1,8 +1,8 @@
 using System;
 using UnityEngine;
 
-/// <summary>작업대의 광석들(철·은·금 등)과 지금 다루는 광석 하나(Current). 광석마다 놓인 곳(진열대 등, 들고 있거나 바닥이면 null)과
-/// 칼날 자리를 기억한다. 진행 상태(ForgingSession)는 ForgingController가 같은 순서로 광석마다 따로 갖는다.
+/// <summary>작업대의 광석들(철·은·금 등)과 지금 다루는 광석 하나(Current). 광석마다 놓인 곳(진열대 등, 들고 있거나 바닥이면 null)을
+/// 기억한다. 진행 상태(ForgingSession)는 ForgingController가 같은 순서로 광석마다 따로 갖는다.
 /// 다른 광석은 지금 광석을 들고 있지 않고 진열대나 바닥(SetDown)에 내려놓았을 때만 고를 수 있다(모루·연마대에 둔 채 바꾸지 않음).</summary>
 public class OreSet : MonoBehaviour
 {
@@ -16,12 +16,9 @@ public class OreSet : MonoBehaviour
     [SerializeField] OreView loan;
     [Tooltip("맡긴 검이 놓이는 접수 창구")]
     [SerializeField] WorkStation loanDesk;
-    [Tooltip("진열대 위 완성 칼날 자리(칼날 피벗 위치·자세)")]
-    [SerializeField] Transform[] displaySlots;
 
     int _current;
     WorkStation[] _at;
-    Transform[] _slot;   // 광석마다 차지한 칼날 자리(없으면 null)
     bool[] _sold;        // 판매해 사라진 광석(구매하면 다시 작업대 처음 자리에)
     Rect[] _loose;       // 바닥에 떨어뜨린 광석이 차지하는 크기(광석 로컬 x, z). 아니면 폭 0
 
@@ -43,7 +40,6 @@ public class OreSet : MonoBehaviour
     void Awake()
     {
         _at = new WorkStation[ores.Length];
-        _slot = new Transform[ores.Length];
         _sold = new bool[ores.Length];
         _loose = new Rect[ores.Length];
         for (int i = 0; i < ores.Length; i++) _at[i] = home;
@@ -66,7 +62,6 @@ public class OreSet : MonoBehaviour
         int i = IndexOf(loan);
         _sold[i] = false;
         _at[i] = loanDesk;
-        _slot[i] = null;
         _loose[i] = default;
         loan.gameObject.SetActive(true);
         loan.Restore(sword.blade);
@@ -128,11 +123,10 @@ public class OreSet : MonoBehaviour
         return true;
     }
 
-    /// <summary>지금 광석을 집어 듦: 놓였던 칼날 자리를 비운다.</summary>
+    /// <summary>지금 광석을 집어 듦: 놓인 곳 기록을 비운다.</summary>
     public void Lift()
     {
         _at[_current] = null;
-        _slot[_current] = null;
         _loose[_current] = default;
     }
 
@@ -141,12 +135,11 @@ public class OreSet : MonoBehaviour
     /// <summary>판매해 비어 있어 새 광석을 들일 수 있는 자리(손님 검 칸은 아님).</summary>
     public bool CanRestock(int i) => _sold[i] && ores[i] != loan;
 
-    /// <summary>지금 광석을 판매함(손님 검은 돌려줌): 숨기고 놓인 곳·칼날 자리 기록을 비운다.</summary>
+    /// <summary>지금 광석을 판매함(손님 검은 돌려줌): 숨기고 놓인 곳 기록을 비운다.</summary>
     public void Sell()
     {
         _sold[_current] = true;
         _at[_current] = null;
-        _slot[_current] = null;
         _loose[_current] = default;
         Current.gameObject.SetActive(false);
     }
@@ -156,7 +149,6 @@ public class OreSet : MonoBehaviour
     {
         _sold[i] = false;
         _at[i] = home;
-        _slot[i] = null;
         ores[i].gameObject.SetActive(true);
         if (i == _current) Changed?.Invoke();   // 팔린 광석이 지금 광석이었으면 도안서 등 다시 표시
     }
@@ -169,27 +161,10 @@ public class OreSet : MonoBehaviour
         _loose[i] = size;
     }
 
-    /// <summary>진열대에 남은 칼날 자리. 없으면 false.</summary>
-    public bool FreeSlot(out Pose pose)
-    {
-        for (int i = 0; i < displaySlots.Length; i++)
-        {
-            var s = displaySlots[OnLoan ? displaySlots.Length - 1 - i : i];   // 손님 검은 끝자리부터: 앞자리는 손잡이가 작업대 원석 자리와 겹침
-            if (Array.IndexOf(_slot, s) >= 0) continue;
-            pose = new Pose(s.position, s.rotation);
-            return true;
-        }
-        pose = default;
-        return false;
-    }
-
-    /// <summary>지금 광석을 station의 칼날 자리(pose 위치)에 놓았다고 기록한다. 덩어리를 원래 자리에 둔 경우 slot 없이 station만.</summary>
-    public void Place(WorkStation station, Pose? slotPose)
+    /// <summary>지금 광석을 station(조립대·염색대 받침)에 놓았다고 기록한다.</summary>
+    public void Place(WorkStation station)
     {
         Lift();
         _at[_current] = station;
-        if (slotPose is not Pose p) return;
-        foreach (var s in displaySlots)
-            if ((s.position - p.position).sqrMagnitude < 1e-6f) { _slot[_current] = s; break; }
     }
 }

@@ -19,15 +19,15 @@ public class HandDrop : MonoBehaviour
     /// <summary>놓은 물건이 날아가거나 손이 돌아오는 중.</summary>
     public bool Active { get; private set; }
 
-    /// <summary>집게가 문 재료만, 없으면 든 것을 모두 보는 쪽으로 던진다. 하나라도 떨어질 자리가 없으면 모두 든 채 false.</summary>
-    public bool Begin()
+    /// <summary>집게가 문 재료만, 없으면 든 것을 모두 보는 쪽으로 던진다. 하나라도 떨어질 자리가 없으면 모두 든 채 false. landed = 재료가 자리 잡은 뒤.</summary>
+    public bool Begin(System.Action<OreView> landed)
     {
         if (Active) return false;
         if (motions.Tongs.Holding)
         {
             setDown.Begin();
             if (!setDown.Toss(ores.Current.transform, 0f, out var load)) return false;
-            StartCoroutine(RunLoad(ores.Current, load));
+            StartCoroutine(RunLoad(ores.Current, load, landed));
             return true;
         }
         var ore = hand.Holding ? ores.Current : null;
@@ -38,12 +38,12 @@ public class HandDrop : MonoBehaviour
             || (motions.Hammer.InHand && !setDown.Toss(motions.Hammer.transform, 0f, out hammer)) || (logs.Holding && !setDown.Toss(logs.Held, 0f, out log))) return false;
         for (int i = 0; i < spots.Length; i++)
             if (!setDown.Toss(parts[i].Body, (i - (spots.Length - 1) * 0.5f) * partFan, out spots[i])) return false;
-        StartCoroutine(Run(ore, item, tongs, hammer, log, spots));
+        StartCoroutine(Run(ore, item, tongs, hammer, log, spots, landed));
         return true;
     }
 
     /// <summary>집게를 벌려 문 재료만 떨어뜨리고, 빈 집게는 든 채 운반 자세로 돌아온다.</summary>
-    IEnumerator RunLoad(OreView ore, SetDownSpot.Landing at)
+    IEnumerator RunLoad(OreView ore, SetDownSpot.Landing at, System.Action<OreView> landed)
     {
         Active = true;
         var raise = StartCoroutine(motions.DropLoad());
@@ -51,10 +51,11 @@ public class HandDrop : MonoBehaviour
         yield return raise;
         ores.SetDown(at.Size);
         Physics.SyncTransforms();
+        landed(ore);
         Active = false;
     }
 
-    IEnumerator Run(OreView ore, SetDownSpot.Landing item, SetDownSpot.Landing tongs, SetDownSpot.Landing hammer, SetDownSpot.Landing log, SetDownSpot.Landing[] spots)
+    IEnumerator Run(OreView ore, SetDownSpot.Landing item, SetDownSpot.Landing tongs, SetDownSpot.Landing hammer, SetDownSpot.Landing log, SetDownSpot.Landing[] spots, System.Action<OreView> landed)
     {
         Active = true;
         var steps = new List<Coroutine>();
@@ -83,6 +84,7 @@ public class HandDrop : MonoBehaviour
         foreach (var step in steps) yield return step;
         if (ore) ores.SetDown(item.Size);
         Physics.SyncTransforms();   // 바로 이어지는 조준이 정착한 자리로 판정하게
+        if (ore) landed(ore);
         Active = false;
     }
 

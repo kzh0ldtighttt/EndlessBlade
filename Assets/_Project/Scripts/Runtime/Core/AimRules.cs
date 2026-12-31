@@ -1,9 +1,9 @@
 /// <summary>화면 중앙이 가리키는 대상.</summary>
-public enum AimKind { None, Station, Display, Material, Tongs, Hammer, Assistant, Bell, Woodpile, Forge, FallenLog, Part }
+public enum AimKind { None, Station, Material, Tongs, Hammer, Assistant, Bell, Woodpile, Forge, FallenLog, Part }
 /// <summary>두 손에 든 것(겹쳐 가짐): 왼손 집게(물고 있는 재료), 오른손 망치, 맨손으로 든 재료, 장작, 또는 파츠 하나(Part). 왼손바닥에 쌓은 파츠(PartStack).</summary>
 [System.Flags]
 public enum HandState { Empty = 0, Tongs = 1, Hammer = 2, TongsMaterial = 4, HandMaterial = 8, Log = 16, Part = 32, PartStack = 64 }
-public enum AimAction { None, Use, PickByHand, PickWithTongs, PickTongs, PickHammer, PutDown, Interact, PickLog, ReturnLog, AddFuel, PickPart, StorePart, ChangeOil }
+public enum AimAction { None, Use, PickByHand, PickWithTongs, PickTongs, PickHammer, Interact, PickLog, ReturnLog, AddFuel, PickPart, StorePart, ChangeOil }
 
 /// <summary>1인칭 자유 이동에서 조준 대상·손 상태·재료 온도로 E의 동작 하나를 정한다(씬과 무관한 순수 로직).
 /// 안내와 실행이 같은 결과를 쓰므로 표시와 동작이 어긋나지 않는다. 조준한 대상에 할 일이 없으면 None이고 뒤의 대상으로 넘어가지 않는다.
@@ -20,7 +20,6 @@ public static class AimRules
         {
             case AimKind.Material when hilted: return hot || Has(hands, RightHand | HandState.TongsMaterial) ? AimAction.None : AimAction.PickByHand;
             case AimKind.Station: return AimAction.Use;
-            case AimKind.Display: return (hands & ~(HandState.Log | HandState.Part | HandState.PartStack)) == HandState.Empty ? AimAction.None : AimAction.PutDown;   // 진열대는 작업 모드가 없고 든 것을 내려놓기만
             case AimKind.Tongs: return Has(hands, HandState.Tongs | HandState.PartStack) ? AimAction.None : AimAction.PickTongs;
             case AimKind.Hammer: return Has(hands, RightHand) ? AimAction.None : AimAction.PickHammer;
             case AimKind.Material when Has(hands, HandState.Tongs): return Has(hands, HandState.TongsMaterial) ? AimAction.None : AimAction.PickWithTongs;

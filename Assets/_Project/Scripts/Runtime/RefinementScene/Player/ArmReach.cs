@@ -19,8 +19,6 @@ public class ArmReach : MonoBehaviour
     [Tooltip("바닥에서 집을 때 몸을 숙여 어깨가 내려가는 높이(m)")]
     [SerializeField, Min(0f)] float bend = 0.75f;
 
-    /// <summary>손에 든 도구의 진열대 자리까지(내려놓기, 둘 다 들었으면 둘 다).</summary>
-    public bool ToTools => (!motions.Tongs.InHand || Within(motions.LeftRest, 0f)) && (!motions.Hammer.InHand || Within(motions.RightRest, 0f));
     /// <summary>놓인 도구를 지금 자리에서(조립대에 세워 둔 것 포함).</summary>
     public bool ToTongs => motions.Tongs.Dropped ? ToFloor(motions.TongsPoint) : Within(motions.TongsPoint, 0f);
     public bool ToHammer => motions.Hammer.Dropped ? ToFloor(motions.HammerPoint) : Within(motions.HammerPoint, 0f);
@@ -36,7 +34,7 @@ public class ArmReach : MonoBehaviour
     /// <summary>눈에서 point까지 벽·기둥·화로 본체(CarryBlocker)에 가리지 않음.</summary>
     public bool Sees(Vector3 point) => !Physics.Linecast(viewer.position, point, Blockers, QueryTriggerInteraction.Ignore);
     const int Blockers = 1 << 2;
-    /// <summary>든 재료를 rest 자리(진열대 칼날 자리)에 놓을 때 닿는지.</summary>
+    /// <summary>든 재료를 rest 자리(창구 받침)에 놓을 때 닿는지.</summary>
     public bool ToRest(Pose rest) => Within(At(ores.Current, rest), Extra(ores.Current));
     /// <summary>모루는 넓은 옆면 쪽에 서 있을 때만.</summary>
     public bool ToAnvil => ToAnvilFrom(viewer.position);

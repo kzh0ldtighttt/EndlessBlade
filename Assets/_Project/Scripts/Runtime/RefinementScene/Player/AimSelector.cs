@@ -117,7 +117,7 @@ public class AimSelector : MonoBehaviour
         }
         aimedOre = null;
         if (!station) return AimKind.None;
-        return station == work.Bench || station == work.Storage || station == work.ToolRack ? AimKind.Display : AimKind.Station;   // 진열대는 내려놓기만, 보관대는 할 일 없음
+        return station == work.Bench || station == work.Storage || station == work.ToolRack ? AimKind.None : AimKind.Station;   // 진열대·보관대는 E로 할 일이 없음(내려놓기는 Q)
     }
 
     /// <summary>touch가 작업대에 던져 놓은 물건이고 그 작업대에서 바로 일할 수 있음: 물건 대신 작업대를 고른다(E = 치우고 작업 시작).</summary>
